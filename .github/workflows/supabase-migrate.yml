@@ -35,9 +35,10 @@ jobs:
             exit 1
           fi
 
+      # 'latest'는 GitHub API로 최신 버전을 찾다가 제한에 걸릴 수 있어 버전을 고정해요
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.122.1
 
       - name: 프로젝트 연결
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
