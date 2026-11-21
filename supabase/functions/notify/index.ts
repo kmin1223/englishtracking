@@ -1,0 +1,128 @@
+// 영어 공부 타이머: 폰 알림 보내기 (Supabase Edge Function 'notify')
+// - { type: 'study' }            → 같은 그룹 멤버들에게 "OO님이 공부를 시작했어요" (한 사람당 30분에 한 번)
+// - { type: 'cheer', cheer_id }  → 응원을 받은 사람에게 "OO님이 👏 응원을 보냈어요" + 한마디
+// - { type: 'chat', message_id } → 그룹 채팅 새 메시지. 그룹별로 30분에 한 번, 밤 10시~아침 8시 제외 (대상은 SQL이 고름)
+// - { type: 'reminder' }         → 매시 정각 예약 작업이 부름. 그 시각으로 설정했고 오늘 아직 공부 안 한 사람에게 저녁 알림
+// 필요한 비밀값(Edge Functions › Secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET
+import webpush from 'npm:web-push@3.6.7';
+import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const STICKERS: Record<string, [string, string]> = {
+  clap: ['👏', '박수! 정말 잘하고 있어요'],
+  fire: ['🔥', '불타오르네요! 계속 가요'],
+  muscle: ['💪', '화이팅! 힘내요'],
+  star: ['⭐', '최고예요!'],
+  heart: ['❤️', '항상 응원해요'],
+  together: ['📚', '나도 지금 같이 공부할게요'],
+};
+const STUDY_GAP_MS = 30 * 60 * 1000;
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const pub = Deno.env.get('VAPID_PUBLIC_KEY');
+  const priv = Deno.env.get('VAPID_PRIVATE_KEY');
+  if (!pub || !priv) return json({ error: 'vapid_missing' }, 500);
+  webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'https://english-study-tracking.netlify.app', pub, priv);
+
+  const db = createClient(url, service, { auth: { persistSession: false } });
+  const body = await req.json().catch(() => ({}));
+
+  // 저녁 리마인더: 예약 작업만 부를 수 있음 (비밀값 확인)
+  if (body.type === 'reminder') {
+    const secret = Deno.env.get('CRON_SECRET');
+    if (!secret || req.headers.get('x-cron-secret') !== secret) return json({ error: 'forbidden' }, 403);
+    const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+    const { data: people, error } = await db.rpc('reminder_targets', { p_hour: hour });
+    if (error) return json({ error: error.message }, 500);
+    let sent = 0;
+    for (const p of people ?? []) {
+      const name = p.display_name ? `${p.display_name}님, ` : '';
+      const payload = p.studied_yesterday
+        ? { title: `${name}오늘 영어 공부를 아직 안 했어요`, body: '연속 기록이 끊기기 전에 10분만 해 볼까요? 📚', url: './', tag: 'reminder' }
+        : { title: `${name}오늘 영어 공부를 아직 안 했어요`, body: '지금 10분만 시작해 볼까요? 📚', url: './', tag: 'reminder' };
+      sent += await pushTo(db, [p.user_id], payload);
+    }
+    return json({ hour, people: (people ?? []).length, sent });
+  }
+
+  // 요청한 사람 확인 (앱의 로그인 토큰)
+  const asUser = createClient(url, anon, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+  const { data: { user } } = await asUser.auth.getUser();
+  if (!user) return json({ error: 'unauthorized' }, 401);
+
+  const { data: me } = await db.from('profiles').select('display_name, last_study_notify, studying_since').eq('id', user.id).maybeSingle();
+  const myName = me?.display_name || '멤버';
+
+  let targets: string[] = [];
+  let payload: Record<string, string>;
+
+  if (body.type === 'study') {
+    // 실제로 타이머가 돌고 있을 때만, 30분에 한 번
+    if (!me?.studying_since) return json({ sent: 0, skipped: 'not_studying' });
+    if (me.last_study_notify && Date.now() - Date.parse(me.last_study_notify) < STUDY_GAP_MS) return json({ sent: 0, skipped: 'recent' });
+    const { data: mine } = await db.from('group_members').select('group_id').eq('user_id', user.id);
+    const gids = (mine ?? []).map((r) => r.group_id);
+    if (!gids.length) return json({ sent: 0 });
+    const { data: mates } = await db.from('group_members').select('user_id').in('group_id', gids).neq('user_id', user.id);
+    const ids = [...new Set((mates ?? []).map((r) => r.user_id))];
+    if (ids.length) {
+      const { data: profs } = await db.from('profiles').select('id, notify_study, studying_since').in('id', ids);
+      // 알림을 끈 사람, 이미 공부 중인 사람은 빼기
+      targets = (profs ?? [])
+        .filter((p) => p.notify_study !== false && !(p.studying_since && Date.now() - Date.parse(p.studying_since) < 12 * 3600 * 1000))
+        .map((p) => p.id);
+    }
+    await db.from('profiles').update({ last_study_notify: new Date().toISOString() }).eq('id', user.id);
+    payload = { title: `${myName}님이 공부를 시작했어요`, body: '같이 공부할래요? 지금 타이머를 켜 보세요.', url: './?tab=group', tag: `study-${user.id}` };
+  } else if (body.type === 'cheer') {
+    const { data: c } = await db.from('cheers').select('to_user, from_user, kind, created_at, message').eq('id', body.cheer_id).maybeSingle();
+    if (!c || c.from_user !== user.id || Date.now() - Date.parse(c.created_at) > 5 * 60 * 1000) return json({ error: 'bad_cheer' }, 400);
+    const [emoji, text] = STICKERS[c.kind] ?? ['👏', '응원해요'];
+    targets = [c.to_user];
+    payload = { title: `${myName}님이 ${emoji} 응원을 보냈어요`, body: c.message ? `“${c.message}”` : text, url: './', tag: 'cheer' };
+  } else if (body.type === 'chat') {
+    const { data: m } = await db.from('group_messages').select('group_id, user_id, body, created_at').eq('id', body.message_id).maybeSingle();
+    if (!m || m.user_id !== user.id || Date.now() - Date.parse(m.created_at) > 2 * 60 * 1000) return json({ error: 'bad_message' }, 400);
+    const { data: picked, error } = await db.rpc('chat_notify_targets', { p_group: m.group_id, p_sender: user.id });
+    if (error) return json({ error: error.message }, 500);
+    targets = (picked ?? []).map((r: { user_id: string }) => r.user_id);
+    const { data: g } = await db.from('groups').select('name').eq('id', m.group_id).maybeSingle();
+    payload = { title: `💬 ${g?.name ?? '그룹 채팅'}`, body: `${myName}: ${m.body}`, url: './?tab=group&chat=1', tag: `chat-${m.group_id}` };
+  } else {
+    return json({ error: 'bad_type' }, 400);
+  }
+
+  if (!targets.length) return json({ sent: 0 });
+  return json({ sent: await pushTo(db, targets, payload) });
+});
+
+// 사람들의 알림 켠 기기 모두에 보내기
+// deno-lint-ignore no-explicit-any
+async function pushTo(db: any, userIds: string[], payload: Record<string, string>): Promise<number> {
+  const { data: subs } = await db.from('push_subscriptions').select('endpoint, p256dh, auth').in('user_id', userIds);
+  let sent = 0;
+  await Promise.all((subs ?? []).map(async (s: { endpoint: string; p256dh: string; auth: string }) => {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 3600 });
+      sent++;
+    } catch (e) {
+      // 폰에서 알림을 끄거나 앱을 지운 경우: 구독 정보 정리
+      const code = (e as { statusCode?: number }).statusCode;
+      if (code === 404 || code === 410) await db.from('push_subscriptions').delete().eq('endpoint', s.endpoint);
+    }
+  }));
+  return sent;
+}

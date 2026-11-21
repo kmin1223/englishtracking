@@ -18,8 +18,8 @@
   --track: #E6EAF5; --bar-soft: #B9C7F5; --marker: #15181E;
   --warm-bg: #FDF1E4; --warm-fg: #5A2E06; --warm-icon: #B85A0E;
   --good: #1D7A45; --good-bg: #E3F5EA; --danger: #B42318; --danger-bg: #FDECEA;
-  --seg-bg: #E6E9EF; --kakao: #FEE500; --kakao-fg: #191600;
-  --tag1: #2F5BEA; --tag2: #D9731F; --tag3: #0E8A79; --tag4: #8250DF; --tag5: #C9407F; --tag6: #6B7A12; --tag0: #9AA1AD;
+  --seg-bg: #E6E9EF;
+  --tag1: #2F5BEA; --tag2: #D9731F; --tag3: #0E8A79; --tag4: #8250DF; --tag5: #C9407F; --tag6: #6B7A12; --tag7: #1C7FB8; --tag8: #4C9A1A; --tag0: #9AA1AD;
   --t-bg: #12151C; --t-card: #1A1E27; --t-line: #3A4150; --t-fg: #F4F5F7; --t-muted: #A3AAB8; --t-track: #2A303C; --t-bar: #8FA8FF; --t-cheer: #FFD9B0;
   --font-body: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
   --font-num: 'Space Grotesk', 'IBM Plex Sans KR', system-ui, sans-serif;
@@ -31,7 +31,7 @@
   --track: #262C3A; --bar-soft: #3A4A7A; --marker: #EEF0F4;
   --warm-bg: #2E2114; --warm-fg: #FFD9B0; --warm-icon: #F0A35E;
   --good: #7FE0A6; --good-bg: #16291F; --danger: #FF8A80; --danger-bg: #3A1A18; --seg-bg: #222733;
-  --tag1: #7D98FF; --tag2: #F0A35E; --tag3: #3CC7B2; --tag4: #B494F5; --tag5: #EE7FB2; --tag6: #B5C65A; --tag0: #6B7383;
+  --tag1: #7D98FF; --tag2: #F0A35E; --tag3: #3CC7B2; --tag4: #B494F5; --tag5: #EE7FB2; --tag6: #B5C65A; --tag7: #6CC3F5; --tag8: #8FD65A; --tag0: #6B7383;
   color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0F1218; --surface: #181C24; --line: #2A303C; --fg: #EEF0F4; --muted: #A3AAB8;
@@ -39,7 +39,7 @@
   --track: #262C3A; --bar-soft: #3A4A7A; --marker: #EEF0F4;
   --warm-bg: #2E2114; --warm-fg: #FFD9B0; --warm-icon: #F0A35E;
   --good: #7FE0A6; --good-bg: #16291F; --danger: #FF8A80; --danger-bg: #3A1A18; --seg-bg: #222733;
-  --tag1: #7D98FF; --tag2: #F0A35E; --tag3: #3CC7B2; --tag4: #B494F5; --tag5: #EE7FB2; --tag6: #B5C65A; --tag0: #6B7383;
+  --tag1: #7D98FF; --tag2: #F0A35E; --tag3: #3CC7B2; --tag4: #B494F5; --tag5: #EE7FB2; --tag6: #B5C65A; --tag7: #6CC3F5; --tag8: #8FD65A; --tag0: #6B7383;
   color-scheme: dark }
 
 html, body { height: 100%; }
@@ -179,11 +179,129 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; colo
 .login { justify-content: center; gap: 28px; }
 .brand { display: flex; flex-direction: column; gap: 10px; }
 .brand .mark { width: 56px; height: 56px; border-radius: 16px; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
-.kakao { background: var(--kakao); border-color: var(--kakao); color: var(--kakao-fg); }
+.google { background: #fff; border-color: #DADCE0; color: #1F1F1F; }
 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 30; background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 12px; font-size: 14px; max-width: calc(100% - 32px); box-shadow: 0 6px 20px rgba(0,0,0,.18); }
 .notice { font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: flex-start; line-height: 1.5; }
 .empty { text-align: center; padding: 24px 8px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+/* 한글 시간 표기: 단어 중간에서 줄바꿈하지 않기 */
+body { word-break: keep-all; overflow-wrap: break-word; }
+.preset { white-space: nowrap; padding: 0 2px; font-size: 13px; }
+.stepper .val { flex-direction: column; align-items: center; gap: 4px; }
+.stepper .val > span:last-child { white-space: nowrap; }
+.mini .v { font-size: 17px; line-height: 1.3; }
+.grid3 .mini { padding: 12px; }
+/* group */
+.mlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.mrow { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; }
+.mlist > li:first-child .mrow { padding-top: 4px; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.mname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.codebox { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px dashed var(--line); background: var(--bg); color: var(--fg); width: 100%; text-align: left; }
+.codebox .num { flex: 1; font-size: 17px; }
+.codebox svg { color: var(--muted); }
+.invite { border: 2px solid var(--accent); }
+.mlist > li { border-top: 1px solid var(--line); }
+.mlist > li:first-child { border-top: 0; }
+.mlist .mrow { border-top: 0; }
+.mbtn { width: 100%; text-align: left; background: transparent; border: 0; color: inherit; padding-left: 0; padding-right: 0; border-radius: 0; }
+.mbtn:active { background: var(--bg); }
+.modal { position: fixed; inset: 0; z-index: 40; background: rgba(10, 12, 18, .55); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.modal-card { background: var(--surface); color: var(--fg); border-radius: 22px; padding: 24px 20px 18px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+.mact { display: flex; gap: 8px; justify-content: flex-end; }
+.cheerbtn { background: var(--warm-bg); color: var(--warm-fg); border-color: transparent; }
+.stickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sticker { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px; border-radius: 16px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-size: 13px; line-height: 1.35; }
+.sticker .se { font-size: 34px; line-height: 1; }
+.sticker:active { transform: scale(.97); }
+.cheers-in { border: 2px solid var(--warm-icon); }
+.cstrip { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 12px; border-radius: 12px; border: 0; background: var(--warm-bg); color: var(--warm-fg); text-align: left; }
+.cstrip .cemo { flex: 1; min-width: 0; font-size: 20px; letter-spacing: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clist { list-style: none; margin: 0; padding: 4px 4px 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.clist li { display: flex; align-items: center; gap: 10px; }
+.sticker[aria-checked="true"] { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+.cmsg { font-weight: 600; color: var(--fg); }
+.xbtn { width: 32px; height: 32px; flex-shrink: 0; border: 0; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; }
+.stickers .sticker { padding: 10px 6px; }
+.stickers .sticker .se { font-size: 28px; }
+.bubble { position: relative; align-self: flex-start; max-width: 100%; margin: 4px 0 2px; padding: 10px 14px; border-radius: 16px; border-top-left-radius: 4px; background: var(--accent-soft); color: var(--accent-ink); font-size: 16px; font-weight: 700; line-height: 1.4; border: 0; text-align: left; overflow-wrap: anywhere; }
+.bubble.big { font-size: 18px; padding: 12px 16px; }
+.bubble.empty { background: transparent; border: 1.5px dashed var(--line); color: var(--muted); font-size: 14px; font-weight: 600; }
+.bonuschip { font-size: 12px; font-weight: 700; color: #B4541A; }
+.timer .tbonus { background: rgba(255, 196, 120, .14); color: #FFD9A0; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 600; line-height: 1.5; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .bonuschip { color: #F0A35E; } }
+.mact { align-items: center; }
+.mact .cstrip { flex: 1; min-width: 0; width: auto; min-height: 36px; padding: 4px 10px; gap: 6px; }
+.mact .cstrip .cemo { font-size: 18px; letter-spacing: 1px; }
+.mact .cstrip .cemo { flex: 0 0 auto; overflow: visible; letter-spacing: 0; }
+.cstrip .more { font-size: 12px; font-weight: 700; flex-shrink: 0; margin-right: auto; }
+.cstrip.none { background: transparent; border: 1px dashed var(--line); color: var(--muted); display: flex; align-items: center; }
+.mact .cheerbtn { flex-shrink: 0; }
+.mrow.studying { background: var(--good-bg); border: 2px solid var(--good); border-radius: 18px; padding: 12px; margin: 6px -14px; }
+.mlist > li:first-child .mrow.studying { padding-top: 12px; }
+.studying-txt { color: var(--fg); font-weight: 700; }
+.picks { display: flex; flex-direction: column; gap: 8px; }
+.pick { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-align: left; }
+.pick i { width: 14px; height: 14px; border-radius: 5px; flex-shrink: 0; }
+.pick .pk { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pick .pn { font-weight: 700; font-size: 16px; }
+.pick .pnote { font-size: 12px; color: var(--muted); }
+.pick[aria-checked="true"] { border: 2px solid var(--accent); background: var(--accent-soft); }
+.pick[aria-checked="true"] .pn { color: var(--accent-ink); }
+.pick[disabled] { opacity: .45; }
+.ttag { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--t-line); font-size: 16px; font-weight: 700; color: var(--t-fg); }
+.ttag i { width: 12px; height: 12px; border-radius: 4px; }
+/* chat */
+.chathead { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 8px 0; margin-top: -8px; }
+.clist2 { display: flex; flex-direction: column; gap: 4px; }
+.cday { display: flex; justify-content: center; margin: 10px 0 6px; }
+.cday span { font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+.cmsgrow { display: flex; gap: 8px; align-items: flex-start; }
+.cmsgrow.first { margin-top: 8px; }
+.cmsgrow.mine { justify-content: flex-end; }
+.avatar.sm { width: 30px; height: 30px; font-size: 13px; }
+.avatar-gap { width: 30px; flex-shrink: 0; }
+.cwrap { display: flex; flex-direction: column; gap: 3px; max-width: 78%; min-width: 0; }
+.cmsgrow.mine .cwrap { align-items: flex-end; }
+.cname { font-size: 12px; color: var(--muted); font-weight: 600; }
+.cline { display: flex; align-items: flex-end; gap: 6px; }
+.cmsgrow.mine .cline { flex-direction: row-reverse; }
+.cbubble { border: 0; text-align: left; font-size: 15px; line-height: 1.45; padding: 9px 13px; border-radius: 18px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap; }
+.cmsgrow:not(.mine) .cbubble { border-top-left-radius: 6px; }
+.cmsgrow.mine .cbubble { background: var(--accent); color: var(--on-accent); border-color: var(--accent); border-top-right-radius: 6px; }
+.cbubble[disabled] { cursor: default; opacity: 1; }
+.ctime { font-size: 11px; color: var(--muted); flex-shrink: 0; padding-bottom: 2px; }
+.cdel { display: flex; gap: 6px; }
+.screen.chat { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+.composer { position: fixed; left: 0; right: 0; bottom: calc(72px + max(8px, env(safe-area-inset-bottom, 0px))); z-index: 6; display: flex; gap: 8px; max-width: 760px; margin: 0 auto; padding: 8px max(16px, env(safe-area-inset-left, 0px)); background: var(--bg); border-top: 1px solid var(--line); }
+.composer .input { flex: 1; min-width: 0; }
+.composer .btn { min-width: 52px; padding: 0 12px; }
+.chatbtn { position: relative; }
+.tabicon { position: relative; display: inline-flex; }
+.badge-dot { position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.chatbtn .badge-dot { top: -7px; right: -7px; }
+/* tablet: wider layout */
+@media (min-width: 720px) {
+  #app, .tabbar nav { max-width: 760px; }
+  .screen { padding-left: max(32px, env(safe-area-inset-left, 0px)); padding-right: max(32px, env(safe-area-inset-right, 0px)); padding-top: 32px; gap: 20px; }
+  .title { font-size: 26px; }
+  .ring { width: 160px; height: 160px; }
+  .ring svg { width: 160px; height: 160px; }
+  .ring .pct { font-size: 34px; }
+  .bignum { font-size: 40px; }
+  .chart { height: 240px; }
+  .timer .inner { max-width: 640px; }
+  .timer .clock { font-size: clamp(80px, 14vw, 128px); }
+}
+/* landscape tablet: today and this month side by side on home */
+@media (min-width: 900px) and (orientation: landscape) {
+  #app, .tabbar nav { max-width: 1040px; }
+  .home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+  .home > * { grid-column: 1 / -1; }
+  .home > .ring-card, .home > .h-month { grid-column: auto; }
+  .home > .btn.big, .home > .running { order: 1; }
+  .home > .notice { order: 2; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 
@@ -203,7 +321,47 @@ const CONFIG = {
   SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1mbXZ3aG5ycGJlbmtubGpmeHliIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0MTU0ODcsImV4cCI6MjEwNzk5MTQ4N30.TUANCl43KfW-bqZ-6K3xuChaqQkF4WggdddRHzuhM68',
 };
 
-const TAGS = ['리스닝', '스피킹', '리딩', '단어', '문법', '기타'];
+// 폰 알림용 공개 키 (짝이 되는 비공개 키는 Supabase Edge Function 비밀값에만 넣습니다)
+CONFIG.VAPID_PUBLIC_KEY = 'BOsiKMekuGZvusWzHALbaidk8o7_IQbREybrGTLQG6CDq8TXymP4X-dgizOGuHyjP1PolgNlY-GGFU3YV6c_ZME';
+
+const STICKERS = {
+  clap: ['👏', '박수! 정말 잘하고 있어요'],
+  fire: ['🔥', '불타오르네요! 계속 가요'],
+  muscle: ['💪', '화이팅! 힘내요'],
+  star: ['⭐', '최고예요!'],
+  heart: ['❤️', '항상 응원해요'],
+  together: ['📚', '나도 지금 같이 공부할게요'],
+};
+const MSG_MAX = 20;
+const STATUS_MAX = 30;
+const BAD_WORDS = /(시발|씨발|씨빨|시빨|씨바|시바|ㅅㅂ|ㅆㅂ|ㅅㅃ|병신|븅신|ㅂㅅ|개새|새끼|ㅅㄲ|지랄|ㅈㄹ|존나|졸라|ㅈㄴ|좆|썅|꺼져|닥쳐|엿먹|등신|애미|애비|느금|fuck|shit|bitch|asshole)/;
+const isBadMessage = (t) => BAD_WORDS.test(String(t || '').toLowerCase().replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-z]/g, ''));
+const TAGS = ['소리내어 읽기', '아빠랑 공부', '듀오링고', '그레이프시드', '기타'];
+// 보너스: 이 종류는 20분마다 10분씩 더해 줌 (타이머 기록·방장 기록만, 서버도 같은 기준으로 계산)
+const BONUS_TAGS = ['소리내어 읽기', '아빠랑 공부'];
+const BONUS_EVERY_SEC = 20 * 60;
+const BONUS_SEC = 10 * 60;
+const isBonusTag = (tag) => BONUS_TAGS.includes(tag);
+const bonusFor = (tag, sec) => (isBonusTag(tag) ? Math.floor(sec / BONUS_EVERY_SEC) * BONUS_SEC : 0);
+// 하루 제한 (한국 시간 기준, 서버도 같은 규칙 확인): 듀오링고 30분, 그레이프시드 45분
+const DAILY_LIMIT = { '듀오링고': 30 * 60, '그레이프시드': 45 * 60 };
+const limitMin = (tag) => fmtKo(DAILY_LIMIT[tag] || 0);
+const isLimitTag = (tag) => tag in DAILY_LIMIT;
+const LIMIT_ERR = /read_limit|duo_limit|daily_limit/;
+const limitText = (m) => (/duo_limit|daily_limit/.test(String(m)) ? '하루 제한을 넘었어요. 듀오링고는 30분, 그레이프시드는 45분까지 기록할 수 있어요.' : '기록하지 못했어요.');
+const TAG_NOTE = { '소리내어 읽기': '20분마다 보너스 +10분', '아빠랑 공부': '20분마다 보너스 +10분' };
+// 오늘 이 종류를 몇 초 더 할 수 있는지 (진행 중 타이머 제외)
+function dayLeft(tag, dayMs = Date.now()) {
+  const t0 = dayStart(new Date(dayMs)).getTime();
+  const used = S.sessions.filter((x) => x.tag === tag && x.start >= t0 && x.start < t0 + 86400000).reduce((a, x) => a + (x.sec - (x.bonus || 0)), 0);
+  return Math.max(0, DAILY_LIMIT[tag] - used);
+}
+// 이 종류로 한 번에 기록할 수 있는 최대 시간 (초). 없으면 null
+function capFor(tag) {
+  if (tag === '소리내어 책읽기') return 20 * 60;   // 예전 버전에서 시작한 타이머
+  if (isLimitTag(tag)) return dayLeft(tag);
+  return null;
+}
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const MIN_SAVE_SEC = 60;
 
@@ -223,11 +381,13 @@ const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 const daysInMonth = (y, m) => new Date(y, m + 1, 0).getDate();
 const hhmm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
+// 초등학생도 읽기 쉽게: 2시간 30분, 45분, 3시간
 function fmtHM(sec) {
   sec = Math.max(0, Math.round(sec));
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
-  if (h === 0) return `${m}m`;
-  return `${h}h ${pad(m)}m`;
+  if (h === 0) return `${m}분`;
+  if (m === 0) return `${h}시간`;
+  return `${h}시간 ${m}분`;
 }
 function fmtKo(sec) {
   sec = Math.max(0, Math.round(sec));
@@ -240,7 +400,7 @@ function fmtClock(ms) {
   const s = Math.floor(Math.max(0, ms) / 1000);
   return `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
 }
-const fmtBig = (sec) => (sec < 36000 ? fmtHM(sec) : `${Math.floor(sec / 3600).toLocaleString('ko-KR')}h`);
+const fmtBig = (sec) => (sec < 36000 ? fmtHM(sec) : `${Math.floor(sec / 3600).toLocaleString('ko-KR')}시간`);
 const fmtHours = (h) => (Number.isInteger(h) ? h.toLocaleString('ko-KR') : h.toFixed(1));
 
 const ICON = {
@@ -261,14 +421,18 @@ const ICON = {
   trophy: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3"/><path d="M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
   close: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>',
   left: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+  google: '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>',
+  share: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
+  send: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>',
+  copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
   right: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
 };
 
 /* ---------------- 저장소: 체험 모드(로컬) ---------------- */
 class LocalStore {
   constructor() { this.kind = 'local'; }
-  async getProfile() { return { name: LS.get('name', '나'), wakeLock: LS.get('wakeLock', true) }; }
-  async saveProfile(p) { if ('name' in p) LS.set('name', p.name); if ('wakeLock' in p) LS.set('wakeLock', p.wakeLock); }
+  async getProfile() { return { name: LS.get('name', '나'), wakeLock: LS.get('wakeLock', true), status: LS.get('status', '') }; }
+  async saveProfile(p) { if ('name' in p) LS.set('name', p.name); if ('wakeLock' in p) LS.set('wakeLock', p.wakeLock); if ('status' in p) LS.set('status', p.status); }
   async getGoals() { return LS.get('goals', []); }
   async setGoal(month, hours) {
     const goals = LS.get('goals', []).filter((g) => g.month !== month);
@@ -288,22 +452,103 @@ class SupaStore {
   constructor(client, user) { this.kind = 'supabase'; this.db = client; this.user = user; this.uid = user.id; }
   pending() { return LS.get('pending_' + this.uid, []); }
   setPending(list) { LS.set('pending_' + this.uid, list); }
-  toRow(s) { return { id: s.id, user_id: this.uid, started_at: new Date(s.start).toISOString(), ended_at: new Date(s.end).toISOString(), duration_sec: s.sec, tag: s.tag || null, source: s.source }; }
-  fromRow(r) { return { id: r.id, start: Date.parse(r.started_at), end: Date.parse(r.ended_at), sec: r.duration_sec, tag: r.tag, source: r.source }; }
+  toRow(s) { return { id: s.id, user_id: this.uid, started_at: new Date(s.start).toISOString(), ended_at: new Date(s.end).toISOString(), duration_sec: s.sec - (s.bonus || 0), tag: s.tag || null, source: s.source }; }
+  fromRow(r) { return { id: r.id, start: Date.parse(r.started_at), end: Date.parse(r.ended_at), sec: r.duration_sec + (r.bonus_sec || 0), bonus: r.bonus_sec || 0, tag: r.tag, source: r.source, edited: !!r.edited_by }; }
 
   async getProfile() {
     const meta = this.user.user_metadata || {};
     const fallback = meta.name || meta.full_name || meta.nickname || meta.preferred_username || '나';
-    const { data, error } = await this.db.from('profiles').select('display_name, wake_lock').eq('id', this.uid).maybeSingle();
-    if (error || !data) return { name: fallback, wakeLock: true };
-    return { name: data.display_name || fallback, wakeLock: data.wake_lock !== false };
+    // select('*'): 아직 실행하지 않은 SQL 파일이 있어 없는 열이 있어도 실패하지 않게
+    const { data, error } = await this.db.from('profiles').select('*').eq('id', this.uid).maybeSingle();
+    if (error || !data) return { name: fallback, wakeLock: true, startedOn: null, notifyStudy: true, status: '' };
+    return { name: data.display_name || fallback, wakeLock: data.wake_lock !== false, startedOn: data.started_on || null, notifyStudy: data.notify_study !== false, status: data.status_message || '', remindHour: 'remind_hour' in data ? data.remind_hour : undefined, chatNotify: 'chat_notify' in data ? data.chat_notify : undefined };
   }
   async saveProfile(p) {
     const row = { id: this.uid };
     if ('name' in p) row.display_name = p.name;
     if ('wakeLock' in p) row.wake_lock = p.wakeLock;
+    if ('startedOn' in p) row.started_on = p.startedOn;
+    if ('notifyStudy' in p) row.notify_study = p.notifyStudy;
+    if ('status' in p) row.status_message = p.status || null;
+    if ('remindHour' in p) row.remind_hour = p.remindHour;
+    if ('chatNotify' in p) row.chat_notify = p.chatNotify;
     const { error } = await this.db.from('profiles').upsert(row);
     if (error) throw error;
+  }
+  // 타이머가 돌아가는 동안만 시작 시각을 올려 그룹에 '공부 중'으로 표시
+  async setStudying(ms) {
+    const { error } = await this.db.from('profiles').upsert({ id: this.uid, studying_since: ms ? new Date(ms).toISOString() : null });
+    if (error) throw error;
+  }
+  async listGroups() {
+    const { data, error } = await this.db.from('groups').select('*').order('created_at');
+    if (error) throw error;
+    return data;
+  }
+  async createGroup(name) { const { data, error } = await this.db.rpc('create_group', { p_name: name }); if (error) throw error; return data; }
+  async peekInvite(code) { const { data, error } = await this.db.rpc('peek_invite', { p_code: code }); if (error) throw error; return (data && data[0]) || null; }
+  async joinGroup(code) { const { data, error } = await this.db.rpc('join_group', { p_code: code }); if (error) throw error; return data; }
+  // 방장 전용: 멤버(또는 방장 본인) 기록 보기·추가·수정·삭제. 권한은 서버 함수가 확인
+  async memberSessions(gid, uid, fromMs, toMs) {
+    const { data, error } = await this.db.rpc('member_sessions', { p_group: gid, p_user: uid, p_from: new Date(fromMs).toISOString(), p_to: new Date(toMs).toISOString() });
+    if (error) throw error;
+    return data.map((r) => ({ id: r.id, start: Date.parse(r.started_at), end: Date.parse(r.ended_at), sec: r.duration_sec + (r.bonus_sec || 0), bonus: r.bonus_sec || 0, tag: r.tag, source: r.source, edited: r.edited }));
+  }
+  async ownerAdd(gid, uid, start, end, tag) { const { error } = await this.db.rpc('owner_add_session', { p_group: gid, p_user: uid, p_start: new Date(start).toISOString(), p_end: new Date(end).toISOString(), p_tag: tag || null }); if (error) throw error; }
+  async ownerUpdate(gid, sid, start, end) { const { error } = await this.db.rpc('owner_update_session', { p_group: gid, p_session: sid, p_start: new Date(start).toISOString(), p_end: new Date(end).toISOString() }); if (error) throw error; }
+  async ownerDelete(gid, sid) { const { error } = await this.db.rpc('owner_delete_session', { p_group: gid, p_session: sid }); if (error) throw error; }
+  // 응원 스티커
+  async sendCheer(gid, to, kind, message) {
+    const { data, error } = await this.db.rpc('send_cheer', message ? { p_group: gid, p_to: to, p_kind: kind, p_message: message } : { p_group: gid, p_to: to, p_kind: kind });
+    if (error) throw error;
+    this.notify({ type: 'cheer', cheer_id: data });
+    return data;
+  }
+  async newCheers() { const { data, error } = await this.db.rpc('my_new_cheers'); if (error) throw error; return data; }
+  async deleteCheer(id) { const { error } = await this.db.rpc('delete_cheer', { p_cheer: id }); if (error) throw error; }
+  async markCheersSeen() { const { error } = await this.db.rpc('mark_cheers_seen'); if (error) throw error; }
+  async cheerCounts(gid) {
+    const { data, error } = await this.db.rpc('group_cheer_counts', { p_group: gid, p_since: dayStart(new Date()).toISOString() });
+    if (error) throw error;
+    const out = {}; data.forEach((r) => { out[r.user_id] = r; }); return out;
+  }
+  // 오늘 이 그룹에서 오간 스티커: { 받은사람id: [{ kind, from_name, from_me, created_at }] }
+  async cheersToday(gid) {
+    const { data, error } = await this.db.rpc('group_cheers_today', { p_group: gid, p_since: dayStart(new Date()).toISOString() });
+    if (error) throw error;
+    const out = {}; data.forEach((r) => { (out[r.to_user] = out[r.to_user] || []).push(r); }); return out;
+  }
+  // 폰 알림: 보내기는 Edge Function 'notify'가 함 (설정 전이면 조용히 실패)
+  notify(body) { try { this.db.functions.invoke('notify', { body }).catch(() => {}); } catch (e) {} }
+  async savePushSub(sub) {
+    const j = sub.toJSON();
+    const { error } = await this.db.from('push_subscriptions').upsert({ endpoint: j.endpoint, user_id: this.uid, p256dh: j.keys.p256dh, auth: j.keys.auth });
+    if (error) throw error;
+  }
+  async deletePushSub(endpoint) { await this.db.from('push_subscriptions').delete().eq('endpoint', endpoint); }
+  // 그룹 채팅
+  async listMessages(gid, limit) { const { data, error } = await this.db.rpc('list_messages', { p_group: gid, p_limit: limit || 100 }); if (error) throw error; return data; }
+  async sendMessage(gid, body) {
+    const { data, error } = await this.db.rpc('send_message', { p_group: gid, p_body: body });
+    if (error) throw error;
+    this.notify({ type: 'chat', message_id: data });   // 받는 사람별로 30분에 한 번만 (서버가 정함)
+    return data;
+  }
+  // 지금 이 채팅방을 보고 있음 (보고 있는 동안은 채팅 알림을 안 보냄)
+  setChatOpen(gid) { this.db.from('profiles').upsert({ id: this.uid, chat_open_group: gid, chat_open_at: gid ? new Date().toISOString() : null }).then(() => {}, () => {}); }
+  async deleteMessage(id) { const { error } = await this.db.rpc('delete_message', { p_id: id }); if (error) throw error; }
+  async setChatEnabled(gid, on) { const { error } = await this.db.rpc('set_chat_enabled', { p_group: gid, p_on: on }); if (error) throw error; }
+  async leaveGroup(id) { const { error } = await this.db.rpc('leave_group', { p_group: id }); if (error) throw error; }
+  async groupBoard(id) {
+    const now = new Date();
+    const { data, error } = await this.db.rpc('group_board', {
+      p_group: id, p_month: ymKey(now) + '-01',
+      p_month_from: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
+      p_month_to: new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString(),
+      p_today_from: dayStart(now).toISOString(),
+    });
+    if (error) throw error;
+    return data;
   }
   async getGoals() {
     const { data, error } = await this.db.from('goals').select('effective_month, monthly_hours').order('effective_month');
@@ -323,7 +568,7 @@ class SupaStore {
       const size = 1000;
       for (let page = 0; page < 50; page++) {
         const { data, error } = await this.db.from('study_sessions')
-          .select('id, started_at, ended_at, duration_sec, tag, source')
+          .select('*')
           .gte('started_at', new Date(fromMs).toISOString()).lt('started_at', new Date(toMs).toISOString())
           .order('started_at').range(page * size, page * size + size - 1);
         if (error) throw error;
@@ -339,9 +584,13 @@ class SupaStore {
     this.pending().forEach((s) => { if (!ids.has(s.id) && s.start >= fromMs && s.start < toMs) out.push(s); });
     return out;
   }
+  // 규칙 위반(서버가 거절)은 다시 보내지 않고 알려줌. 연결 문제만 나중에 다시 보냄
   async addSession(s) {
     const { error } = await this.db.from('study_sessions').upsert(this.toRow(s));
-    if (error) { this.setPending([...this.pending(), s]); S.offline = true; }
+    if (!error) return null;
+    if (LIMIT_ERR.test(String(error.message))) return error.message;
+    this.setPending([...this.pending(), s]); S.offline = true;
+    return null;
   }
   async deleteSession(id) {
     this.setPending(this.pending().filter((s) => s.id !== id));
@@ -352,7 +601,19 @@ class SupaStore {
     const list = this.pending();
     if (!list.length) return 0;
     const { error } = await this.db.from('study_sessions').upsert(list.map((s) => this.toRow(s)));
-    if (error) return -1;
+    if (error) {
+      if (!LIMIT_ERR.test(String(error.message))) return -1;
+      // 규칙에 걸린 기록만 빼고 하나씩 다시 올림
+      const keep = [];
+      for (const s of list) {
+        const r = await this.db.from('study_sessions').upsert(this.toRow(s));
+        if (r.error && !LIMIT_ERR.test(String(r.error.message))) keep.push(s);
+      }
+      this.setPending(keep);
+      if (keep.length) return -1;
+      S.offline = false;
+      return list.length;
+    }
     this.setPending([]);
     S.offline = false;
     return list.length;
@@ -383,6 +644,25 @@ const S = {
   offline: false,
   celebrate: null,
   startedOn: null,
+  groups: null,        // null = 아직 안 불러옴
+  groupId: null,
+  board: null,         // { id, at, rows }
+  groupForm: null,     // null | 'create' | 'join'
+  groupBusy: false,
+  groupError: '',
+  invite: null,        // { code, state: 'checking' | 'ok' | 'invalid' | 'error', name, count, already }
+  confirmLeave: false,
+  member: null,        // 방장이 보는 멤버 기록: { id, name, day, list, adding, editId, delId, error, busy }
+  askStill: false,     // '아직 공부 중이에요?' 확인 창
+  pickTag: null,       // 공부 시작 전 종류 고르기 창: { tag }
+  chat: null,          // 열린 채팅: { gid, list, error, sending, selId, draft }
+  chatUnread: {},      // 그룹별 안 읽은 메시지 수
+  cheersIn: [],        // 아직 안 본 받은 응원
+  cheerTo: null,       // 응원 보내기 창: { id, name }
+  cheerCounts: {},     // 그룹 멤버별 오늘 받은 응원 수 (예전 서버용)
+  cheersToday: null,   // 그룹 멤버별 오늘 받은 스티커 목록
+  cheerListFor: null,  // 받은 스티커 목록을 펼친 멤버 id
+  push: 'unknown',     // 이 기기 알림: unknown | on | off | denied | unsupported | busy
 };
 if (!S.timer) S.timerOpen = false;
 
@@ -528,7 +808,20 @@ async function loadData() {
   const to = new Date(now.getFullYear() + 1, 0, 1).getTime();
   const [profile, goals, sessions] = await Promise.all([S.store.getProfile(), S.store.getGoals(), S.store.listSessions(from, to)]);
   S.profile = profile; S.goals = goals; S.sessions = sessions;
+  S.loadedAt = Date.now();
 }
+
+// 초대 링크(?join=코드)로 들어오면 로그인 과정을 거쳐도 남도록 기억해 둠
+(function captureInvite() {
+  try {
+    const code = new URLSearchParams(location.search).get('join');
+    if (code) LS.set('pendingJoin', code.replace(/[^0-9a-z]/gi, '').toUpperCase().slice(0, 12));
+    const tab = new URLSearchParams(location.search).get('tab');
+    if (tab === 'group') LS.set('openTab', 'group');
+    if (new URLSearchParams(location.search).get('chat')) LS.set('openChat', true);
+    if (code || tab) history.replaceState(null, '', location.pathname);
+  } catch (e) {}
+})();
 
 async function boot() {
   const configured = CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY && window.supabase;
@@ -537,10 +830,7 @@ async function boot() {
     await afterAuth();
     return;
   }
-  // 주소 끝에 /rest/v1/ 같은 경로가 붙어 있어도 기본 주소만 쓰도록 정리
-  let base = CONFIG.SUPABASE_URL.trim();
-  try { base = new URL(base).origin; } catch (e) {}
-  S.client = window.supabase.createClient(base, CONFIG.SUPABASE_ANON_KEY.trim());
+  S.client = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
   const { data } = await S.client.auth.getSession();
   if (data.session) { S.store = new SupaStore(S.client, data.session.user); await afterAuth(); }
   else { S.screen = 'login'; render(); }
@@ -555,6 +845,19 @@ async function afterAuth() {
   try { if (S.store.flushPending) await S.store.flushPending(); } catch (e) {}
   await loadData();
   S.startedOn = LS.get(startKey(), null);
+  studyingSent = undefined;
+  if (S.store.kind === 'supabase') {
+    // 다른 기기에서 시작했다면 서버의 시작일을 쓰고, 이 기기에만 있다면 서버에 올림
+    if (S.profile.startedOn && !S.startedOn) { S.startedOn = S.profile.startedOn; LS.set(startKey(), S.startedOn); }
+    else if (S.startedOn && !S.profile.startedOn) S.store.saveProfile({ startedOn: S.startedOn }).catch(() => {});
+    S.groups = null; S.board = null; S.invite = null;
+    S.groupId = LS.get('group_' + S.store.uid, null);
+    const code = LS.get('pendingJoin', null);
+    if (code) { S.tab = 'group'; checkInvite(code); }
+    if (LS.get('openTab', null)) { S.tab = LS.get('openTab', 'home'); LS.del('openTab'); }
+    loadCheers(); checkPush();
+    loadGroups();
+  }
   if (S.goals.length) initMilestones();
   S.screen = S.goals.length ? 'app' : 'onboarding';
   S.draftGoal = S.goals.length ? goalFor(ymKey(new Date())) : 100;
@@ -565,7 +868,20 @@ async function afterAuth() {
 /* ---------------- 화면 꺼짐 방지 ---------------- */
 let wakeLock = null;
 let wakeState = 'idle'; // idle | on | unsupported | off | failed
+let studyingSent;
+function pushStudying() {
+  if (!S.store || !S.store.setStudying) return;
+  const v = S.timer && S.timer.segStart ? S.timer.segStart : null;
+  if (v === studyingSent) return;
+  const startedNow = v && !studyingSent;
+  studyingSent = v;
+  S.store.setStudying(v)
+    // '공부 중'이 서버에 저장된 뒤 그룹 멤버들에게 알림 (서버가 30분에 한 번만 보냄)
+    .then(() => { if (startedNow && S.groups && S.groups.length) S.store.notify({ type: 'study' }); })
+    .catch(() => { studyingSent = undefined; });
+}
 async function syncWakeLock() {
+  pushStudying();
   const running = !!(S.timer && S.timer.segStart);
   const want = running && S.profile.wakeLock && document.visibilityState === 'visible';
   if (!('wakeLock' in navigator)) wakeState = running ? 'unsupported' : 'idle';
@@ -593,15 +909,72 @@ function wakeBadgeHTML() {
   return `<span class="wl ${cls}" id="wakeBadge">${ICON.phone}<span>${text}</span></span>`;
 }
 function updateWakeBadge() { const el = document.getElementById('wakeBadge'); if (el) el.outerHTML = wakeBadgeHTML(); }
-document.addEventListener('visibilitychange', () => { syncWakeLock(); if (document.visibilityState === 'visible') tick(); });
+document.addEventListener('visibilitychange', async () => {
+  syncWakeLock();
+  if (document.visibilityState !== 'visible') return;
+  tick();
+  if (S.screen === 'app' && S.tab === 'group') refreshBoard();
+  if (S.screen === 'app') loadCheers();
+  // 방장이 내 기록을 고쳤을 수 있으니, 1분 넘게 지나 돌아오면 기록을 다시 불러옴
+  if (S.screen === 'app' && S.store && S.store.kind === 'supabase' && Date.now() - (S.loadedAt || 0) > 60000) {
+    try { await loadData(); if (!typing()) render(); } catch (e) {}
+  }
+});
 
 /* ---------------- 타이머 동작 ---------------- */
-function saveTimer() { if (S.timer) LS.set('timer', S.timer); else LS.del('timer'); }
-function startTimer() {
+/* ----- 자동 확인: 켜 둔 채 잊어버린 타이머 막기 ----- */
+const ASK_GRACE_MS = 10 * 60 * 1000;           // 확인 창이 뜬 뒤 기다리는 시간
+const checkHours = () => LS.get('checkHours', 2); // 0 = 끄기
+function checkAt(t) { const h = checkHours(); return h > 0 && t && t.segStart ? (t.checkFrom || t.segStart) + h * 3600000 : null; }
+function autoCheck() {
+  const t = S.timer; const at = checkAt(t);
+  if (!at) { if (S.askStill) { S.askStill = false; render(); } return; }
   const now = Date.now();
-  S.timer = { startedAt: now, segStart: now, accMs: 0, tag: LS.get('lastTag', null) };
-  S.timerOpen = true; S.confirmCancel = false;
+  if (now >= at + ASK_GRACE_MS) {
+    // 답이 없었으면 확인 창이 뜬 시각에 멈춘 것으로 처리
+    t.accMs += Math.max(0, at - t.segStart); t.segStart = null; t.autoPaused = at;
+    S.askStill = false; saveTimer(); render(); syncWakeLock();
+    toast(`확인이 없어서 ${hhmm(at)}에 멈춘 걸로 기록했어요.`);
+  } else if (now >= at && !S.askStill) { S.askStill = true; render(); }
+}
+function viewAskStill() {
+  const at = checkAt(S.timer); if (!at) return '';
+  return `<div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="askTitle"><div class="modal-card">
+    <div style="font-size:40px;line-height:1" aria-hidden="true">⏰</div>
+    <h2 id="askTitle" style="font-size:21px">아직 공부 중이에요?</h2>
+    <p class="muted" style="margin:0;line-height:1.6">타이머가 ${checkHours()}시간째 켜져 있어요.<br>${hhmm(at + ASK_GRACE_MS)}까지 답이 없으면 ${hhmm(at)}에 멈춘 걸로 기록해요.</p>
+    <button class="btn big primary" data-action="stillYes">네, 계속 공부할게요</button>
+    <button class="btn" data-action="stillNo" style="width:100%">아니요, 여기까지 저장할게요</button>
+  </div></div>`;
+}
+function saveTimer() { if (S.timer) LS.set('timer', S.timer); else LS.del('timer'); }
+function startTimer(tag) {
+  if (!tag) return;
+  const cap = capFor(tag);
+  if (cap !== null && cap < MIN_SAVE_SEC) { toast(`오늘 ${tag}는 ${limitMin(tag)}을 다 했어요. 다른 공부를 골라 주세요.`); return; }
+  const now = Date.now();
+  S.timer = { startedAt: now, segStart: now, accMs: 0, tag, cap, checkFrom: now };
+  S.pickTag = null; S.timerOpen = true; S.confirmCancel = false;
   saveTimer(); render(); syncWakeLock();
+}
+// 공부 시작 전에 종류 고르기 (기본으로 아무것도 고르지 않음)
+function viewPickTag() {
+  const sel = S.pickTag && S.pickTag.tag;
+
+  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="pickTitle" data-action="pickClose"><div class="modal-card" style="align-items:stretch;max-height:calc(100dvh - 40px);overflow-y:auto" data-stop="1">
+    <h2 id="pickTitle" style="font-size:20px;text-align:center">무엇을 공부할까요?</h2>
+    <p class="muted" style="margin:0;text-align:center;font-size:14px">종류를 고르면 타이머를 시작할 수 있어요.</p>
+    <div class="picks" role="radiogroup" aria-label="공부 종류">${TAGS.map((tg) => {
+      const left = isLimitTag(tg) ? dayLeft(tg) : null;
+      const off = left !== null && left < MIN_SAVE_SEC;
+      const note = left !== null ? (off ? `오늘 ${limitMin(tg)}을 다 했어요` : `하루 ${limitMin(tg)}까지 · 오늘 ${fmtKo(left)} 남음`) : (TAG_NOTE[tg] || '');
+      return `<button class="pick" role="radio" aria-checked="${sel === tg}" data-action="pickTag" data-tag="${tg}" ${off ? 'disabled' : ''}>
+        <i style="background:${TAG_COLOR[tg] || 'var(--tag0)'}" aria-hidden="true"></i>
+        <span class="pk"><span class="pn">${tg}</span>${note ? `<span class="pnote">${note}</span>` : ''}</span>
+      </button>`; }).join('')}</div>
+    <button class="btn big primary" data-action="pickStart" ${sel ? '' : 'disabled'}>${ICON.play}<span>${sel ? `${sel} 시작` : '종류를 먼저 골라 주세요'}</span></button>
+    <button class="btn ghost" data-action="pickClose">닫기</button>
+  </div></div>`;
 }
 function pauseTimer() {
   const t = S.timer; if (!t || !t.segStart) return;
@@ -610,27 +983,41 @@ function pauseTimer() {
 }
 function resumeTimer() {
   const t = S.timer; if (!t || t.segStart) return;
-  t.segStart = Date.now();
+  t.segStart = Date.now(); t.checkFrom = t.segStart; t.autoPaused = null;
   saveTimer(); render(); syncWakeLock();
 }
 async function stopTimer() {
+  const t0 = S.timer;
+  if (!(t0 && t0.cap && liveSec() >= t0.cap)) autoCheck();
+  S.askStill = false;
   const t = S.timer; if (!t) return;
-  const sec = liveSec();
-  const end = Date.now();
+  let sec = liveSec();
+  let end = Date.now();
+  // 제한 시간(소리내어 20분, 듀오링고 남은 시간)을 넘었으면 그 시각에 끝난 걸로 기록
+  const capped = t.cap && sec >= t.cap;
+  if (capped) { end -= (sec - t.cap) * 1000; sec = t.cap; }
   S.timer = null; saveTimer(); S.timerOpen = false;
   if (sec < MIN_SAVE_SEC) { toast('1분 미만이라 저장하지 않았어요.'); render(); syncWakeLock(); return; }
-  const s = { id: uuid(), start: t.startedAt, end, sec, tag: t.tag || null, source: 'timer' };
+  const bonus = bonusFor(t.tag, sec);
+  const s = { id: uuid(), start: t.startedAt, end, sec: sec + bonus, bonus, tag: t.tag || null, source: 'timer' };
   S.sessions.push(s);
   const won = checkMilestones();
   if (won) S.tab = 'home';
   render(); syncWakeLock();
-  await S.store.addSession(s);
-  toast(S.offline ? `${fmtKo(sec)} 기록했어요. 연결되면 서버에 저장할게요.` : `${fmtKo(sec)} 기록했어요.`);
+  const err = await S.store.addSession(s);
+  if (err) { S.sessions = S.sessions.filter((x) => x.id !== s.id); render(); toast(limitText(err)); return; }
+  const capTxt = capped ? (isLimitTag(t.tag) ? `${t.tag} 오늘 ${limitMin(t.tag)}을 채워서 끝났어요. ` : '20분이 되어 자동으로 끝났어요. ') : '';
+  const bonusTxt = bonus ? ` 보너스 +${fmtKo(bonus)}!` : '';
+  toast(S.offline ? `${capTxt}${fmtKo(sec)} 기록했어요.${bonusTxt} 연결되면 서버에 저장할게요.` : `${capTxt}${fmtKo(sec)} 기록했어요.${bonusTxt}`);
 }
-function cancelTimer() { S.timer = null; S.timerOpen = false; S.confirmCancel = false; saveTimer(); render(); syncWakeLock(); toast('이번 기록은 저장하지 않았어요.'); }
+function cancelTimer() { S.askStill = false; S.timer = null; S.timerOpen = false; S.confirmCancel = false; saveTimer(); render(); syncWakeLock(); toast('이번 기록은 저장하지 않았어요.'); }
 
 function tick() {
   if (S.screen !== 'app') return;
+  // 업데이트 전에 시작한 타이머도 같은 규칙 적용
+  if (S.timer && S.timer.cap === undefined) { S.timer.cap = capFor(S.timer.tag); saveTimer(); if (S.timer.cap) render(); }
+  if (S.timer && S.timer.cap && liveSec() >= S.timer.cap) { stopTimer(); return; }
+  autoCheck();
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   if (S.timer) {
     set('clock', fmtClock(liveSec() * 1000));
@@ -639,9 +1026,12 @@ function tick() {
     set('tToday', fmtHM(today));
     const bar = document.getElementById('tTodayBar'); if (bar) bar.style.width = Math.min(100, today / mi.dailySec * 100) + '%';
     set('tCheer', timerCheer(today, mi.dailySec));
+    if (S.timer && (S.timer.cap || isBonusTag(S.timer.tag))) set('tBonus', bonusLine());
   }
 }
 setInterval(tick, 1000);
+// 그룹 탭을 보고 있는 동안 20초마다 현황 새로고침
+setInterval(() => { if (S.screen === 'app' && S.tab === 'group' && document.visibilityState === 'visible') refreshBoard(); }, 20000);
 
 /* ---------------- 렌더링 ---------------- */
 let toastTimer = null;
@@ -660,9 +1050,12 @@ function render() {
   else {
     html = { home: viewHome, stats: viewStats, group: viewGroup, settings: viewSettings }[S.tab]() + viewTabbar();
     if (S.timer && S.timerOpen) html += viewTimer();
+    if (S.cheerTo) html += viewCheerSheet();
+    if (S.pickTag && !S.timer) html += viewPickTag();
+    if (S.timer && S.askStill) html += viewAskStill();
   }
   app.innerHTML = html;
-  document.body.style.overflow = S.timer && S.timerOpen && S.screen === 'app' ? 'hidden' : '';
+  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag ? 'hidden' : '';
 }
 
 function viewLogin() {
@@ -673,12 +1066,10 @@ function viewLogin() {
       <p class="muted" style="margin:0;line-height:1.6">시작 버튼 하나로 공부 시간을 기록하고,<br>월 목표까지 남은 시간을 매일 확인하세요.</p>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px">
-      <button class="btn big kakao" data-action="login" data-provider="kakao">카카오로 시작하기</button>
-      <button class="btn big" data-action="login" data-provider="google">Google로 시작하기</button>
+      <button class="btn big google" data-action="login" data-provider="google">${ICON.google}<span>Google로 시작하기</span></button>
       ${S.loginError ? `<p class="err" role="alert">${esc(S.loginError)}</p>` : ''}
     </div>
-    <p class="notice">${ICON.info}<span>로그인하면 폰을 바꿔도 기록이 남고, 나중에 스터디 그룹에 참여할 수 있어요.</span></p>
-    <p class="eyebrow" style="margin:0;text-align:center"><a href="privacy.html" style="color:var(--muted)">개인정보처리방침</a></p>
+    <p class="notice">${ICON.info}<span>${LS.get('pendingJoin', null) ? '로그인하면 초대받은 스터디 그룹에 바로 참여할 수 있어요.' : '로그인하면 폰을 바꿔도 기록이 남고, 스터디 그룹에서 친구와 함께 공부할 수 있어요.'}</span></p>
   </div>`;
 }
 
@@ -688,7 +1079,7 @@ function goalPreview(hours) {
   return `<div class="grid3">
     <div class="card mini"><span class="eyebrow">하루</span><span class="v num">${fmtHM(daily)}</span></div>
     <div class="card mini"><span class="eyebrow">한 주</span><span class="v num">${fmtHM(daily * 7)}</span></div>
-    <div class="card mini"><span class="eyebrow">1년</span><span class="v num">${fmtHours(hours * 12)}h</span></div>
+    <div class="card mini"><span class="eyebrow">1년</span><span class="v num">${fmtHours(hours * 12)}시간</span></div>
   </div>
   <p class="eyebrow" style="margin:0">하루 목표는 ${now.getMonth() + 1}월(${D}일) 기준이에요.</p>`;
 }
@@ -700,7 +1091,7 @@ function goalPicker() {
       <div class="val"><span class="n num" id="goalVal">${g}</span><span class="muted" style="font-size:17px;font-weight:600">시간 / 월</span></div>
       <button class="iconbtn" data-action="goalStep" data-d="5" aria-label="5시간 늘리기">${ICON.plus}</button>
     </div>
-    <div class="grid4">${[30, 60, 100, 150].map((v) => `<button class="preset" data-action="goalSet" data-v="${v}" aria-pressed="${v === g}">${v}h</button>`).join('')}</div>
+    <div class="grid4">${[30, 60, 100, 150].map((v) => `<button class="preset" data-action="goalSet" data-v="${v}" aria-pressed="${v === g}">${v}시간</button>`).join('')}</div>
   </div>`;
 }
 
@@ -743,7 +1134,7 @@ function viewHome() {
   const start = S.timer
     ? `<button class="running" data-action="openTimer"><span class="row"><span class="dot"></span><span>${S.timer.segStart ? '공부 중' : '일시정지'} · <span class="num" id="miniClock">${fmtClock(liveSec() * 1000)}</span></span></span><span style="font-weight:700">이어서 보기</span></button>`
     : `<button class="btn big primary" data-action="start">${ICON.play}<span>공부 시작</span></button>`;
-  return `<div class="screen">
+  return `<div class="screen home">
     <div class="between">
       <div style="display:flex;flex-direction:column;gap:2px">
         <div class="eyebrow">${now.getMonth() + 1}월 ${now.getDate()}일 ${WEEKDAYS[now.getDay()]}요일</div>
@@ -751,8 +1142,10 @@ function viewHome() {
       </div>
       ${st > 0 ? `<span class="pill">${ICON.flame}<span>연속 ${st}일</span></span>` : ''}
     </div>
+    ${S.profile.status ? `<button class="bubble big" data-action="statusEdit" aria-label="상태 메시지 바꾸기">${esc(S.profile.status)}</button>` : ''}
 
     ${cel}
+    ${viewCheersIn()}
     <div class="card ring-card">
       <div class="ring">${ring(pct)}<div class="center"><div class="pct num">${Math.min(999, Math.floor(pct * 100))}%</div><div class="eyebrow" style="font-size:12px">오늘 목표</div></div></div>
       <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
@@ -764,7 +1157,7 @@ function viewHome() {
 
     ${start}
 
-    <div class="card">
+    <div class="card h-month">
       <div class="between" style="align-items:baseline">
         <div style="font-weight:600">${mi.m + 1}월 목표 ${fmtHours(mi.goalH)}시간${mi.prorated ? `<span class="eyebrow" style="font-weight:400"> · ${mi.sd}일 시작 기준</span>` : ''}</div>
         <div class="num" style="font-weight:600">${fmtHM(mi.done)}</div>
@@ -788,9 +1181,24 @@ function modeNotice() {
 
 function viewTabbar() {
   const tabs = [['home', '홈', ICON.home], ['stats', '통계', ICON.stats], ['group', '그룹', ICON.group], ['settings', '설정', ICON.gear]];
-  return `<div class="tabbar"><nav aria-label="주요 메뉴">${tabs.map(([k, l, i]) => `<button class="tab" data-action="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${i}<span>${l}</span></button>`).join('')}</nav></div>`;
+  const unread = Object.values(S.chatUnread || {}).reduce((a, n) => a + (n || 0), 0);
+  return `<div class="tabbar"><nav aria-label="주요 메뉴">${tabs.map(([k, l, i]) => `<button class="tab" data-action="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}><span class="tabicon">${i}${k === 'group' && unread ? `<span class="badge-dot" aria-label="안 읽은 메시지 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : ''}</span><span>${l}</span></button>`).join('')}</nav></div>`;
 }
 
+function bonusLine() {
+  const t = S.timer; if (!t) return '';
+  const sec = liveSec();
+  const mins = (x) => fmtKo(Math.ceil(Math.max(0, x) / 60) * 60);
+  if (isBonusTag(t.tag)) {
+    const got = bonusFor(t.tag, sec);
+    const next = BONUS_EVERY_SEC - (sec % BONUS_EVERY_SEC);
+    return got
+      ? `🎁 지금까지 보너스 +${fmtKo(got)}! 다음 보너스까지 ${mins(next)}`
+      : `🎁 20분마다 보너스 +${fmtKo(BONUS_SEC)}! 첫 보너스까지 ${mins(next)}`;
+  }
+  if (t.cap) return `⏱ ${esc(t.tag || '')}는 하루 ${limitMin(t.tag)}까지예요. 앞으로 ${mins(t.cap - sec)} 뒤에 자동으로 끝나요.`;
+  return '';
+}
 function viewTimer() {
   const t = S.timer;
   const mi = monthInfo(); const today = todaySec();
@@ -803,14 +1211,14 @@ function viewTimer() {
     <div class="center">
       <div class="row tmuted" style="font-size:15px"><span class="dot" style="${running ? '' : 'background:#E8A23A'}"></span><span>${running ? '공부 중' : '일시정지'} · ${hhmm(t.startedAt)} 시작</span></div>
       <div class="clock num" id="clock" role="timer">${fmtClock(liveSec() * 1000)}</div>
-      <div class="chips" style="justify-content:center" role="group" aria-label="공부 종류">
-        ${TAGS.map((tg) => `<button class="tchip" data-action="tag" data-tag="${tg}" aria-pressed="${t.tag === tg}">${tg}</button>`).join('')}
-      </div>
+      ${t.tag ? `<div class="ttag"><i style="background:${TAG_COLOR[t.tag] || 'var(--tag0)'}" aria-hidden="true"></i>${esc(t.tag)}</div>` : ''}
     </div>
+    ${!running && t.autoPaused ? `<div class="confirm" role="status">확인이 없어서 ${hhmm(t.autoPaused)}에 자동으로 멈췄어요. 공부를 마쳤다면 '종료하고 저장', 이어서 하려면 '계속하기'를 누르세요.</div>` : ''}
     <div class="tcard">
       <div class="between" style="align-items:baseline"><span class="tmuted" style="font-size:14px">오늘 합계</span><span class="num" style="font-size:18px;font-weight:600"><span id="tToday">${fmtHM(today)}</span> <span class="tmuted" style="font-weight:500">/ ${fmtHM(mi.dailySec)}</span></span></div>
       <div class="ttrack"><div class="tfill" id="tTodayBar" style="width:${Math.min(100, today / mi.dailySec * 100)}%"></div></div>
       <div class="tcheer" id="tCheer">${timerCheer(today, mi.dailySec)}</div>
+      ${t.cap || isBonusTag(t.tag) ? `<div class="tbonus" id="tBonus">${bonusLine()}</div>` : ''}
     </div>
     <div class="actions">
       ${running
@@ -840,7 +1248,11 @@ function barsHTML(items, goalSec, opts = {}) {
     <div class="xlabels" style="--gap:${gap}px" aria-hidden="true">${labels}</div>`;
 }
 
-const TAG_COLOR = { '리스닝': 'var(--tag1)', '스피킹': 'var(--tag2)', '리딩': 'var(--tag3)', '단어': 'var(--tag4)', '문법': 'var(--tag5)', '기타': 'var(--tag6)' };
+const TAG_COLOR = {
+  '소리내어 읽기': 'var(--tag7)', '아빠랑 공부': 'var(--tag2)', '듀오링고': 'var(--tag8)', '그레이프시드': 'var(--tag4)', '기타': 'var(--tag6)',
+  // 예전 종류 (지난 기록 표시용)
+  '소리내어 책읽기': 'var(--tag7)', '리스닝': 'var(--tag1)', '스피킹': 'var(--tag5)', '리딩': 'var(--tag3)', '단어': 'var(--tag0)', '문법': 'var(--tag0)',
+};
 function tagBreakdown(fromMs, toMs) {
   const per = {};
   for (const x of S.sessions) if (x.start >= fromMs && x.start < toMs) { const k = x.tag || ''; per[k] = (per[k] || 0) + x.sec; }
@@ -937,9 +1349,9 @@ function viewStats() {
     body = `<div class="card">
       <div class="between" style="align-items:flex-end">
         <div><div class="eyebrow">${mi.y}년 누적</div><div class="num" style="font-size:28px;font-weight:700">${fmtBig(sum)}</div></div>
-        <span class="badge">${fmtHours(mi.G * 12)}h의 ${Math.floor(sum / (mi.goalSec * 12) * 100)}%</span>
+        <span class="badge">${fmtHours(mi.G * 12)}시간의 ${Math.floor(sum / (mi.goalSec * 12) * 100)}%</span>
       </div>
-      ${barsHTML(items, mi.goalSec, { gap: 6, goalLabel: `월 ${fmtHours(mi.G)}h` })}
+      ${barsHTML(items, mi.goalSec, { gap: 6, goalLabel: `월 ${fmtHours(mi.G)}시간` })}
       <div class="legend"><span><i style="background:var(--accent)"></i>그달 목표 달성</span><span><i style="background:var(--bar-soft)"></i>미달성</span></div>
     </div>`;
   }
@@ -951,8 +1363,8 @@ function viewStats() {
   let yearSec = 0;
   { const f = new Date(mi.y, 0, 1).getTime(), to = new Date(mi.y + 1, 0, 1).getTime(); yearSec = total(f, to); }
   const summary = S.statsRange === 'day' ? '' : `<div class="grid2">
-    <div class="card mini"><span class="eyebrow">${mi.m + 1}월 누적</span><span class="v num">${fmtHM(mi.done)}</span><div class="track thin"><div class="fill" style="width:${Math.min(100, mi.done / mi.goalSec * 100)}%"></div></div><span class="eyebrow" style="font-size:12px">목표 ${fmtHours(mi.goalH)}h · ${Math.floor(mi.done / mi.goalSec * 100)}%</span></div>
-    <div class="card mini"><span class="eyebrow">${mi.y}년 누적</span><span class="v num">${fmtBig(yearSec)}</span><div class="track thin"><div class="fill" style="width:${Math.min(100, yearSec / (mi.goalSec * 12) * 100)}%"></div></div><span class="eyebrow" style="font-size:12px">목표 ${fmtHours(mi.G * 12)}h · ${Math.floor(yearSec / (mi.goalSec * 12) * 100)}%</span></div>
+    <div class="card mini"><span class="eyebrow">${mi.m + 1}월 누적</span><span class="v num">${fmtHM(mi.done)}</span><div class="track thin"><div class="fill" style="width:${Math.min(100, mi.done / mi.goalSec * 100)}%"></div></div><span class="eyebrow" style="font-size:12px">목표 ${fmtHours(mi.goalH)}시간 · ${Math.floor(mi.done / mi.goalSec * 100)}%</span></div>
+    <div class="card mini"><span class="eyebrow">${mi.y}년 누적</span><span class="v num">${fmtBig(yearSec)}</span><div class="track thin"><div class="fill" style="width:${Math.min(100, yearSec / (mi.goalSec * 12) * 100)}%"></div></div><span class="eyebrow" style="font-size:12px">목표 ${fmtHours(mi.G * 12)}시간 · ${Math.floor(yearSec / (mi.goalSec * 12) * 100)}%</span></div>
   </div>`;
 
   const ranges = [['day', '일'], ['week', '주'], ['month', '월'], ['year', '연']];
@@ -968,7 +1380,7 @@ function viewStats() {
 function sessionRow(s) {
   const confirming = S.confirmDelete === s.id;
   return `<div class="sess">
-    <div class="meta"><span>${hhmm(s.start)} – ${hhmm(s.end)}${s.tag ? ` · ${esc(s.tag)}` : ''}</span>${s.source === 'manual' ? '<span class="tagchip">직접 추가</span>' : ''}</div>
+    <div class="meta"><span>${hhmm(s.start)} – ${hhmm(s.end)}${s.tag ? ` · ${esc(s.tag)}` : ''}</span>${editedLabel(s) ? `<span class="tagchip"${s.edited ? ' style="color:var(--accent-ink)"' : ''}>${editedLabel(s)}</span>` : ''}${s.bonus ? `<span class="bonuschip">🎁 보너스 +${fmtKo(s.bonus)}</span>` : ''}</div>
     <div class="row">
       <span class="num" style="font-weight:600">${fmtHM(s.sec)}</span>
       ${confirming
@@ -985,21 +1397,681 @@ function addForm() {
       <label class="f" for="addStart">시작<input class="input" type="time" id="addStart" required></label>
       <label class="f" for="addEnd">종료<input class="input" type="time" id="addEnd" required></label>
     </div>
-    <label class="f" for="addTag">공부 종류<select class="input" id="addTag"><option value="">선택 안 함</option>${TAGS.map((t) => `<option>${t}</option>`).join('')}</select></label>
+    <label class="f" for="addTag">공부 종류<select class="input" id="addTag" required><option value="">골라 주세요</option>${TAGS.filter((t) => !isBonusTag(t)).map((t) => `<option>${t}</option>`).join('')}</select></label>
+    <p class="eyebrow" style="margin:0">소리내어 읽기와 아빠랑 공부는 타이머로만 기록할 수 있어요. 듀오링고는 하루 30분, 그레이프시드는 하루 45분까지예요.</p>
     ${S.addError ? `<p class="err" role="alert">${esc(S.addError)}</p>` : ''}
     <div class="grid2"><button type="button" class="btn" data-action="addClose">취소</button><button type="submit" class="btn primary">추가</button></div>
   </form>`;
 }
 
-function viewGroup() {
-  return `<div class="screen">
-    <h1 class="title">그룹</h1>
-    <div class="card" style="gap:14px">
-      <div style="font-weight:700;font-size:17px">스터디 그룹은 곧 열려요</div>
-      <p class="muted" style="margin:0;line-height:1.6">친구나 동료와 그룹을 만들어 이번 달 목표 달성률을 함께 보고, 지금 누가 공부 중인지 확인하고, 서로 응원을 보낼 수 있게 될 거예요.</p>
-      <div class="notice">${ICON.info}<span>순위 대신 각자 목표 대비 달성률로 보여줄 예정이에요.</span></div>
+/* ---------------- 스터디 그룹 ---------------- */
+function groupErrorText(err) {
+  const m = String((err && (err.message || err.details)) || '');
+  if (/invalid_code/.test(m)) return '초대 코드를 찾을 수 없어요. 코드를 다시 확인해 주세요.';
+  if (/group_full/.test(m)) return '그룹 인원(30명)이 가득 찼어요.';
+  if (/too_many_groups/.test(m)) return '그룹은 한 사람당 10개까지 참여할 수 있어요.';
+  if (/not_member/.test(m)) return '이 그룹의 멤버가 아니에요.';
+  if (/create_group|join_group|group_board|peek_invite|groups|schema cache|does not exist|PGRST20/.test(m + (err && err.code))) return '그룹 기능이 아직 서버에 설정되지 않았어요. (supabase/groups.sql 실행 필요)';
+  return '연결이 불안정해요. 잠시 후 다시 시도해 주세요.';
+}
+const currentGroup = () => (S.groups || []).find((g) => g.id === S.groupId) || null;
+// 입력 중에는 화면을 다시 그리지 않음 (쓰던 글자가 지워지지 않게)
+const typing = () => { const a = document.activeElement; return a && a.tagName === 'INPUT' && a.type !== 'checkbox'; };
+
+async function loadGroups() {
+  if (!S.store || !S.store.listGroups) return;
+  try {
+    S.groups = await S.store.listGroups();
+    if (!currentGroup()) S.groupId = S.groups.length ? S.groups[0].id : null;
+    // 채팅 알림을 눌러 들어왔으면 채팅방 바로 열기
+    if (LS.get('openChat', false)) { LS.del('openChat'); if (S.groupId && S.tab === 'group' && !S.chat) { setTimeout(openChat, 0); } }
+    if (S.groupId) LS.set('group_' + S.store.uid, S.groupId);
+    S.groupError = '';
+  } catch (err) { S.groups = S.groups || []; S.groupError = groupErrorText(err); }
+  if (S.tab === 'group' && !typing()) render();
+  if (S.tab === 'group') refreshBoard();
+}
+let boardBusy = false;
+async function refreshBoard(manual) {
+  if (!S.store || !S.store.groupBoard || !S.groupId || boardBusy) return;
+  boardBusy = true;
+  const id = S.groupId;
+  try {
+    const rows = await S.store.groupBoard(id);
+    if (id === S.groupId) { S.board = { id, at: Date.now(), rows }; S.groupError = ''; }
+    try { const c = await S.store.cheersToday(id); if (id === S.groupId) { S.cheersToday = c; S.cheerCounts = {}; } }
+    catch (e) {
+      // cheers-push.sql 을 다시 실행하기 전: 개수만 보여줌
+      S.cheersToday = null;
+      try { const c = await S.store.cheerCounts(id); if (id === S.groupId) S.cheerCounts = c; } catch (e2) { S.cheerCounts = {}; }
+    }
+    await refreshUnread(id);
+  } catch (err) { if (manual || !S.board) S.groupError = groupErrorText(err); }
+  boardBusy = false;
+  if (S.screen === 'app' && !typing() && !S.chat) render();
+}
+async function checkInvite(code) {
+  S.invite = { code, state: 'checking' };
+  try {
+    const p = await S.store.peekInvite(code);
+    S.invite = p ? { code, state: 'ok', id: p.group_id, name: p.name, count: p.member_count, already: p.already_member } : { code, state: 'invalid' };
+    if (p && p.already_member) { S.groupId = p.group_id; LS.set('group_' + S.store.uid, p.group_id); }
+  } catch (err) { S.invite = { code, state: 'error', msg: groupErrorText(err) }; }
+  if (S.screen === 'app' && S.tab === 'group' && !typing()) render();
+}
+async function joinByCode(code) {
+  if (S.groupBusy) return;
+  S.groupBusy = true; S.groupError = ''; render();
+  try {
+    const id = await S.store.joinGroup(code);
+    LS.del('pendingJoin'); S.invite = null; S.groupForm = null;
+    S.groupId = id; LS.set('group_' + S.store.uid, id); S.board = null;
+    await loadGroups();
+    const g = currentGroup();
+    toast(g ? `'${g.name}' 그룹에 참여했어요.` : '그룹에 참여했어요.');
+  } catch (err) {
+    S.groupError = groupErrorText(err);
+    if (S.invite) { S.invite = null; LS.del('pendingJoin'); }
+  }
+  S.groupBusy = false; render();
+}
+async function leaveGroup() {
+  const g = currentGroup(); if (!g || S.groupBusy) return;
+  S.groupBusy = true; render();
+  try {
+    await S.store.leaveGroup(g.id);
+    S.groupId = null; S.board = null; S.confirmLeave = false;
+    await loadGroups();
+    toast(`'${g.name}' 그룹에서 나왔어요.`);
+  } catch (err) { S.groupError = groupErrorText(err); }
+  S.groupBusy = false; render();
+}
+const inviteURL = (g) => `${location.origin}${location.pathname}?join=${g.invite_code}`;
+const inviteText = (g) => `영어 공부 타이머 '${g.name}' 그룹에서 같이 공부해요! 링크를 열고 Google로 로그인하면 바로 참여돼요. (초대 코드 ${g.invite_code})`;
+async function copyInvite() {
+  const g = currentGroup(); if (!g) return;
+  try { await navigator.clipboard.writeText(`${inviteText(g)}\n${inviteURL(g)}`); toast('초대 링크를 복사했어요.'); }
+  catch (e) { toast(`초대 코드: ${g.invite_code}`); }
+}
+async function shareInvite() {
+  const g = currentGroup(); if (!g) return;
+  if (navigator.share) {
+    try { await navigator.share({ title: `${g.name} 그룹 초대`, text: inviteText(g), url: inviteURL(g) }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  copyInvite();
+}
+
+const AVATAR = ['--tag1', '--tag2', '--tag3', '--tag4', '--tag5', '--tag6'];
+// 가족은 성이 같으니, 한글 세 글자 이름이면 성을 빼고 이름 첫 글자 (이나울 → 나)
+function avatarChar(name) {
+  const n = String(name || '').trim();
+  if (/^[가-힣]{3}$/.test(n)) return n[1];
+  return [...n][0] || '?';
+}
+function avatarColor(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `var(${AVATAR[h % AVATAR.length]})`; }
+
+// 서버 합계에 내 기기의 실시간 값(진행 중 타이머, 아직 못 올린 기록)을 반영
+function boardRows() {
+  if (!S.board || S.board.id !== S.groupId) return null;
+  const mi = monthInfo();
+  return S.board.rows.map((r) => {
+    const me = r.is_me;
+    const month = me ? mi.done : Number(r.month_sec);
+    const today = me ? todaySec() : Number(r.today_sec);
+    const goalSec = me ? mi.goalSec : Number(r.goal_sec);
+    const since = me ? (S.timer && S.timer.segStart) || null : (r.studying_since ? Date.parse(r.studying_since) : null);
+    // 오늘까지 목표 페이스: 달 중간에 시작한 사람은 시작일부터 계산
+    let pace = mi.pacePos;
+    if (!me) {
+      const perDay = Number(r.goal_hours) * 3600 / mi.D;
+      const days = perDay > 0 ? Math.round(goalSec / perDay) : mi.D;
+      const sd = Math.min(mi.D, Math.max(1, mi.D - days + 1));
+      pace = mi.day >= sd ? (mi.day - sd + 1) / (mi.D - sd + 1) : 0;
+    }
+    return { id: r.user_id, me, owner: r.role === 'owner', name: r.display_name || (me ? S.profile.name : '멤버'), status: me ? S.profile.status : (r.status_message || ''), month, today, goalSec, pct: goalSec > 0 ? month / goalSec : 0, since, pace: Math.min(1, Math.max(0, pace)) };
+  }).sort((a, b) => (!!b.since - !!a.since) || (b.pct - a.pct));
+}
+
+function viewMember(m, canEdit) {
+  const pct = Math.floor(m.pct * 100);
+  const mins = m.since ? Math.max(0, Math.floor((Date.now() - m.since) / 60000)) : 0;
+  const cc = S.cheerCounts[m.id];
+  const got = cc ? cc.received : 0;
+  const recv = (S.cheersToday && S.cheersToday[m.id]) || [];
+  const open = S.cheerListFor === m.id;
+  return `<li><div class="mrow${m.since ? ' studying' : ''}">
+    <div class="between">
+      <span class="row" style="min-width:0;gap:10px">
+        <span class="avatar" style="background:${avatarColor(m.id)}" aria-hidden="true">${esc(avatarChar(m.name))}</span>
+        <span class="mname">${esc(m.name)}</span>
+        ${m.me ? '<span class="tagchip">나</span>' : ''}${m.owner ? '<span class="tagchip">방장</span>' : ''}
+      </span>
+      <span class="num" style="font-weight:700;flex-shrink:0">${pct}%</span>
     </div>
-    ${S.store && S.store.kind === 'local' ? `<p class="notice">${ICON.info}<span>그룹 기능은 로그인한 상태에서만 쓸 수 있어요.</span></p>` : ''}
+    ${m.status ? `<div class="bubble">${esc(m.status)}</div>` : m.me ? `<button class="bubble empty" data-action="statusEdit">+ 상태 메시지 쓰기</button>` : ''}
+    <div class="track thin" role="img" aria-label="${esc(m.name)} 이번 달 목표의 ${pct}%, 오늘까지 목표 페이스 ${Math.round(m.pace * 100)}%">
+      <div class="fill" style="width:${Math.min(100, m.pct * 100)}%"></div>
+      ${m.pace > 0 && m.pace < 1 ? `<div class="marker" style="left:calc(${(m.pace * 100).toFixed(1)}% - 1px)"></div>` : ''}
+    </div>
+    <div class="between eyebrow" style="font-size:12px">
+      <span class="row" style="gap:6px">${m.since ? `<span class="dot"></span><span class="studying-txt">공부 중 · ${mins < 1 ? '방금 시작' : fmtKo(mins * 60) + '째'}</span>` : `<span>오늘 ${fmtHM(m.today)}</span>`}</span>
+      <span class="num">${fmtHM(m.month)} / ${fmtHM(m.goalSec)}</span>
+    </div>
+    <div class="mact">
+      ${S.cheersToday
+        ? (recv.length
+          ? `<button class="cstrip" data-action="cheerList" data-id="${m.id}" aria-expanded="${open}" aria-label="${m.me ? '내가' : esc(m.name) + '님이'} 오늘 받은 응원 ${recv.length}개 ${open ? '접기' : '보기'}">
+              <span class="cemo">${recv.slice(0, 3).map((c) => (STICKERS[c.kind] || ['👏'])[0]).join('')}</span>${recv.length > 3 ? `<span class="more">+${recv.length - 3}</span>` : '<span class="more"></span>'}${recv.some((c) => c.message) ? '<span aria-hidden="true" style="flex-shrink:0">💬</span>' : ''}
+              <span class="eyebrow" style="font-size:12px;flex-shrink:0">${open ? '접기' : '보기'}</span>
+            </button>`
+          : `<span class="cstrip none"><span aria-hidden="true">💌</span><span class="eyebrow" style="font-size:12px">오늘 받은 응원 없음</span></span>`)
+        : `<span class="cstrip none"><span aria-hidden="true">💌</span><span class="eyebrow" style="font-size:12px">${got ? `오늘 받은 응원 ${got}개` : '오늘 받은 응원 없음'}</span></span>`}
+      ${m.me ? '' : `<button class="btn small cheerbtn" data-action="cheerOpen" data-id="${m.id}" aria-label="${esc(m.name)}님 응원하기">👏 응원</button>`}
+      ${canEdit ? `<button class="btn small ghost" data-action="memberOpen" data-id="${m.id}" aria-label="${esc(m.name)} 기록 관리" style="padding:0 6px">기록 ›</button>` : ''}
+    </div>
+    ${open && recv.length ? viewCheerList(recv) : ''}
+  </div></li>`;
+}
+
+// 받은 응원 펼친 목록: 누가, 무엇을, 언제
+function viewCheerList(recv) {
+  const ago = (iso) => { const x = Math.floor((Date.now() - Date.parse(iso)) / 60000); return x < 1 ? '방금' : x < 60 ? `${x}분 전` : `${Math.floor(x / 60)}시간 전`; };
+  return `<ul class="clist">${recv.map((c) => { const [e, txt] = STICKERS[c.kind] || ['👏', '응원해요']; return `<li><span style="font-size:20px" aria-hidden="true">${e}</span><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(c.from_name)}</b>${c.from_me ? ' (나)' : ''} · ${c.message ? `<span class="cmsg">“${esc(c.message)}”</span>` : esc(txt)}</span><span class="eyebrow" style="font-size:12px;margin-left:auto;flex-shrink:0">${ago(c.created_at)}</span>${c.can_delete && c.id ? (S.cheerDel === c.id
+        ? `<button class="btn small danger solid" data-action="cheerDelYes" data-id="${c.id}">삭제</button>`
+        : `<button class="xbtn" data-action="cheerDelAsk" data-id="${c.id}" aria-label="${esc(c.from_name)}의 응원 지우기">${ICON.close}</button>`) : ''}</li>`; }).join('')}</ul>`;
+}
+
+function viewCheerSheet() {
+  const t = S.cheerTo; if (!t) return '';
+  const kind = t.kind || 'clap';
+  const msg = t.msg || '';
+  const len = [...msg].length;
+  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="cheerTitle" data-action="cheerClose"><div class="modal-card" style="align-items:stretch" data-stop="1">
+    <h2 id="cheerTitle" style="font-size:19px;text-align:center">${esc(t.name)}님에게 응원 보내기</h2>
+    <div class="stickers" role="radiogroup" aria-label="스티커">${Object.entries(STICKERS).map(([k, [e, txt]]) => `<button class="sticker" role="radio" aria-checked="${k === kind}" data-action="cheerPick" data-kind="${k}"><span class="se" aria-hidden="true">${e}</span><span>${txt}</span></button>`).join('')}</div>
+    <form id="cheerForm" novalidate style="display:flex;flex-direction:column;gap:8px">
+      <label class="f" for="cheerMsg"><span class="between"><span>한마디 (선택)</span><span class="num" id="cheerCount">${len}/${MSG_MAX}</span></span>
+        <input class="input" id="cheerMsg" maxlength="${MSG_MAX}" autocomplete="off" placeholder="예: 오늘 단어 다 외웠네! 최고!" value="${esc(msg)}"></label>
+      ${t.error ? `<p class="err" role="alert" style="margin:0">${esc(t.error)}</p>` : ''}
+      <button type="submit" class="btn big primary" ${t.busy ? 'disabled' : ''}>${STICKERS[kind][0]} 보내기</button>
+    </form>
+    <button class="btn ghost" data-action="cheerClose">닫기</button>
+  </div></div>`;
+}
+
+function viewCheersIn() {
+  const list = S.cheersIn; if (!list || !list.length) return '';
+  const ago = (iso) => { const m = Math.floor((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
+  const shown = list.slice(0, 4);
+  return `<div class="card cheers-in">
+    <div class="between"><span style="font-weight:700">💌 받은 응원 ${list.length}개</span></div>
+    ${shown.map((c) => { const [e, txt] = STICKERS[c.kind] || ['👏', '응원해요']; return `<div class="row" style="gap:12px;align-items:center"><span style="font-size:28px;line-height:1" aria-hidden="true">${e}</span><div style="min-width:0"><div><b>${esc(c.from_name)}</b> · ${c.message ? `<span class="cmsg">“${esc(c.message)}”</span>` : esc(txt)}</div><div class="eyebrow" style="font-size:12px">${esc(c.group_name)} · ${ago(c.created_at)}</div></div></div>`; }).join('')}
+    ${list.length > shown.length ? `<div class="eyebrow">그 밖에 ${list.length - shown.length}개 더</div>` : ''}
+    <button class="btn primary" data-action="cheersSeen">고마워요!</button>
+  </div>`;
+}
+
+async function loadCheers() {
+  if (!S.store || !S.store.newCheers) return;
+  try {
+    const list = await S.store.newCheers();
+    const changed = JSON.stringify(list.map((c) => c.id)) !== JSON.stringify((S.cheersIn || []).map((c) => c.id));
+    S.cheersIn = list;
+    if (changed && S.screen === 'app' && !typing()) render();
+  } catch (e) {}
+}
+async function sendCheer() {
+  const t = S.cheerTo; if (!t || t.busy) return;
+  const kind = t.kind || 'clap';
+  const msg = (document.getElementById('cheerMsg')?.value || '').trim();
+  t.msg = msg;
+  if ([...msg].length > MSG_MAX) { t.error = `한마디는 ${MSG_MAX}자까지 쓸 수 있어요.`; render(); return; }
+  if (isBadMessage(msg)) { t.error = '고운 말로 응원해 주세요.'; render(); return; }
+  t.busy = true; t.error = ''; render();
+  try {
+    await S.store.sendCheer(S.groupId, t.id, kind, msg || null);
+    S.cheerTo = null;
+    toast(`${t.name}님에게 ${STICKERS[kind][0]} 응원을 보냈어요.`);
+    refreshBoard();
+  } catch (err) {
+    const m = String(err && err.message);
+    t.busy = false;
+    t.error = /bad_message/.test(m) ? '고운 말로 응원해 주세요.'
+      : /message_too_long/.test(m) ? `한마디는 ${MSG_MAX}자까지 쓸 수 있어요.`
+      : /too_many/.test(m) ? '응원을 너무 많이 보냈어요. 잠시 후에 다시 보내 주세요.'
+      : /send_cheer|schema cache|PGRST20/.test(m + (err && err.code)) ? '응원 기능이 아직 서버에 설정되지 않았어요. (cheers-push.sql 실행 필요)'
+      : '응원을 보내지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+  render();
+}
+async function deleteCheer(id) {
+  try { await S.store.deleteCheer(id); S.cheerDel = null; toast('응원을 지웠어요.'); await refreshBoard(true); }
+  catch (err) { S.cheerDel = null; toast(/not_allowed/.test(String(err && err.message)) ? '보낸 사람이나 방장만 지울 수 있어요.' : '지우지 못했어요. (cheers-push.sql 다시 실행 필요)'); render(); }
+}
+
+/* ----- 폰 알림 ----- */
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
+function b64uToBytes(s) { const p = '='.repeat((4 - (s.length % 4)) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); }
+async function checkPush() {
+  if (!pushSupported()) { S.push = 'unsupported'; return; }
+  if (Notification.permission === 'denied') { S.push = 'denied'; return; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    S.push = sub ? 'on' : 'off';
+    if (sub) S.store.savePushSub(sub).catch(() => {});   // 다른 계정으로 바뀌었을 수 있어 다시 등록
+  } catch (e) { S.push = 'off'; }
+  if (S.tab === 'settings' && !typing()) render();
+}
+async function pushOn() {
+  if (!pushSupported()) { S.push = 'unsupported'; render(); return; }
+  S.push = 'busy'; render();
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { S.push = perm === 'denied' ? 'denied' : 'off'; render(); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(CONFIG.VAPID_PUBLIC_KEY) });
+    await S.store.savePushSub(sub);
+    S.push = 'on'; toast('이 기기에서 알림을 받을게요.');
+  } catch (e) { S.push = 'off'; toast('알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.'); }
+  render();
+}
+async function pushOff() {
+  S.push = 'busy'; render();
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) { await S.store.deletePushSub(sub.endpoint).catch(() => {}); await sub.unsubscribe(); }
+  } catch (e) {}
+  S.push = 'off'; render(); toast('이 기기 알림을 껐어요.');
+}
+function viewNotifyCard() {
+  if (!S.store || S.store.kind === 'local') return '';
+  const st = S.push;
+  const ios = /iPhone|iPad/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;
+  let ctl;
+  if (st === 'unsupported') ctl = `<p class="notice" style="margin:0">${ICON.info}<span>${ios ? '아이폰은 Safari에서 공유 › 홈 화면에 추가한 뒤, 홈 화면 아이콘으로 열어야 알림을 받을 수 있어요.' : '이 브라우저는 알림을 지원하지 않아요. 최신 Chrome으로 열어 주세요.'}</span></p>`;
+  else if (st === 'denied') ctl = `<p class="notice" style="margin:0">${ICON.info}<span>알림이 차단돼 있어요. 브라우저(또는 폰) 설정 › 사이트 설정 › 알림에서 이 사이트를 허용해 주세요.</span></p>`;
+  else ctl = `<label class="switch" for="pushInput"><span><span style="font-weight:600;display:block">이 기기로 알림 받기</span><span class="eyebrow">응원을 받거나 그룹 멤버가 공부를 시작하면 알려줘요</span></span>
+      <input type="checkbox" id="pushInput" ${st === 'on' ? 'checked' : ''} ${st === 'busy' || st === 'unknown' ? 'disabled' : ''}></label>`;
+  return `<div class="card">
+    <span style="font-weight:600">알림</span>
+    ${ctl}
+    <label class="f" for="remindInput"><span><span style="font-weight:600;display:block;color:var(--fg);font-size:15px">저녁 공부 알림</span><span class="eyebrow">그 시각까지 오늘 공부 기록이 없으면 "오늘 영어 공부를 아직 안 했어요" 알림을 보내요</span></span>
+      <select class="input" id="remindInput" ${S.profile.remindHour === undefined ? 'disabled' : ''}>
+        <option value="">끄기</option>
+        ${[16, 17, 18, 19, 20, 21, 22].map((h) => `<option value="${h}" ${S.profile.remindHour === h ? 'selected' : ''}>${h < 12 ? '오전' : '오후'} ${h > 12 ? h - 12 : h}시</option>`).join('')}
+      </select></label>
+    ${S.profile.remindHour === undefined ? `<p class="eyebrow" style="margin:0">저녁 알림은 서버 설정(reminder.sql) 후에 쓸 수 있어요.</p>` : ''}
+    <label class="switch" for="chatNotifyInput"><span><span style="font-weight:600;display:block">그룹 채팅 알림</span><span class="eyebrow">메시지마다 오지 않고, 그룹별로 30분에 한 번만 알려줘요. 밤 10시~아침 8시에는 보내지 않아요</span></span>
+      <input type="checkbox" id="chatNotifyInput" ${S.profile.chatNotify !== false ? 'checked' : ''} ${S.profile.chatNotify === undefined ? 'disabled' : ''}></label>
+    <label class="switch" for="studyNotifyInput"><span><span style="font-weight:600;display:block">'공부 시작' 알림</span><span class="eyebrow">그룹 멤버가 공부를 시작하면 "같이 공부할래요?" 알림을 받아요 (한 사람당 30분에 한 번)</span></span>
+      <input type="checkbox" id="studyNotifyInput" ${S.profile.notifyStudy !== false ? 'checked' : ''}></label>
+  </div>`;
+}
+
+function viewGroupForms(first) {
+  const busy = S.groupBusy ? 'disabled' : '';
+  const create = `<form class="card" id="groupCreateForm" novalidate>
+      <div style="font-weight:700">새 그룹 만들기</div>
+      <label class="f" for="groupName">그룹 이름<input class="input" id="groupName" maxlength="30" placeholder="예: 아침 영어 스터디" autocomplete="off"></label>
+      <button type="submit" class="btn primary" ${busy}>만들기</button>
+    </form>`;
+  const join = `<form class="card" id="groupJoinForm" novalidate>
+      <div style="font-weight:700">초대 코드로 참여</div>
+      <label class="f" for="joinCode">초대 코드 8자리<input class="input num" id="joinCode" maxlength="12" placeholder="예: 3PQLHHNR" autocomplete="off" autocapitalize="characters" style="letter-spacing:2px"></label>
+      <button type="submit" class="btn" ${busy}>참여하기</button>
+    </form>`;
+  if (first) return create + join;
+  if (S.groupForm === 'create') return create + `<button class="btn ghost" data-action="groupForm">닫기</button>`;
+  if (S.groupForm === 'join') return join + `<button class="btn ghost" data-action="groupForm">닫기</button>`;
+  return `<div class="grid2"><button class="btn" data-action="groupForm" data-form="create">${ICON.plus}<span>새 그룹</span></button><button class="btn" data-action="groupForm" data-form="join">코드로 참여</button></div>`;
+}
+
+function viewInvite() {
+  const v = S.invite; if (!v) return '';
+  if (v.state === 'checking') return `<div class="card"><span class="muted">초대 링크를 확인하는 중…</span></div>`;
+  if (v.state === 'ok' && !v.already) return `<div class="card invite">
+      <div class="eyebrow" style="color:var(--accent-ink);font-weight:600">그룹 초대</div>
+      <div style="font-weight:700;font-size:18px">'${esc(v.name)}' 그룹에 초대받았어요</div>
+      <div class="muted" style="font-size:14px">멤버 ${v.count}명 · 참여하면 서로의 이번 달 달성률과 공부 중 여부를 볼 수 있어요.</div>
+      <div class="grid2"><button class="btn" data-action="inviteLater">나중에</button><button class="btn primary" data-action="inviteJoin" ${S.groupBusy ? 'disabled' : ''}>참여하기</button></div>
+    </div>`;
+  const msg = v.state === 'ok' ? `이미 '${esc(v.name)}' 그룹의 멤버예요.` : v.state === 'invalid' ? '초대 링크가 올바르지 않거나 그룹이 없어졌어요.' : esc(v.msg);
+  return `<div class="card"><div class="between"><span style="font-size:14px">${msg}</span><button class="btn small" data-action="inviteLater">닫기</button></div></div>`;
+}
+
+/* ---------------- 그룹 채팅 ---------------- */
+const CHAT_MAX = 100;
+function chatErrorText(err) {
+  const m = String((err && (err.message || err.details)) || '');
+  if (/bad_message/.test(m)) return '고운 말로 써 주세요.';
+  if (/too_long/.test(m)) return `메시지는 ${CHAT_MAX}자까지 쓸 수 있어요.`;
+  if (/too_fast/.test(m)) return '너무 빨리 보내고 있어요. 잠시 후에 다시 보내 주세요.';
+  if (/chat_off/.test(m)) return '방장이 채팅을 꺼 두었어요.';
+  if (/not_owner/.test(m)) return '방장만 채팅을 켜고 끌 수 있어요.';
+  if (/not_allowed/.test(m)) return '보낸 사람이나 방장만 지울 수 있어요.';
+  if (/list_messages|send_message|schema cache|does not exist|PGRST20/.test(m + (err && err.code))) return '채팅 기능이 아직 서버에 설정되지 않았어요. (supabase/chat.sql 실행 필요)';
+  return '연결이 불안정해요. 잠시 후 다시 시도해 주세요.';
+}
+const chatReadKey = (gid) => `chatRead_${S.store ? S.store.uid : ''}_${gid}`;
+// 안 읽은 메시지 수: 마지막으로 채팅을 본 시각 이후, 다른 사람이 보낸 것
+function countUnread(gid, list) {
+  const last = LS.get(chatReadKey(gid), 0);
+  return list.filter((m) => !m.mine && Date.parse(m.created_at) > last).length;
+}
+function markChatRead(gid, list) {
+  const latest = list.reduce((a, m) => Math.max(a, Date.parse(m.created_at)), LS.get(chatReadKey(gid), 0));
+  LS.set(chatReadKey(gid), latest);
+  S.chatUnread[gid] = 0;
+}
+// 그룹 현황을 새로 고칠 때 안 읽은 메시지도 확인
+async function refreshUnread(gid) {
+  if (!S.store || !S.store.listMessages) return;
+  const g = (S.groups || []).find((x) => x.id === gid);
+  if (g && g.chat_enabled === false) { S.chatUnread[gid] = 0; return; }
+  try { const list = await S.store.listMessages(gid, 30); S.chatUnread[gid] = S.chat && S.chat.gid === gid ? 0 : countUnread(gid, list); }
+  catch (e) { S.chatUnread[gid] = 0; }
+}
+
+let chatSub = null;
+let chatPoll = null;
+function openChat() {
+  const g = currentGroup(); if (!g) return;
+  S.chat = { gid: g.id, list: null, error: '', sending: false, selId: null, draft: '' };
+  render(); window.scrollTo(0, 0);
+  loadChat(true);
+  // 새 메시지 실시간으로 받기 (안 되면 8초마다 확인)
+  try {
+    chatSub = S.client.channel('chat-' + g.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'group_messages', filter: `group_id=eq.${g.id}` }, () => loadChat())
+      .subscribe();
+  } catch (e) { chatSub = null; }
+  clearInterval(chatPoll);
+  chatPoll = setInterval(() => { if (S.chat && document.visibilityState === 'visible') loadChat(); }, 8000);
+}
+function closeChat() {
+  if (chatSub) { try { S.client.removeChannel(chatSub); } catch (e) {} chatSub = null; }
+  clearInterval(chatPoll); chatPoll = null;
+  if (S.chat && S.store && S.store.setChatOpen) S.store.setChatOpen(null);
+  S.chat = null;
+}
+const nearBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
+// 입력 중이던 글자와 커서를 지키면서 다시 그리기
+function chatRender(scroll) {
+  const inp = document.getElementById('chatInput');
+  const focused = inp && document.activeElement === inp;
+  if (inp && S.chat) S.chat.draft = inp.value;
+  render();
+  const el = document.getElementById('chatInput');
+  if (el && focused) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) {} }
+  if (scroll) window.scrollTo(0, document.body.scrollHeight);
+}
+let chatLoading = false;
+async function loadChat(first) {
+  const c = S.chat; if (!c || chatLoading) return;
+  chatLoading = true;
+  const stick = first || nearBottom();
+  try {
+    const list = await S.store.listMessages(c.gid, 100);
+    if (S.chat !== c) { chatLoading = false; return; }
+    const changed = !c.list || list.length !== c.list.length || (list.length && c.list.length && list[list.length - 1].id !== c.list[c.list.length - 1].id);
+    c.list = list; c.error = '';
+    markChatRead(c.gid, list);
+    S.store.setChatOpen(c.gid);
+    if (changed || first) chatRender(stick);
+  } catch (err) { if (S.chat === c) { c.list = c.list || []; c.error = chatErrorText(err); chatRender(false); } }
+  chatLoading = false;
+}
+async function sendChat() {
+  const c = S.chat; if (!c || c.sending) return;
+  const inp = document.getElementById('chatInput');
+  const body = (inp ? inp.value : '').trim();
+  if (!body) return;
+  if ([...body].length > CHAT_MAX) { c.error = `메시지는 ${CHAT_MAX}자까지 쓸 수 있어요.`; chatRender(false); return; }
+  if (isBadMessage(body)) { c.error = '고운 말로 써 주세요.'; chatRender(false); return; }
+  c.sending = true; c.error = ''; c.draft = body;
+  try {
+    await S.store.sendMessage(c.gid, body);
+    c.draft = ''; if (inp) inp.value = '';
+    c.sending = false;
+    await loadChat(true);
+    document.getElementById('chatInput')?.focus();
+  } catch (err) { c.sending = false; c.error = chatErrorText(err); chatRender(false); }
+}
+async function deleteChat(id) {
+  const c = S.chat; if (!c) return;
+  try { await S.store.deleteMessage(id); c.selId = null; c.list = (c.list || []).filter((m) => m.id !== id); chatRender(false); loadChat(); }
+  catch (err) { c.error = chatErrorText(err); chatRender(false); }
+}
+async function toggleChat(on) {
+  const g = currentGroup(); if (!g) return;
+  try { await S.store.setChatEnabled(g.id, on); g.chat_enabled = on; toast(on ? '채팅을 켰어요.' : '채팅을 껐어요. 멤버들은 메시지를 볼 수만 있어요.'); chatRender(false); }
+  catch (err) { toast(chatErrorText(err)); }
+}
+
+function viewChat() {
+  const c = S.chat; const g = currentGroup();
+  if (!g) { S.chat = null; return viewGroup(); }
+  const rows = boardRows() || [];
+  const amOwner = rows.some((r) => r.me && r.owner);
+  const on = g.chat_enabled !== false;
+  const dayLabel = (d) => { const t = dayStart(new Date()).getTime(); const x = dayStart(d).getTime(); return x === t ? '오늘' : x === t - 86400000 ? '어제' : `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}요일`; };
+  let lastDay = '', lastUser = '', html = '';
+  for (const m of c.list || []) {
+    const d = new Date(m.created_at); const dk = ymd(d);
+    if (dk !== lastDay) { html += `<div class="cday"><span>${dayLabel(d)}</span></div>`; lastDay = dk; lastUser = ''; }
+    const first = m.user_id !== lastUser; lastUser = m.user_id;
+    const sel = c.selId === m.id;
+    html += `<div class="cmsgrow ${m.mine ? 'mine' : ''}${first ? ' first' : ''}">
+      ${!m.mine ? (first ? `<span class="avatar sm" style="background:${avatarColor(m.user_id)}" aria-hidden="true">${esc(avatarChar(m.name))}</span>` : '<span class="avatar-gap"></span>') : ''}
+      <div class="cwrap">
+        ${!m.mine && first ? `<div class="cname">${esc(m.name)}</div>` : ''}
+        <div class="cline">
+          <button class="cbubble" ${m.can_delete ? `data-action="chatSel" data-id="${m.id}"` : 'disabled'} aria-label="${esc(m.name)}: ${esc(m.body)}">${esc(m.body)}</button>
+          <span class="ctime">${hhmm(d.getTime())}</span>
+        </div>
+        ${sel ? `<div class="cdel"><button class="btn small danger solid" data-action="chatDel" data-id="${m.id}">삭제</button><button class="btn small" data-action="chatSel" data-id="${m.id}">취소</button></div>` : ''}
+      </div>
+    </div>`;
+  }
+  return `<div class="screen chat">
+    <div class="chathead">
+      <button class="iconbtn" data-action="chatClose" aria-label="그룹으로 돌아가기">${ICON.left}</button>
+      <div style="min-width:0;flex:1"><div style="font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(g.name)}</div><div class="eyebrow" style="font-size:12px">그룹 채팅 · 멤버 ${rows.length || ''}명</div></div>
+      ${amOwner ? `<button class="btn small ${on ? 'ghost' : 'primary'}" data-action="chatToggle" data-on="${on ? 0 : 1}">${on ? '채팅 끄기' : '채팅 켜기'}</button>` : ''}
+    </div>
+    ${!on ? `<p class="notice">${ICON.info}<span>${amOwner ? '채팅이 꺼져 있어요. 멤버들은 지난 메시지를 볼 수만 있어요.' : '방장이 채팅을 꺼 두었어요. 지난 메시지는 볼 수 있어요.'}</span></p>` : ''}
+    <div class="clist2">
+      ${c.list === null ? '<div class="empty">불러오는 중…</div>' : c.list.length ? html : `<div class="empty">아직 메시지가 없어요.<br>첫 인사를 남겨 보세요! 👋</div>`}
+    </div>
+    ${amOwner || (c.list && c.list.some((m) => m.mine)) ? `<p class="eyebrow" style="text-align:center;margin:0;font-size:12px">${amOwner ? '방장은 메시지를 눌러 지울 수 있어요.' : '내 메시지를 누르면 지울 수 있어요.'}</p>` : ''}
+    ${c.error ? `<p class="err" role="alert" style="margin:0;text-align:center">${esc(c.error)}</p>` : ''}
+    <form id="chatForm" class="composer" novalidate>
+      <input class="input" id="chatInput" maxlength="${CHAT_MAX}" autocomplete="off" enterkeyhint="send" placeholder="${on ? '메시지 보내기 (100자까지)' : '채팅이 꺼져 있어요'}" value="${esc(c.draft || '')}" ${on ? '' : 'disabled'} aria-label="메시지">
+      <button type="submit" class="btn primary" ${on ? '' : 'disabled'} aria-label="보내기">${ICON.send}</button>
+    </form>
+  </div>`;
+}
+
+function viewGroup() {
+  if (S.chat) return viewChat();
+  if (!S.store || S.store.kind === 'local') {
+    return `<div class="screen">
+      <h1 class="title">그룹</h1>
+      <div class="card" style="gap:14px">
+        <div style="font-weight:700;font-size:17px">친구와 함께 공부하기</div>
+        <p class="muted" style="margin:0;line-height:1.6">그룹을 만들어 초대 링크를 보내면, 서로의 이번 달 목표 달성률과 지금 누가 공부 중인지 볼 수 있어요.</p>
+      </div>
+      <p class="notice">${ICON.info}<span>그룹 기능은 Google로 로그인한 상태에서만 쓸 수 있어요.</span></p>
+    </div>`;
+  }
+  if (S.member) return viewMemberRecords();
+  const err = S.groupError ? `<p class="err" role="alert" style="margin:0">${esc(S.groupError)}</p>` : '';
+  if (S.groups === null) return `<div class="screen"><h1 class="title">그룹</h1>${viewInvite()}<div class="empty">불러오는 중…</div></div>`;
+
+  if (!S.groups.length) {
+    return `<div class="screen">
+      <h1 class="title">그룹</h1>
+      ${viewInvite()}
+      <p class="muted" style="margin:0;line-height:1.6">그룹을 만들고 초대 링크를 보내거나, 받은 초대 코드로 참여하세요. 순위 대신 각자 목표 대비 달성률로 함께 봐요.</p>
+      ${err}
+      ${viewGroupForms(true)}
+    </div>`;
+  }
+
+  const g = currentGroup();
+  const rows = boardRows();
+  const studying = rows ? rows.filter((r) => r.since).length : 0;
+  const amOwner = !!(rows && rows.some((r) => r.me && r.owner));
+  const mi = monthInfo();
+  const switcher = S.groups.length > 1
+    ? `<div class="chips" role="tablist" aria-label="내 그룹">${S.groups.map((x) => `<button class="chip" role="tab" data-action="groupPick" data-id="${x.id}" aria-pressed="${x.id === S.groupId}">${esc(x.name)}</button>`).join('')}</div>` : '';
+  return `<div class="screen">
+    <div class="between"><h1 class="title">그룹</h1><button class="btn small" data-action="boardRefresh">새로고침</button></div>
+    ${viewInvite()}
+    ${switcher}
+    <div class="card">
+      <div class="between" style="align-items:flex-start">
+        <div style="min-width:0">
+          <div style="font-weight:700;font-size:19px;overflow-wrap:anywhere">${esc(g.name)}</div>
+          <div class="eyebrow" style="margin-top:3px">${rows ? `멤버 ${rows.length}명${studying ? ` · <span style="color:var(--fg);font-weight:600">지금 ${studying}명 공부 중</span>` : ''}` : '현황을 불러오는 중…'}</div>
+        </div>
+        <div class="row" style="gap:6px;flex-shrink:0">
+          <button class="btn small chatbtn" data-action="chatOpen">💬 채팅${S.chatUnread[g.id] ? `<span class="badge-dot">${S.chatUnread[g.id] > 99 ? '99+' : S.chatUnread[g.id]}</span>` : ''}</button>
+          <button class="btn small primary" data-action="invite">${ICON.share}<span>초대</span></button>
+        </div>
+      </div>
+      <button class="codebox" data-action="copyCode" aria-label="초대 링크 복사"><span class="eyebrow">초대 코드</span><span class="num" style="font-weight:700;letter-spacing:3px">${esc(g.invite_code)}</span>${ICON.copy}</button>
+    </div>
+    ${err}
+    <div class="card">
+      <div class="between"><span style="font-weight:700">${mi.m + 1}월 달성률</span><span class="eyebrow" style="font-size:12px">각자 목표 기준</span></div>
+      ${rows ? `<ul class="mlist">${rows.map((r) => viewMember(r, amOwner)).join('')}</ul>
+      <p class="eyebrow" style="margin:6px 0 0;font-size:12px">막대 위 세로선은 오늘까지의 목표 페이스예요.${amOwner ? " 방장은 '기록 ›'에서 멤버 기록을 고칠 수 있어요." : ''}</p>` : '<div class="empty">불러오는 중…</div>'}
+      ${rows && rows.length === 1 ? `<p class="notice" style="margin:0">${ICON.info}<span>아직 혼자예요. 초대 버튼으로 링크를 보내 보세요.</span></p>` : ''}
+    </div>
+    ${viewGroupForms(false)}
+    ${S.confirmLeave
+      ? `<div class="card"><p style="margin:0">'${esc(g.name)}' 그룹에서 나갈까요? 내 기록은 그대로 남아요.</p><div class="grid2"><button class="btn" data-action="leaveNo">취소</button><button class="btn danger solid" data-action="leaveYes" ${S.groupBusy ? 'disabled' : ''}>나가기</button></div></div>`
+      : `<button class="btn ghost" data-action="leaveAsk" style="color:var(--danger)">이 그룹에서 나가기</button>`}
+    ${S.board ? `<p class="eyebrow" style="text-align:center;margin:0;font-size:12px">${hhmm(S.board.at)} 기준 · 20초마다 새로고침</p>` : ''}
+  </div>`;
+}
+
+/* ----- 방장: 멤버 기록 관리 ----- */
+function ownerErrorText(err) {
+  const m = String((err && (err.message || err.details)) || '');
+  if (/overlap/.test(m)) return '다른 기록과 시간이 겹쳐요. 시각을 확인해 주세요.';
+  if (/future/.test(m)) return '아직 오지 않은 시각은 기록할 수 없어요.';
+  if (/bad_range/.test(m)) return '시작과 종료 시각을 확인해 주세요.';
+  if (/too_long/.test(m)) return '한 번에 24시간을 넘게 기록할 수는 없어요.';
+  if (/not_owner/.test(m)) return '방장만 기록을 고칠 수 있어요.';
+  if (/not_member/.test(m)) return '이 그룹의 멤버가 아니에요.';
+  if (/member_sessions|owner_|schema cache|does not exist|PGRST20/.test(m + (err && err.code))) return '기록 관리 기능이 아직 서버에 설정되지 않았어요. (supabase/owner-edit.sql 실행 필요)';
+  return '연결이 불안정해요. 잠시 후 다시 시도해 주세요.';
+}
+const editedLabel = (s) => (s.edited ? (s.source === 'manual' ? '방장이 추가함' : '방장이 수정함') : s.source === 'manual' ? '직접 추가' : '');
+function openMember(id) {
+  const r = (boardRows() || []).find((x) => x.id === id); if (!r) return;
+  S.member = { id, name: r.name, me: r.me, day: ymd(new Date()), list: null, adding: false, editId: null, delId: null, error: '', busy: false };
+  render(); window.scrollTo(0, 0); loadMember();
+}
+async function loadMember() {
+  const m = S.member; if (!m) return;
+  m.list = null; render();
+  const from = new Date(m.day + 'T00:00:00').getTime();
+  try { const list = await S.store.memberSessions(S.groupId, m.id, from, from + 86400000); if (S.member === m) { m.list = list; m.error = ''; } }
+  catch (err) { if (S.member === m) { m.list = []; m.error = ownerErrorText(err); } }
+  if (S.member === m && !typing()) render();
+}
+// 같은 날 시:분 두 개 → 시각. 종료가 시작보다 이르면 다음 날(밤새 켜 둔 기록 고치기용)
+function rangeFrom(day, st, en) {
+  const start = new Date(`${day}T${st}`).getTime(); let end = new Date(`${day}T${en}`).getTime();
+  if (isNaN(start) || isNaN(end)) return null;
+  if (end <= start) end += 86400000;
+  return { start, end };
+}
+async function afterOwnerChange(msg) {
+  const m = S.member;
+  m.adding = false; m.editId = null; m.delId = null; m.error = ''; m.busy = false;
+  toast(msg);
+  if (m.me) { try { await loadData(); } catch (e) {} }   // 내 기록이면 홈·통계도 갱신
+  await loadMember(); refreshBoard();
+}
+async function memberDelete(sid) {
+  const m = S.member; if (!m || m.busy) return;
+  m.busy = true; render();
+  try { await S.store.ownerDelete(S.groupId, sid); await afterOwnerChange('기록을 삭제했어요.'); }
+  catch (err) { m.busy = false; m.error = ownerErrorText(err); render(); }
+}
+async function memberSubmit() {
+  const m = S.member; if (!m || m.busy) return;
+  const st = document.getElementById('mStart').value, en = document.getElementById('mEnd').value;
+  const sess = m.editId && (m.list || []).find((x) => x.id === m.editId);
+  const r = st && en ? rangeFrom(sess ? ymd(new Date(sess.start)) : m.day, st, en) : null;
+  if (!r) { m.error = '시작과 종료 시각을 모두 입력해 주세요.'; render(); return; }
+  if (r.end > Date.now()) { m.error = '아직 오지 않은 시각은 기록할 수 없어요.'; render(); return; }
+  if (r.end - r.start > 86400000) { m.error = '한 번에 24시간을 넘게 기록할 수는 없어요.'; render(); return; }
+  m.busy = true; m.error = ''; render();
+  try {
+    if (m.editId) { await S.store.ownerUpdate(S.groupId, m.editId, r.start, r.end); await afterOwnerChange(`${fmtKo((r.end - r.start) / 1000)}으로 고쳤어요.`); }
+    else { const tag = document.getElementById('mTag').value || null; await S.store.ownerAdd(S.groupId, m.id, r.start, r.end, tag); await afterOwnerChange(`${fmtKo((r.end - r.start) / 1000)} 기록을 추가했어요.`); }
+  } catch (err) { m.busy = false; m.error = ownerErrorText(err); render(); }
+}
+function memberForm(s) {
+  const m = S.member;
+  const hm = (ms) => (ms ? hhmm(ms) : '');
+  return `<form id="memberForm" class="card" style="background:var(--bg);margin:6px 0" novalidate>
+    <div style="font-weight:600;font-size:14px">${s ? '기록 시간 고치기' : `${esc(m.name)}님 기록 추가`}</div>
+    <div class="grid2">
+      <label class="f" for="mStart">시작<input class="input" type="time" id="mStart" value="${hm(s && s.start)}" required></label>
+      <label class="f" for="mEnd">종료<input class="input" type="time" id="mEnd" value="${hm(s && s.end)}" required></label>
+    </div>
+    ${s ? '' : `<label class="f" for="mTag">공부 종류<select class="input" id="mTag"><option value="">선택 안 함</option>${TAGS.map((t) => `<option>${t}</option>`).join('')}</select></label>`}
+    <p class="eyebrow" style="margin:0">종료가 시작보다 이르면 다음 날 시각으로 계산해요.</p>
+    ${m.error ? `<p class="err" role="alert" style="margin:0">${esc(m.error)}</p>` : ''}
+    <div class="grid2"><button type="button" class="btn" data-action="mCancel">취소</button><button type="submit" class="btn primary" ${m.busy ? 'disabled' : ''}>${s ? '저장' : '추가'}</button></div>
+  </form>`;
+}
+function memberRow(s) {
+  const m = S.member;
+  if (m.editId === s.id) return memberForm(s);
+  const lbl = editedLabel(s);
+  const over = new Date(s.end).getDate() !== new Date(s.start).getDate();
+  return `<div class="sess">
+    <div class="meta"><span>${hhmm(s.start)} – ${over ? '다음 날 ' : ''}${hhmm(s.end)}${s.tag ? ` · ${esc(s.tag)}` : ''}</span>${lbl ? `<span class="tagchip"${s.edited ? ' style="color:var(--accent-ink)"' : ''}>${lbl}</span>` : ''}${s.bonus ? `<span class="bonuschip">🎁 보너스 +${fmtKo(s.bonus)}</span>` : ''}</div>
+    <div class="row" style="gap:4px;flex-shrink:0">
+      <span class="num" style="font-weight:600;margin-right:4px${s.sec >= 4 * 3600 ? ';color:var(--danger)' : ''}">${fmtHM(s.sec)}</span>
+      ${m.delId === s.id
+        ? `<button class="btn small danger solid" data-action="mDelYes" data-id="${s.id}" ${m.busy ? 'disabled' : ''}>삭제</button><button class="btn small" data-action="mCancel">취소</button>`
+        : `<button class="btn small" data-action="mEdit" data-id="${s.id}">수정</button><button class="btn small ghost" data-action="mDelAsk" data-id="${s.id}" aria-label="${hhmm(s.start)} 기록 삭제">삭제</button>`}
+    </div>
+  </div>`;
+}
+function viewMemberRecords() {
+  const m = S.member; const d = new Date(m.day + 'T00:00:00');
+  const isToday = m.day === ymd(new Date());
+  const sum = (m.list || []).reduce((a, s) => a + s.sec, 0);
+  const long = (m.list || []).some((s) => s.sec >= 4 * 3600);
+  return `<div class="screen">
+    <div class="row"><button class="iconbtn" data-action="memberClose" aria-label="그룹으로 돌아가기">${ICON.left}</button><h1 class="title" style="min-width:0;overflow-wrap:anywhere">${esc(m.name)}${m.me ? ' (나)' : ''}의 기록</h1></div>
+    <div class="card">
+      <div class="between">
+        <button class="iconbtn" data-action="mDay" data-d="-1" aria-label="이전 날">${ICON.left}</button>
+        <div style="text-align:center"><div class="eyebrow">${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}요일${isToday ? ' · 오늘' : ''}</div><div class="num" style="font-size:28px;font-weight:700">${m.list ? fmtHM(sum) : '…'}</div></div>
+        <button class="iconbtn" data-action="mDay" data-d="1" aria-label="다음 날" ${isToday ? 'disabled' : ''}>${ICON.right}</button>
+      </div>
+    </div>
+    <div class="card" style="gap:4px">
+      <div class="between" style="margin-bottom:6px"><span style="font-weight:600">기록</span>${m.adding ? '' : `<button class="btn small" data-action="mAdd">+ 기록 추가</button>`}</div>
+      ${m.adding ? memberForm(null) : ''}
+      ${m.error && !m.adding && !m.editId ? `<p class="err" role="alert">${esc(m.error)}</p>` : ''}
+      ${m.list === null ? '<div class="empty">불러오는 중…</div>' : m.list.length ? m.list.map(memberRow).join('') : '<div class="empty">이 날은 기록이 없어요.</div>'}
+    </div>
+    ${long ? `<p class="notice">${ICON.info}<span>4시간이 넘는 기록은 빨간색으로 보여요. 타이머를 켜 둔 채 잊었다면 '수정'으로 실제 끝난 시각을 넣어 주세요.</span></p>` : ''}
+    <p class="notice">${ICON.info}<span>방장이 고치거나 추가한 기록에는 표시가 남고, ${esc(m.name)}님도 볼 수 있어요.</span></p>
   </div>`;
 }
 
@@ -1015,10 +2087,20 @@ function viewSettings() {
            <div class="grid2"><button class="btn" data-action="goalCancel">취소</button><button class="btn primary" data-action="saveGoal">저장</button></div>`
         : `<div class="num" style="font-size:28px;font-weight:700">${fmtHours(cur)}시간 <span class="muted" style="font-size:15px;font-weight:500">/ 월 · 연 ${fmtHours(cur * 12)}시간</span></div>`}
     </div>
-    <form class="card" id="nameForm">
-      <label class="f" for="nameInput">표시 이름<input class="input" id="nameInput" maxlength="20" value="${esc(S.profile.name)}"></label>
-      <button type="submit" class="btn">이름 저장</button>
+    <form class="card" id="nameForm" novalidate>
+      <span style="font-weight:600">프로필</span>
+      <label class="f" for="nameInput">표시 이름 <span class="eyebrow" style="font-size:12px">그룹에서 보이는 이름</span><input class="input" id="nameInput" maxlength="20" autocomplete="off" value="${esc(S.profileDraft ? S.profileDraft.name : S.profile.name)}"></label>
+      <label class="f" for="statusInput"><span class="between"><span>상태 메시지 <span class="eyebrow" style="font-size:12px">이름 아래 말풍선으로 크게 보여요</span></span><span class="num" id="statusCount">${[...((S.profileDraft ? S.profileDraft.status : S.profile.status) || '')].length}/${STATUS_MAX}</span></span>
+        <input class="input" id="statusInput" maxlength="${STATUS_MAX}" autocomplete="off" placeholder="예: 오늘은 단어 50개 외우기!" value="${esc((S.profileDraft ? S.profileDraft.status : S.profile.status) || '')}"></label>
+      ${S.profileError ? `<p class="err" role="alert" style="margin:0">${esc(S.profileError)}</p>` : ''}
+      <button type="submit" class="btn primary">저장</button>
     </form>
+    ${viewNotifyCard()}
+    <div class="card">
+      <div><span style="font-weight:600;display:block">켜 둔 채 잊은 타이머 확인</span><span class="eyebrow">정한 시간마다 '아직 공부 중이에요?'라고 묻고, 10분 안에 답이 없으면 그때 멈춘 걸로 기록해요</span></div>
+      <div class="grid4">${[[1, '1시간'], [2, '2시간'], [3, '3시간'], [0, '끄기']].map(([h, l]) => `<button class="preset" data-action="checkSet" data-h="${h}" aria-pressed="${checkHours() === h}">${l}</button>`).join('')}</div>
+      <p class="eyebrow" style="margin:0">이 기기에만 적용돼요. 아이 폰에서는 아이 폰에서 설정하세요.</p>
+    </div>
     <div class="card">
       <label class="switch" for="wakeInput"><span><span style="font-weight:600;display:block">타이머 중 화면 꺼짐 방지</span><span class="eyebrow">타이머가 돌아가는 동안 화면이 자동으로 꺼지지 않아요</span></span>
         <input type="checkbox" id="wakeInput" data-action="wakeToggle" ${S.profile.wakeLock ? 'checked' : ''}></label>
@@ -1033,7 +2115,6 @@ function viewSettings() {
              : `<button class="btn danger" data-action="resetAsk">체험 데이터 지우기</button>`}`
         : `<p class="muted" style="margin:0">${esc(S.store.user.email || '로그인됨')}</p><button class="btn" data-action="logout">로그아웃</button>`}
     </div>
-    <p class="eyebrow" style="margin:0;text-align:center"><a href="privacy.html" style="color:var(--muted)">개인정보처리방침</a></p>
   </div>`;
 }
 
@@ -1057,14 +2138,51 @@ document.addEventListener('click', async (e) => {
       try { S.goals = await S.store.setGoal(ymKey(new Date()), S.draftGoal); }
       catch (err) { toast('목표를 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.'); break; }
       const first = S.screen === 'onboarding';
-      if (first && !S.startedOn) { S.startedOn = ymd(new Date()); LS.set(startKey(), S.startedOn); }
+      if (first && !S.startedOn) { S.startedOn = ymd(new Date()); LS.set(startKey(), S.startedOn); S.store.saveProfile({ startedOn: S.startedOn }).catch(() => {}); }
       if (first) initMilestones();
       S.goalEditing = false; S.screen = 'app';
       render(); toast(first ? `월 ${S.draftGoal}시간, 시작해 볼까요?` : `월 목표를 ${S.draftGoal}시간으로 바꿨어요.`);
       break;
     }
-    case 'tab': S.tab = el.dataset.tab; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; render(); window.scrollTo(0, 0); break;
-    case 'start': startTimer(); break;
+    case 'tab': if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); break;
+    case 'groupPick': if (S.chat) closeChat(); S.member = null; S.cheersToday = null; S.cheerListFor = null; S.groupId = el.dataset.id; LS.set('group_' + S.store.uid, S.groupId); S.board = null; S.confirmLeave = false; S.groupForm = null; render(); refreshBoard(); break;
+    case 'groupForm': S.groupForm = el.dataset.form || null; S.groupError = ''; render(); document.getElementById(S.groupForm === 'join' ? 'joinCode' : 'groupName')?.focus(); break;
+    case 'invite': shareInvite(); break;
+    case 'copyCode': copyInvite(); break;
+    case 'inviteJoin': joinByCode(S.invite.code); break;
+    case 'inviteLater': S.invite = null; LS.del('pendingJoin'); render(); break;
+    case 'leaveAsk': S.confirmLeave = true; render(); break;
+    case 'leaveNo': S.confirmLeave = false; render(); break;
+    case 'leaveYes': leaveGroup(); break;
+    case 'boardRefresh': refreshBoard(true); break;
+    case 'start': S.pickTag = { tag: null }; render(); break;
+    case 'pickTag': if (S.pickTag && !el.disabled) { S.pickTag.tag = el.dataset.tag; render(); } break;
+    case 'pickStart': if (S.pickTag && S.pickTag.tag) startTimer(S.pickTag.tag); break;
+    case 'pickClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.pickTag = null; render(); break;
+    case 'cheerOpen': { const r = (boardRows() || []).find((x) => x.id === el.dataset.id); if (r) { S.cheerTo = { id: r.id, name: r.name }; render(); } break; }
+    case 'cheerClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.cheerTo = null; render(); break;
+    case 'cheerPick': if (S.cheerTo) { S.cheerTo.msg = document.getElementById('cheerMsg')?.value || ''; S.cheerTo.kind = el.dataset.kind; S.cheerTo.error = ''; render(); } break;
+    case 'statusEdit': S.profileDraft = null; S.profileError = ''; S.member = null; S.tab = 'settings'; render(); window.scrollTo(0, 0); setTimeout(() => document.getElementById('statusInput')?.focus(), 50); break;
+    case 'chatOpen': openChat(); break;
+    case 'chatClose': closeChat(); render(); window.scrollTo(0, 0); refreshBoard(); break;
+    case 'chatSel': if (S.chat) { S.chat.selId = S.chat.selId === el.dataset.id ? null : el.dataset.id; chatRender(false); } break;
+    case 'chatDel': deleteChat(el.dataset.id); break;
+    case 'chatToggle': toggleChat(el.dataset.on === '1'); break;
+    case 'cheerDelAsk': S.cheerDel = el.dataset.id; render(); break;
+    case 'cheerDelYes': deleteCheer(el.dataset.id); break;
+    case 'cheerList': S.cheerListFor = S.cheerListFor === el.dataset.id ? null : el.dataset.id; render(); break;
+    case 'cheersSeen': { S.cheersIn = []; render(); try { await S.store.markCheersSeen(); } catch (err) {} break; }
+    case 'stillYes': if (S.timer) { S.timer.checkFrom = Date.now(); saveTimer(); } S.askStill = false; render(); toast('좋아요! 계속 기록할게요.'); break;
+    case 'stillNo': stopTimer(); break;
+    case 'checkSet': LS.set('checkHours', Number(el.dataset.h)); render(); break;
+    case 'memberOpen': openMember(el.dataset.id); break;
+    case 'memberClose': S.member = null; render(); window.scrollTo(0, 0); refreshBoard(); break;
+    case 'mDay': { const d = addDays(new Date(S.member.day + 'T00:00:00'), Number(el.dataset.d)); if (d <= new Date()) { S.member.day = ymd(d); S.member.adding = false; S.member.editId = null; S.member.delId = null; loadMember(); } break; }
+    case 'mAdd': S.member.adding = true; S.member.editId = null; S.member.error = ''; render(); document.getElementById('mStart')?.focus(); break;
+    case 'mEdit': S.member.editId = el.dataset.id; S.member.adding = false; S.member.delId = null; S.member.error = ''; render(); document.getElementById('mStart')?.focus(); break;
+    case 'mCancel': S.member.adding = false; S.member.editId = null; S.member.delId = null; S.member.error = ''; render(); break;
+    case 'mDelAsk': S.member.delId = el.dataset.id; S.member.editId = null; render(); break;
+    case 'mDelYes': memberDelete(el.dataset.id); break;
     case 'openTimer': S.timerOpen = true; render(); break;
     case 'minTimer': S.timerOpen = false; S.confirmCancel = false; render(); break;
     case 'pause': pauseTimer(); break;
@@ -1073,7 +2191,6 @@ document.addEventListener('click', async (e) => {
     case 'cancelAsk': S.confirmCancel = true; render(); break;
     case 'cancelNo': S.confirmCancel = false; render(); break;
     case 'cancelYes': cancelTimer(); break;
-    case 'tag': if (S.timer) { S.timer.tag = S.timer.tag === el.dataset.tag ? null : el.dataset.tag; LS.set('lastTag', S.timer.tag); saveTimer(); render(); } break;
     case 'range': S.statsRange = el.dataset.range; S.adding = false; S.confirmDelete = null; render(); break;
     case 'dayMove': { const d = addDays(new Date(S.dayCursor + 'T00:00:00'), Number(el.dataset.d)); if (d <= new Date()) { S.dayCursor = ymd(d); S.adding = false; render(); } break; }
     case 'addOpen': S.adding = true; S.addError = ''; render(); document.getElementById('addStart')?.focus(); break;
@@ -1090,11 +2207,44 @@ document.addEventListener('click', async (e) => {
     case 'resetAsk': S.confirmReset = true; render(); break;
     case 'resetNo': S.confirmReset = false; render(); break;
     case 'resetYes': await S.store.resetAll(); S.timer = null; S.startedOn = null; S.confirmReset = false; S.tab = 'home'; await afterAuth(); toast('체험 데이터를 지웠어요.'); break;
-    case 'logout': await S.client.auth.signOut(); break;
+    case 'logout': {
+      // 이 기기에 다음 사람이 로그인했을 때 이전 사람 알림이 오지 않게
+      try { if (pushSupported()) { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { await S.store.deletePushSub(sub.endpoint); await sub.unsubscribe(); } } } catch (err) {}
+      S.cheersIn = []; S.push = 'unknown';
+      await S.client.auth.signOut(); break;
+    }
   }
 });
 
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'statusInput') { const el = document.getElementById('statusCount'); if (el) el.textContent = `${[...e.target.value].length}/${STATUS_MAX}`; }
+  if (e.target.id === 'cheerMsg') { const el = document.getElementById('cheerCount'); if (el) el.textContent = `${[...e.target.value].length}/${MSG_MAX}`; }
+});
+
 document.addEventListener('change', async (e) => {
+  if (e.target.id === 'pushInput') { if (e.target.checked) pushOn(); else pushOff(); return; }
+  if (e.target.id === 'remindInput') {
+    const v = e.target.value === '' ? null : Number(e.target.value);
+    const before = S.profile.remindHour;
+    S.profile.remindHour = v;
+    try {
+      await S.store.saveProfile({ remindHour: v });
+      toast(v === null ? '저녁 공부 알림을 껐어요.' : `매일 오후 ${v - 12}시에 오늘 기록이 없으면 알려드릴게요.${S.push === 'on' ? '' : ' 위의 "이 기기로 알림 받기"도 켜 주세요.'}`);
+    } catch (err) { S.profile.remindHour = before; render(); toast('설정을 저장하지 못했어요. (reminder.sql 실행 필요)'); }
+    return;
+  }
+  if (e.target.id === 'chatNotifyInput') {
+    const v = e.target.checked; S.profile.chatNotify = v;
+    try { await S.store.saveProfile({ chatNotify: v }); toast(v ? '그룹 채팅 알림을 받을게요.' : '그룹 채팅 알림을 껐어요. 앱 안의 숫자 배지로만 보여요.'); }
+    catch (err) { S.profile.chatNotify = !v; render(); toast('설정을 저장하지 못했어요. (chat.sql 실행 필요)'); }
+    return;
+  }
+  if (e.target.id === 'studyNotifyInput') {
+    S.profile.notifyStudy = e.target.checked;
+    try { await S.store.saveProfile({ notifyStudy: S.profile.notifyStudy }); toast(S.profile.notifyStudy ? "'공부 시작' 알림을 받을게요." : "'공부 시작' 알림을 껐어요."); }
+    catch (err) { toast('설정을 저장하지 못했어요. (cheers-push.sql 실행 필요)'); }
+    return;
+  }
   if (e.target.id === 'wakeInput') {
     S.profile.wakeLock = e.target.checked;
     try { await S.store.saveProfile({ wakeLock: S.profile.wakeLock }); } catch (err) {}
@@ -1109,23 +2259,62 @@ document.addEventListener('submit', async (e) => {
     const st = document.getElementById('addStart').value;
     const en = document.getElementById('addEnd').value;
     const tag = document.getElementById('addTag').value || null;
+    if (!tag) { S.addError = '공부 종류를 골라 주세요.'; render(); return; }
+    if (isBonusTag(tag)) { S.addError = `${tag}는 타이머로만 기록할 수 있어요.`; render(); return; }
     const start = new Date(`${date}T${st}`).getTime(), end = new Date(`${date}T${en}`).getTime();
     if (!date || !st || !en || isNaN(start) || isNaN(end)) { S.addError = '날짜와 시작·종료 시각을 모두 입력해 주세요.'; render(); return; }
     if (end <= start) { S.addError = '종료 시각이 시작 시각보다 늦어야 해요. 자정을 넘겼다면 날짜별로 나눠서 추가해 주세요.'; render(); return; }
     if (end > Date.now()) { S.addError = '아직 오지 않은 시각은 추가할 수 없어요.'; render(); return; }
     const overlap = S.sessions.some((s) => start < s.end && end > s.start);
     if (overlap) { S.addError = '이미 기록된 시간과 겹쳐요. 시각을 확인해 주세요.'; render(); return; }
-    const s = { id: uuid(), start, end, sec: Math.round((end - start) / 1000), tag, source: 'manual' };
+    const base = Math.round((end - start) / 1000);
+    if (isLimitTag(tag) && base > dayLeft(tag, start)) { S.addError = `${tag}는 하루 ${limitMin(tag)}까지예요. 이 날은 ${fmtKo(dayLeft(tag, start))} 더 기록할 수 있어요.`; render(); return; }
+    const s = { id: uuid(), start, end, sec: base + bonusFor(tag, base), bonus: bonusFor(tag, base), tag, source: 'manual' };
     S.sessions.push(s); S.adding = false; S.addError = ''; S.dayCursor = date;
     if (checkMilestones()) toast(S.celebrate.text);
     render();
-    await S.store.addSession(s);
-    toast(`${fmtKo(s.sec)} 기록을 추가했어요.`);
+    const err = await S.store.addSession(s);
+    if (err) { S.sessions = S.sessions.filter((x) => x.id !== s.id); render(); toast(limitText(err)); return; }
+    toast(s.bonus ? `${fmtKo(base)} 기록을 추가했어요. 보너스 +${fmtKo(s.bonus)}!` : `${fmtKo(s.sec)} 기록을 추가했어요.`);
+  }
+  if (e.target.id === 'memberForm') { memberSubmit(); return; }
+  if (e.target.id === 'cheerForm') { sendCheer(); return; }
+  if (e.target.id === 'chatForm') { sendChat(); return; }
+  if (e.target.id === 'groupCreateForm') {
+    const name = document.getElementById('groupName').value.trim();
+    if (!name) { S.groupError = '그룹 이름을 입력해 주세요.'; render(); return; }
+    if (S.groupBusy) return;
+    S.groupBusy = true; S.groupError = ''; render();
+    try {
+      const g = await S.store.createGroup(name.slice(0, 30));
+      S.groupForm = null; S.groupId = g.id; LS.set('group_' + S.store.uid, g.id); S.board = null;
+      await loadGroups();
+      toast(`'${g.name}' 그룹을 만들었어요. 친구를 초대해 보세요.`);
+    } catch (err) { S.groupError = groupErrorText(err); }
+    S.groupBusy = false; render();
+  }
+  if (e.target.id === 'groupJoinForm') {
+    const code = document.getElementById('joinCode').value.replace(/[^0-9a-z]/gi, '').toUpperCase();
+    if (code.length < 6) { S.groupError = '초대 코드 8자리를 입력해 주세요.'; render(); return; }
+    joinByCode(code);
   }
   if (e.target.id === 'nameForm') {
     const name = document.getElementById('nameInput').value.trim().slice(0, 20) || '나';
-    S.profile.name = name;
-    try { await S.store.saveProfile({ name }); toast('이름을 저장했어요.'); } catch (err) { toast('이름을 저장하지 못했어요.'); }
+    const status = document.getElementById('statusInput').value.trim();
+    S.profileDraft = { name, status };   // 오류가 나도 입력한 글자가 지워지지 않게
+    if ([...status].length > STATUS_MAX) { S.profileError = `상태 메시지는 ${STATUS_MAX}자까지 쓸 수 있어요.`; render(); return; }
+    if (isBadMessage(name) || isBadMessage(status)) { S.profileError = '고운 말로 써 주세요.'; render(); return; }
+    const before = { name: S.profile.name, status: S.profile.status };
+    S.profile.name = name; S.profile.status = status; S.profileError = ''; S.profileDraft = null;
+    try { await S.store.saveProfile({ name, status }); render(); toast('프로필을 저장했어요.'); refreshBoard(); }
+    catch (err) {
+      Object.assign(S.profile, before); S.profileDraft = { name, status };
+      const m = String(err && err.message);
+      S.profileError = /bad_message/.test(m) ? '고운 말로 써 주세요.'
+        : /status_message|schema cache|column/.test(m) ? '상태 메시지 기능이 아직 서버에 설정되지 않았어요. (groups.sql 다시 실행 필요)'
+        : '저장하지 못했어요. 연결을 확인해 주세요.';
+      render();
+    }
   }
 });
 

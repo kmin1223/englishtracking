@@ -1,11 +1,17 @@
-# supabase/migrations/ 에 새 SQL 파일이 올라오면 Supabase DB에 자동으로 적용해요.
-name: Supabase DB 변경 적용
+# main 에 올라오면 Supabase에 자동으로 적용해요.
+#  · supabase/migrations/ : 아직 적용 안 된 SQL 파일만 DB에 적용
+#  · supabase/functions/  : 알림 함수(notify) 배포
+# 필요한 GitHub Secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD
+# (알림 함수의 비밀값 VAPID_*, CRON_SECRET 은 Supabase 대시보드의 Edge Functions › Secrets 에 그대로 둡니다)
+name: Supabase 자동 적용
 
 on:
   push:
     branches: [main]
     paths:
       - "supabase/migrations/**"
+      - "supabase/functions/**"
+      - ".github/workflows/supabase-migrate.yml"
   workflow_dispatch: {}   # Actions 탭에서 손으로 실행할 수도 있어요
 
 concurrency:
@@ -13,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  migrate:
+  apply:
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -22,6 +28,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 비밀값 확인
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::error::GitHub Secrets에 SUPABASE_ACCESS_TOKEN 과 SUPABASE_DB_PASSWORD 를 넣어 주세요. (README의 '자동 배포 설정' 참고)"
+            exit 1
+          fi
+
       - uses: supabase/setup-cli@v1
         with:
           version: latest
@@ -29,5 +42,8 @@ jobs:
       - name: 프로젝트 연결
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
 
-      - name: 아직 적용 안 된 변경만 적용
+      - name: DB 변경 적용 (아직 적용 안 된 SQL만)
         run: supabase db push --include-all
+
+      - name: 알림 함수 배포
+        run: supabase functions deploy notify --project-ref "$SUPABASE_PROJECT_REF"

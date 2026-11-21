@@ -1,3 +1,7 @@
 .DS_Store
 supabase/.temp/
 supabase/.branches/
+# 비밀값은 저장소에 올리지 않아요 (VAPID 비공개 키, 예약 작업 비밀값 등)
+*비공개*
+.env
+.env.*

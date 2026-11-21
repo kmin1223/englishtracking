@@ -1,6 +1,6 @@
 // 영어 공부 타이머 서비스 워커: 앱 화면을 캐시해 두고, 연결이 끊겨도 열리게 합니다.
-// 캐시 이름은 배포 때마다 자동으로 바뀌므로 손으로 고칠 필요가 없어요.
-const CACHE = 'eh-shell-dev'; // 배포할 때 Netlify가 커밋 번호로 자동으로 바꿔요
+// 앱 파일을 고친 뒤 배포할 때는 CACHE 이름의 숫자를 올려주세요.
+const CACHE = 'eh-shell-dev';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const CDN = ['https://cdn.jsdelivr.net', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
@@ -44,4 +44,30 @@ self.addEventListener('fetch', (e) => {
     );
   }
   // Supabase API 요청은 건드리지 않음
+});
+
+// 폰 알림: 응원 받기, 그룹 멤버 공부 시작
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: e.data ? e.data.text() : '영어 공부 타이머' }; }
+  e.waitUntil(self.registration.showNotification(d.title || '영어 공부 타이머', {
+    body: d.body || '',
+    icon: './icon-192.png',
+    badge: './icon-192.png',
+    tag: d.tag || undefined,
+    renotify: !!d.tag,
+    data: { url: d.url || './' },
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = new URL(e.notification.data && e.notification.data.url || './', self.registration.scope).href;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if (w.url.startsWith(self.registration.scope)) { await w.focus(); return w.navigate(target); }
+    }
+    return self.clients.openWindow(target);
+  })());
 });
