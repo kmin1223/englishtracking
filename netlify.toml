@@ -1,0 +1,16 @@
+# GitHub main 브랜치에 올라오면 Netlify가 자동으로 배포해요.
+[build]
+  # 화면 파일만 공개하고 supabase/, README 등은 올리지 않아요
+  publish = "web"
+  # 배포마다 서비스 워커 캐시 이름을 커밋 번호로 바꿔서, 폰에 새 버전이 바로 반영되게 해요
+  command = "sed -i \"s/eh-shell-dev/eh-shell-${COMMIT_REF:-manual}/\" web/sw.js"
+
+# 서비스 워커와 페이지는 항상 새로 확인하도록
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"

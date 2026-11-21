@@ -1,0 +1,1147 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>영어 공부 타이머</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#2F5BEA">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one phone-width column, bottom tab bar; the running timer takes the whole screen in a dark focus mode. */
+:root {
+  --bg: #F4F5F7; --surface: #FFFFFF; --line: #E2E5EA; --fg: #15181E; --muted: #5B6270;
+  --accent: #2F5BEA; --accent-ink: #1E3FB0; --accent-soft: #EEF2FD; --on-accent: #FFFFFF;
+  --track: #E6EAF5; --bar-soft: #B9C7F5; --marker: #15181E;
+  --warm-bg: #FDF1E4; --warm-fg: #5A2E06; --warm-icon: #B85A0E;
+  --good: #1D7A45; --good-bg: #E3F5EA; --danger: #B42318; --danger-bg: #FDECEA;
+  --seg-bg: #E6E9EF; --kakao: #FEE500; --kakao-fg: #191600;
+  --tag1: #2F5BEA; --tag2: #D9731F; --tag3: #0E8A79; --tag4: #8250DF; --tag5: #C9407F; --tag6: #6B7A12; --tag0: #9AA1AD;
+  --t-bg: #12151C; --t-card: #1A1E27; --t-line: #3A4150; --t-fg: #F4F5F7; --t-muted: #A3AAB8; --t-track: #2A303C; --t-bar: #8FA8FF; --t-cheer: #FFD9B0;
+  --font-body: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --font-num: 'Space Grotesk', 'IBM Plex Sans KR', system-ui, sans-serif;
+  --r-card: 20px; --r-btn: 16px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0F1218; --surface: #181C24; --line: #2A303C; --fg: #EEF0F4; --muted: #A3AAB8;
+  --accent: #7D98FF; --accent-ink: #B7C7FF; --accent-soft: #1E2742; --on-accent: #0F1218;
+  --track: #262C3A; --bar-soft: #3A4A7A; --marker: #EEF0F4;
+  --warm-bg: #2E2114; --warm-fg: #FFD9B0; --warm-icon: #F0A35E;
+  --good: #7FE0A6; --good-bg: #16291F; --danger: #FF8A80; --danger-bg: #3A1A18; --seg-bg: #222733;
+  --tag1: #7D98FF; --tag2: #F0A35E; --tag3: #3CC7B2; --tag4: #B494F5; --tag5: #EE7FB2; --tag6: #B5C65A; --tag0: #6B7383;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0F1218; --surface: #181C24; --line: #2A303C; --fg: #EEF0F4; --muted: #A3AAB8;
+  --accent: #7D98FF; --accent-ink: #B7C7FF; --accent-soft: #1E2742; --on-accent: #0F1218;
+  --track: #262C3A; --bar-soft: #3A4A7A; --marker: #EEF0F4;
+  --warm-bg: #2E2114; --warm-fg: #FFD9B0; --warm-icon: #F0A35E;
+  --good: #7FE0A6; --good-bg: #16291F; --danger: #FF8A80; --danger-bg: #3A1A18; --seg-bg: #222733;
+  --tag1: #7D98FF; --tag2: #F0A35E; --tag3: #3CC7B2; --tag4: #B494F5; --tag5: #EE7FB2; --tag6: #B5C65A; --tag0: #6B7383;
+  color-scheme: dark }
+
+html, body { height: 100%; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+.iconbtn[disabled] { opacity: .4; cursor: default; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+h1, h2 { text-wrap: balance; margin: 0; }
+
+#app { max-width: 480px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+.screen { flex: 1; display: flex; flex-direction: column; gap: 16px;
+  padding-block: 24px 112px; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.screen.plain { padding-bottom: 32px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.row { display: flex; align-items: center; gap: 10px; }
+.between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.eyebrow { font-size: 13px; color: var(--muted); }
+.title { font-size: 22px; font-weight: 700; }
+.pill { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.pill svg { color: var(--warm-icon); }
+.badge { font-size: 13px; font-weight: 600; color: var(--accent-ink); background: var(--accent-soft); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+
+.btn { min-height: 48px; border-radius: var(--r-btn); border: 1px solid var(--line); background: var(--surface); padding: 0 16px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.big { min-height: 64px; font-size: 19px; font-weight: 700; border-radius: 18px; width: 100%; }
+.btn.small { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+.btn.danger { color: var(--danger); }
+.btn.danger.solid { background: var(--danger); border-color: var(--danger); color: var(--surface); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn[disabled] { opacity: .5; cursor: default; }
+.iconbtn { width: 48px; height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); display: inline-flex; align-items: center; justify-content: center; }
+
+.ring-card { flex-direction: row; align-items: center; gap: 20px; }
+.ring { position: relative; width: 132px; height: 132px; flex-shrink: 0; }
+.ring svg { display: block; }
+.ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ring .pct { font-size: 28px; font-weight: 700; }
+.bignum { font-size: 30px; font-weight: 700; line-height: 1.1; }
+
+.track { position: relative; height: 12px; background: var(--track); border-radius: 999px; }
+.track.thin { height: 8px; }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 999px; max-width: 100%; }
+.marker { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--marker); }
+.cheer { background: var(--warm-bg); color: var(--warm-fg); border-radius: 14px; padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.55; }
+.cheer svg { color: var(--warm-icon); flex-shrink: 0; margin-top: 2px; }
+
+.celebrate { background: var(--accent); color: var(--on-accent); border-radius: var(--r-card); padding: 14px 10px 14px 16px; display: flex; align-items: center; gap: 12px; animation: pop .45s ease-out; }
+.celebrate .burst { width: 44px; height: 44px; border-radius: 14px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+@keyframes pop { from { transform: scale(.96); opacity: .4; } to { transform: none; opacity: 1; } }
+.running { background: var(--t-bg); color: var(--t-fg); border-radius: var(--r-card); padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; width: 100%; text-align: left; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #34C46E; display: inline-block; flex-shrink: 0; }
+
+/* tab bar */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
+  padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+.tabbar nav { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tab { height: 64px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.tab[aria-current="page"] { color: var(--accent); font-weight: 700; }
+
+/* segmented */
+.seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--seg-bg); border-radius: 14px; padding: 4px; gap: 4px; }
+.seg button { height: 40px; border: 0; border-radius: 10px; background: transparent; font-size: 14px; color: var(--muted); }
+.seg button[aria-selected="true"] { background: var(--surface); color: var(--fg); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+/* bar chart */
+.chart { position: relative; height: 170px; display: flex; align-items: flex-end; gap: var(--gap, 8px); border-bottom: 1px solid var(--line); }
+.chart .bar { flex: 1; min-width: 0; border-radius: 6px 6px 0 0; background: var(--bar-soft); }
+.chart .bar.met { background: var(--accent); }
+.chart .bar.today { outline: 2px solid var(--marker); outline-offset: 2px; }
+.chart .goal { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--muted); pointer-events: none; }
+.chart .goal span { position: absolute; right: 0; bottom: 3px; font-size: 11px; color: var(--muted); background: var(--surface); padding: 0 4px; }
+.xlabels { display: flex; gap: var(--gap, 8px); }
+.xlabels span { flex: 1; min-width: 0; text-align: center; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: visible; }
+.xlabels span.on { color: var(--fg); font-weight: 700; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.stack { display: flex; height: 14px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--track); }
+.stack span { display: block; min-width: 3px; }
+.tagrow { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 44px; align-items: center; gap: 10px; font-size: 14px; }
+.tagrow i { width: 12px; height: 12px; border-radius: 4px; display: block; }
+.tagrow .pc { text-align: right; color: var(--muted); font-size: 13px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.mini { padding: 14px; gap: 6px; }
+.mini .v { font-size: 21px; font-weight: 700; }
+
+.sess { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.sess:first-of-type { border-top: 0; }
+.sess .meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tagchip { font-size: 12px; color: var(--muted); }
+
+/* forms */
+label.f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.input { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); padding: 0 12px; font-size: 16px; color: var(--fg); width: 100%; }
+.err { color: var(--danger); font-size: 13px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; }
+.chip[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+.preset { min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; }
+.preset[aria-pressed="true"] { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+.stepper { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stepper .val { display: flex; align-items: baseline; gap: 6px; }
+.stepper .val .n { font-size: 60px; font-weight: 700; line-height: 1; }
+.switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; }
+.switch input { width: 48px; height: 28px; accent-color: var(--accent); }
+
+/* timer focus screen */
+.timer { position: fixed; inset: 0; z-index: 20; background: var(--t-bg); color: var(--t-fg); overflow-y: auto;
+  padding-top: max(20px, env(safe-area-inset-top, 0px)); padding-bottom: max(24px, env(safe-area-inset-bottom, 0px)); padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.timer .inner { max-width: 480px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.timer .tbtn { width: 48px; height: 48px; border-radius: 14px; background: #1E232D; border: 0; color: var(--t-fg); display: inline-flex; align-items: center; justify-content: center; }
+.wl { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; border: 1px solid var(--t-line); color: var(--t-muted); }
+.wl.on { background: #1A2B22; border-color: #2C5A3F; color: #7FE0A6; }
+.timer .clock { font-size: clamp(56px, 19vw, 80px); font-weight: 600; letter-spacing: -1px; line-height: 1; }
+.timer .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding-block: 12px; }
+.timer .tchip { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--t-line); background: transparent; color: var(--t-muted); font-size: 13px; }
+.timer .tchip[aria-pressed="true"] { background: var(--t-fg); color: var(--t-bg); border-color: var(--t-fg); font-weight: 700; }
+.timer .tcard { background: var(--t-card); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.timer .ttrack { height: 10px; background: var(--t-track); border-radius: 999px; position: relative; }
+.timer .tfill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--t-bar); border-radius: 999px; max-width: 100%; }
+.timer .tcheer { color: var(--t-cheer); font-size: 15px; line-height: 1.5; }
+.timer .tmuted { color: var(--t-muted); }
+.timer .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.timer .act { min-height: 60px; border-radius: 18px; font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--t-line); background: transparent; color: var(--t-fg); }
+.timer .act.light { background: var(--t-fg); color: var(--t-bg); border-color: var(--t-fg); }
+.timer .linkbtn { background: transparent; border: 0; color: var(--t-muted); text-decoration: underline; min-height: 44px; font-size: 14px; }
+.timer .confirm { background: var(--t-card); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+
+/* login */
+.login { justify-content: center; gap: 28px; }
+.brand { display: flex; flex-direction: column; gap: 10px; }
+.brand .mark { width: 56px; height: 56px; border-radius: 16px; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
+.kakao { background: var(--kakao); border-color: var(--kakao); color: var(--kakao-fg); }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 30; background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 12px; font-size: 14px; max-width: calc(100% - 32px); box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.notice { font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: flex-start; line-height: 1.5; }
+.empty { text-align: center; padding: 24px 8px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* ------------------------------------------------------------------
+   설정: Supabase 프로젝트를 만든 뒤 아래 두 값을 채우면 로그인과
+   서버 저장이 켜집니다. 비워두면 '체험 모드'(이 기기에만 저장)로 동작합니다.
+------------------------------------------------------------------- */
+const CONFIG = {
+  SUPABASE_URL: 'https://mfmvwhnrpbenknljfxyb.supabase.co',
+  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1mbXZ3aG5ycGJlbmtubGpmeHliIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0MTU0ODcsImV4cCI6MjEwNzk5MTQ4N30.TUANCl43KfW-bqZ-6K3xuChaqQkF4WggdddRHzuhM68',
+};
+
+const TAGS = ['리스닝', '스피킹', '리딩', '단어', '문법', '기타'];
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const MIN_SAVE_SEC = 60;
+
+/* ---------------- 작은 도구들 ---------------- */
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('eh_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('eh_' + k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem('eh_' + k); } catch (e) {} },
+};
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (n) => String(n).padStart(2, '0');
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const ymKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const daysInMonth = (y, m) => new Date(y, m + 1, 0).getDate();
+const hhmm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+function fmtHM(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  if (h === 0) return `${m}m`;
+  return `${h}h ${pad(m)}m`;
+}
+function fmtKo(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  if (h && m) return `${h}시간 ${m}분`;
+  if (h) return `${h}시간`;
+  return `${m}분`;
+}
+function fmtClock(ms) {
+  const s = Math.floor(Math.max(0, ms) / 1000);
+  return `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+}
+const fmtBig = (sec) => (sec < 36000 ? fmtHM(sec) : `${Math.floor(sec / 3600).toLocaleString('ko-KR')}h`);
+const fmtHours = (h) => (Number.isInteger(h) ? h.toLocaleString('ko-KR') : h.toFixed(1));
+
+const ICON = {
+  play: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
+  flame: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z"/></svg>',
+  flag: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>',
+  home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M10 2h4"/></svg>',
+  stats: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>',
+  group: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2 .6 3.5 2.8 3.5 6"/></svg>',
+  gear: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M4.9 4.9l2.1 2.1"/><path d="M17 17l2.1 2.1"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="M4.9 19.1L7 17"/><path d="M17 7l2.1-2.1"/></svg>',
+  down: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  phone: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v4"/><path d="M10 9h4"/></svg>',
+  pause: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+  stop: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
+  minus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+  plus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+  info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>',
+  trophy: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3"/><path d="M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
+  close: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>',
+  left: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+  right: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+};
+
+/* ---------------- 저장소: 체험 모드(로컬) ---------------- */
+class LocalStore {
+  constructor() { this.kind = 'local'; }
+  async getProfile() { return { name: LS.get('name', '나'), wakeLock: LS.get('wakeLock', true) }; }
+  async saveProfile(p) { if ('name' in p) LS.set('name', p.name); if ('wakeLock' in p) LS.set('wakeLock', p.wakeLock); }
+  async getGoals() { return LS.get('goals', []); }
+  async setGoal(month, hours) {
+    const goals = LS.get('goals', []).filter((g) => g.month !== month);
+    goals.push({ month, hours });
+    goals.sort((a, b) => a.month.localeCompare(b.month));
+    LS.set('goals', goals);
+    return goals;
+  }
+  async listSessions(fromMs, toMs) { return LS.get('sessions', []).filter((s) => s.start >= fromMs && s.start < toMs); }
+  async addSession(s) { const all = LS.get('sessions', []); all.push(s); LS.set('sessions', all); }
+  async deleteSession(id) { LS.set('sessions', LS.get('sessions', []).filter((s) => s.id !== id)); }
+  async resetAll() { ['sessions', 'goals', 'name', 'wakeLock', 'timer', 'lastTag', 'startedOn', 'milestones'].forEach(LS.del); }
+}
+
+/* ---------------- 저장소: Supabase(서버) ---------------- */
+class SupaStore {
+  constructor(client, user) { this.kind = 'supabase'; this.db = client; this.user = user; this.uid = user.id; }
+  pending() { return LS.get('pending_' + this.uid, []); }
+  setPending(list) { LS.set('pending_' + this.uid, list); }
+  toRow(s) { return { id: s.id, user_id: this.uid, started_at: new Date(s.start).toISOString(), ended_at: new Date(s.end).toISOString(), duration_sec: s.sec, tag: s.tag || null, source: s.source }; }
+  fromRow(r) { return { id: r.id, start: Date.parse(r.started_at), end: Date.parse(r.ended_at), sec: r.duration_sec, tag: r.tag, source: r.source }; }
+
+  async getProfile() {
+    const meta = this.user.user_metadata || {};
+    const fallback = meta.name || meta.full_name || meta.nickname || meta.preferred_username || '나';
+    const { data, error } = await this.db.from('profiles').select('display_name, wake_lock').eq('id', this.uid).maybeSingle();
+    if (error || !data) return { name: fallback, wakeLock: true };
+    return { name: data.display_name || fallback, wakeLock: data.wake_lock !== false };
+  }
+  async saveProfile(p) {
+    const row = { id: this.uid };
+    if ('name' in p) row.display_name = p.name;
+    if ('wakeLock' in p) row.wake_lock = p.wakeLock;
+    const { error } = await this.db.from('profiles').upsert(row);
+    if (error) throw error;
+  }
+  async getGoals() {
+    const { data, error } = await this.db.from('goals').select('effective_month, monthly_hours').order('effective_month');
+    if (error) { return LS.get('goals_' + this.uid, []); }
+    const goals = data.map((g) => ({ month: g.effective_month.slice(0, 7), hours: Number(g.monthly_hours) }));
+    LS.set('goals_' + this.uid, goals);
+    return goals;
+  }
+  async setGoal(month, hours) {
+    const { error } = await this.db.from('goals').upsert({ user_id: this.uid, effective_month: month + '-01', monthly_hours: hours }, { onConflict: 'user_id,effective_month' });
+    if (error) throw error;
+    return this.getGoals();
+  }
+  async listSessions(fromMs, toMs) {
+    const out = [];
+    try {
+      const size = 1000;
+      for (let page = 0; page < 50; page++) {
+        const { data, error } = await this.db.from('study_sessions')
+          .select('id, started_at, ended_at, duration_sec, tag, source')
+          .gte('started_at', new Date(fromMs).toISOString()).lt('started_at', new Date(toMs).toISOString())
+          .order('started_at').range(page * size, page * size + size - 1);
+        if (error) throw error;
+        out.push(...data.map((r) => this.fromRow(r)));
+        if (data.length < size) break;
+      }
+      LS.set('cache_' + this.uid, out);
+    } catch (e) {
+      out.push(...LS.get('cache_' + this.uid, []).filter((s) => s.start >= fromMs && s.start < toMs));
+      S.offline = true;
+    }
+    const ids = new Set(out.map((s) => s.id));
+    this.pending().forEach((s) => { if (!ids.has(s.id) && s.start >= fromMs && s.start < toMs) out.push(s); });
+    return out;
+  }
+  async addSession(s) {
+    const { error } = await this.db.from('study_sessions').upsert(this.toRow(s));
+    if (error) { this.setPending([...this.pending(), s]); S.offline = true; }
+  }
+  async deleteSession(id) {
+    this.setPending(this.pending().filter((s) => s.id !== id));
+    const { error } = await this.db.from('study_sessions').delete().eq('id', id);
+    if (error) throw error;
+  }
+  async flushPending() {
+    const list = this.pending();
+    if (!list.length) return 0;
+    const { error } = await this.db.from('study_sessions').upsert(list.map((s) => this.toRow(s)));
+    if (error) return -1;
+    this.setPending([]);
+    S.offline = false;
+    return list.length;
+  }
+}
+
+/* ---------------- 상태 ---------------- */
+const S = {
+  screen: 'loading',   // loading | login | onboarding | app
+  tab: 'home',         // home | stats | group | settings
+  store: null,
+  client: null,
+  profile: { name: '나', wakeLock: true },
+  goals: [],
+  sessions: [],
+  timer: LS.get('timer', null), // { startedAt, segStart, accMs, tag }
+  timerOpen: true,
+  confirmCancel: false,
+  statsRange: 'week',
+  dayCursor: ymd(new Date()),
+  adding: false,
+  addError: '',
+  confirmDelete: null,
+  draftGoal: 100,
+  goalEditing: false,
+  confirmReset: false,
+  loginError: '',
+  offline: false,
+  celebrate: null,
+  startedOn: null,
+};
+if (!S.timer) S.timerOpen = false;
+
+/* ---------------- 계산 ---------------- */
+function goalFor(month) {
+  let g = null;
+  for (const x of S.goals) { if (x.month <= month) g = x; }
+  if (!g && S.goals.length) g = S.goals[0];
+  return g ? g.hours : 100;
+}
+function liveSec() { const t = S.timer; if (!t) return 0; return Math.floor((t.accMs + (t.segStart ? Date.now() - t.segStart : 0)) / 1000); }
+function sumBetween(fromMs, toMs) { let s = 0; for (const x of S.sessions) if (x.start >= fromMs && x.start < toMs) s += x.sec; return s; }
+function liveIn(fromMs, toMs) { const t = S.timer; return t && t.startedAt >= fromMs && t.startedAt < toMs ? liveSec() : 0; }
+function total(fromMs, toMs, withLive = true) { return sumBetween(fromMs, toMs) + (withLive ? liveIn(fromMs, toMs) : 0); }
+
+function monthInfo(now = new Date()) {
+  const y = now.getFullYear(), m = now.getMonth();
+  const D = daysInMonth(y, m), day = now.getDate();
+  const G = goalFor(ymKey(now));
+  // 달 중간에 시작했다면 첫 달 목표를 남은 일수만큼 줄여서 계산
+  const sd = S.startedOn && S.startedOn.slice(0, 7) === ymKey(now) ? Number(S.startedOn.slice(8, 10)) : 1;
+  const dailySec = G * 3600 / D;
+  const goalSec = dailySec * (D - sd + 1);
+  const from = new Date(y, m, 1).getTime(), to = new Date(y, m + 1, 1).getTime();
+  const done = total(from, to);
+  const expected = dailySec * (day - sd + 1);
+  const daysLeft = D - day + 1; // 오늘 포함
+  const pacePos = (day - sd + 1) / (D - sd + 1);
+  return { y, m, D, day, sd, prorated: sd > 1, G, goalSec, goalH: Math.round(goalSec / 360) / 10, done, dailySec, expected, daysLeft, pacePos, diff: done - expected };
+}
+function todaySec() { const t0 = dayStart(new Date()).getTime(); return total(t0, t0 + 86400000); }
+
+function streak() {
+  const days = new Set();
+  const per = {};
+  for (const s of S.sessions) { const k = ymd(new Date(s.start)); per[k] = (per[k] || 0) + s.sec; }
+  if (S.timer) { const k = ymd(new Date(S.timer.startedAt)); per[k] = (per[k] || 0) + liveSec(); }
+  Object.keys(per).forEach((k) => { if (per[k] >= 60) days.add(k); });
+  let d = dayStart(new Date());
+  if (!days.has(ymd(d))) d = addDays(d, -1);
+  let n = 0;
+  while (days.has(ymd(d))) { n++; d = addDays(d, -1); }
+  return n;
+}
+
+// 같은 상황이라도 날마다 다른 문장을 보여주되, 하루 안에서는 바뀌지 않게
+function pickOfDay(list) {
+  const d = new Date();
+  const n = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+  return list[n % list.length];
+}
+function cheer(mi, today) {
+  const remain = mi.goalSec - mi.done;
+  const perDay = remain / mi.daysLeft;
+  const G = fmtHours(mi.goalH);
+  if (mi.done >= mi.goalSec) {
+    const extra = mi.done - mi.goalSec;
+    return pickOfDay([
+      `이번 달 목표 <b>${G}시간</b>을 달성했어요. 남은 기간은 보너스예요!`,
+      `${G}시간 달성! 지금까지 목표보다 <b>${fmtKo(extra)}</b> 더 했어요.`,
+      `이번 달은 이미 성공이에요. 다음 달 목표를 조금 올려봐도 좋겠어요.`,
+    ]);
+  }
+  if (mi.diff >= 0) {
+    const proj = (mi.done / Math.max(1, mi.day - mi.sd + 1)) * (mi.D - mi.sd + 1);
+    return pickOfDay([
+      `목표 페이스보다 <b>${fmtKo(mi.diff)}</b> 앞서 있어요. 남은 ${mi.daysLeft}일 동안 하루 ${fmtKo(perDay)}만 해도 충분해요.`,
+      `지금 페이스면 월말에 약 <b>${Math.round(proj / 3600)}시간</b>이 돼요. 목표 ${G}시간을 넘어서요.`,
+      `여유 <b>${fmtKo(mi.diff)}</b> 확보! 이 흐름을 그대로 이어가요.`,
+    ]);
+  }
+  const behind = -mi.diff;
+  if (perDay > 8 * 3600) {
+    return `남은 ${mi.daysLeft}일 동안 ${G}시간을 채우려면 하루 ${fmtKo(perDay)}이 필요해요. 무리하지 말고, 오늘 할 수 있는 만큼부터 쌓아봐요.`;
+  }
+  if (behind <= mi.dailySec) {
+    return pickOfDay([
+      `페이스까지 <b>${fmtKo(behind)}</b>만 채우면 돼요. 오늘 한 번 더 앉으면 따라잡아요.`,
+      `거의 페이스대로예요. 오늘 <b>${fmtKo(behind)}</b>만 더하면 다시 앞서요.`,
+    ]);
+  }
+  return pickOfDay([
+    `페이스보다 <b>${fmtKo(behind)}</b> 뒤에 있어요. 오늘 포함 남은 ${mi.daysLeft}일 동안 <b>하루 ${fmtKo(perDay)}</b>이면 ${G}시간 달성!`,
+    `남은 ${mi.daysLeft}일, 하루 <b>${fmtKo(perDay)}</b>씩이면 ${G}시간에 도착해요. 지금부터 시작해도 늦지 않아요.`,
+    `조금 뒤처졌지만 괜찮아요. <b>하루 ${fmtKo(perDay)}</b>이면 이번 달 목표를 지킬 수 있어요.`,
+  ]);
+}
+// 홈에 덧붙이는 짧은 한 줄: 연속일이 끊길 위기, 오늘 목표 달성
+function cheerExtra(mi, today, st) {
+  const hour = new Date().getHours();
+  if (today >= mi.dailySec) return '오늘 목표는 이미 달성했어요.';
+  if (today < 60 && st > 0 && hour >= 18) return `오늘 공부하면 <b>연속 ${st + 1}일</b>이 돼요. 10분이라도 시작해 봐요.`;
+  return '';
+}
+
+/* ---------------- 마일스톤 ---------------- */
+const MONTH_PCTS = [25, 50, 75, 100];
+const YEAR_HOURS = [10, 50, 100, 200, 300, 500, 700, 1000, 1200, 1500];
+const STREAKS = [3, 7, 14, 30, 50, 100, 200, 365];
+function achievedMilestones() {
+  const now = new Date();
+  const mi = monthInfo(now);
+  const out = [];
+  const pct = mi.done / mi.goalSec * 100;
+  MONTH_PCTS.forEach((p) => { if (pct >= p) out.push({ key: `m:${ymKey(now)}:${p}`, rank: 100 + p, text: p === 100 ? `${mi.m + 1}월 목표 ${fmtHours(mi.goalH)}시간 달성!` : `${mi.m + 1}월 목표의 ${p}%를 넘었어요` }); });
+  const yf = new Date(mi.y, 0, 1).getTime(), yt = new Date(mi.y + 1, 0, 1).getTime();
+  const yh = total(yf, yt, false) / 3600;
+  YEAR_HOURS.forEach((h) => { if (yh >= h) out.push({ key: `y:${mi.y}:${h}`, rank: h, text: `올해 누적 ${h.toLocaleString('ko-KR')}시간 돌파` }); });
+  const st = streak();
+  const runStart = ymd(addDays(dayStart(now), -(st - 1)));
+  STREAKS.forEach((n) => { if (st >= n) out.push({ key: `s:${runStart}:${n}`, rank: 50 + n, text: `${n}일 연속 공부 달성` }); });
+  return out;
+}
+const msKey = () => (S.store && S.store.uid ? 'milestones_' + S.store.uid : 'milestones');
+// 처음 불러올 때는 이미 지난 마일스톤을 조용히 '본 것'으로 처리
+function initMilestones() {
+  const seen = LS.get(msKey(), null);
+  if (seen === null) LS.set(msKey(), achievedMilestones().map((m) => m.key));
+}
+// 기록이 늘어난 직후 새로 달성한 것만 축하
+function checkMilestones() {
+  const seen = new Set(LS.get(msKey(), []));
+  const fresh = achievedMilestones().filter((m) => !seen.has(m.key));
+  if (!fresh.length) return null;
+  fresh.forEach((m) => seen.add(m.key));
+  LS.set(msKey(), [...seen].slice(-300));
+  fresh.sort((a, b) => b.rank - a.rank);
+  S.celebrate = { text: fresh[0].text, more: fresh.slice(1).map((m) => m.text) };
+  return S.celebrate;
+}
+function timerCheer(today, dailySec) {
+  const left = dailySec - today;
+  if (left <= 0) return '오늘 목표를 달성했어요. 여기서 더 하면 이번 달 여유가 생겨요.';
+  if (left <= 15 * 60) return `${fmtKo(left)}만 더하면 오늘 목표 달성이에요. 거의 다 왔어요!`;
+  return `오늘 목표까지 ${fmtKo(left)} 남았어요. 지금 흐름 그대로 가요.`;
+}
+
+/* ---------------- 데이터 불러오기 ---------------- */
+const startKey = () => (S.store && S.store.uid ? 'startedOn_' + S.store.uid : 'startedOn');
+async function loadData() {
+  const now = new Date();
+  const from = Math.min(new Date(now.getFullYear(), 0, 1).getTime(), addDays(dayStart(now), -40).getTime());
+  const to = new Date(now.getFullYear() + 1, 0, 1).getTime();
+  const [profile, goals, sessions] = await Promise.all([S.store.getProfile(), S.store.getGoals(), S.store.listSessions(from, to)]);
+  S.profile = profile; S.goals = goals; S.sessions = sessions;
+}
+
+async function boot() {
+  const configured = CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY && window.supabase;
+  if (!configured) {
+    S.store = new LocalStore();
+    await afterAuth();
+    return;
+  }
+  // 주소 끝에 /rest/v1/ 같은 경로가 붙어 있어도 기본 주소만 쓰도록 정리
+  let base = CONFIG.SUPABASE_URL.trim();
+  try { base = new URL(base).origin; } catch (e) {}
+  S.client = window.supabase.createClient(base, CONFIG.SUPABASE_ANON_KEY.trim());
+  const { data } = await S.client.auth.getSession();
+  if (data.session) { S.store = new SupaStore(S.client, data.session.user); await afterAuth(); }
+  else { S.screen = 'login'; render(); }
+  S.client.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' && session && (!S.store || S.store.uid !== session.user.id)) { S.store = new SupaStore(S.client, session.user); afterAuth(); }
+    if (event === 'SIGNED_OUT') { S.store = null; S.screen = 'login'; render(); }
+  });
+}
+
+async function afterAuth() {
+  S.screen = 'loading'; render();
+  try { if (S.store.flushPending) await S.store.flushPending(); } catch (e) {}
+  await loadData();
+  S.startedOn = LS.get(startKey(), null);
+  if (S.goals.length) initMilestones();
+  S.screen = S.goals.length ? 'app' : 'onboarding';
+  S.draftGoal = S.goals.length ? goalFor(ymKey(new Date())) : 100;
+  render();
+  syncWakeLock();
+}
+
+/* ---------------- 화면 꺼짐 방지 ---------------- */
+let wakeLock = null;
+let wakeState = 'idle'; // idle | on | unsupported | off | failed
+async function syncWakeLock() {
+  const running = !!(S.timer && S.timer.segStart);
+  const want = running && S.profile.wakeLock && document.visibilityState === 'visible';
+  if (!('wakeLock' in navigator)) wakeState = running ? 'unsupported' : 'idle';
+  else if (want && !wakeLock) {
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeState = 'on';
+      wakeLock.addEventListener('release', () => { wakeLock = null; if (wakeState === 'on') wakeState = 'idle'; updateWakeBadge(); });
+    } catch (e) { wakeLock = null; wakeState = 'failed'; }
+  } else if (!want && wakeLock) {
+    try { await wakeLock.release(); } catch (e) {}
+    wakeLock = null; wakeState = running && !S.profile.wakeLock ? 'off' : 'idle';
+  } else if (!want) { wakeState = running && !S.profile.wakeLock ? 'off' : (S.timer && !S.timer.segStart ? 'idle' : wakeState); }
+  updateWakeBadge();
+}
+function wakeBadgeHTML() {
+  const map = {
+    on: ['on', '화면 꺼짐 방지 켜짐'],
+    unsupported: ['', '이 브라우저는 화면 꺼짐 방지 미지원'],
+    off: ['', '화면 꺼짐 방지 꺼짐'],
+    failed: ['', '화면 꺼짐 방지를 켜지 못했어요'],
+    idle: ['', S.timer && !S.timer.segStart ? '일시정지 중' : '화면 꺼짐 방지 대기'],
+  };
+  const [cls, text] = map[wakeState] || map.idle;
+  return `<span class="wl ${cls}" id="wakeBadge">${ICON.phone}<span>${text}</span></span>`;
+}
+function updateWakeBadge() { const el = document.getElementById('wakeBadge'); if (el) el.outerHTML = wakeBadgeHTML(); }
+document.addEventListener('visibilitychange', () => { syncWakeLock(); if (document.visibilityState === 'visible') tick(); });
+
+/* ---------------- 타이머 동작 ---------------- */
+function saveTimer() { if (S.timer) LS.set('timer', S.timer); else LS.del('timer'); }
+function startTimer() {
+  const now = Date.now();
+  S.timer = { startedAt: now, segStart: now, accMs: 0, tag: LS.get('lastTag', null) };
+  S.timerOpen = true; S.confirmCancel = false;
+  saveTimer(); render(); syncWakeLock();
+}
+function pauseTimer() {
+  const t = S.timer; if (!t || !t.segStart) return;
+  t.accMs += Date.now() - t.segStart; t.segStart = null;
+  saveTimer(); render(); syncWakeLock();
+}
+function resumeTimer() {
+  const t = S.timer; if (!t || t.segStart) return;
+  t.segStart = Date.now();
+  saveTimer(); render(); syncWakeLock();
+}
+async function stopTimer() {
+  const t = S.timer; if (!t) return;
+  const sec = liveSec();
+  const end = Date.now();
+  S.timer = null; saveTimer(); S.timerOpen = false;
+  if (sec < MIN_SAVE_SEC) { toast('1분 미만이라 저장하지 않았어요.'); render(); syncWakeLock(); return; }
+  const s = { id: uuid(), start: t.startedAt, end, sec, tag: t.tag || null, source: 'timer' };
+  S.sessions.push(s);
+  const won = checkMilestones();
+  if (won) S.tab = 'home';
+  render(); syncWakeLock();
+  await S.store.addSession(s);
+  toast(S.offline ? `${fmtKo(sec)} 기록했어요. 연결되면 서버에 저장할게요.` : `${fmtKo(sec)} 기록했어요.`);
+}
+function cancelTimer() { S.timer = null; S.timerOpen = false; S.confirmCancel = false; saveTimer(); render(); syncWakeLock(); toast('이번 기록은 저장하지 않았어요.'); }
+
+function tick() {
+  if (S.screen !== 'app') return;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  if (S.timer) {
+    set('clock', fmtClock(liveSec() * 1000));
+    set('miniClock', fmtClock(liveSec() * 1000));
+    const mi = monthInfo(); const today = todaySec();
+    set('tToday', fmtHM(today));
+    const bar = document.getElementById('tTodayBar'); if (bar) bar.style.width = Math.min(100, today / mi.dailySec * 100) + '%';
+    set('tCheer', timerCheer(today, mi.dailySec));
+  }
+}
+setInterval(tick, 1000);
+
+/* ---------------- 렌더링 ---------------- */
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+}
+
+function render() {
+  const app = document.getElementById('app');
+  let html = '';
+  if (S.screen === 'loading') html = `<div class="screen plain"><div class="empty">불러오는 중…</div></div>`;
+  else if (S.screen === 'login') html = viewLogin();
+  else if (S.screen === 'onboarding') html = viewOnboarding();
+  else {
+    html = { home: viewHome, stats: viewStats, group: viewGroup, settings: viewSettings }[S.tab]() + viewTabbar();
+    if (S.timer && S.timerOpen) html += viewTimer();
+  }
+  app.innerHTML = html;
+  document.body.style.overflow = S.timer && S.timerOpen && S.screen === 'app' ? 'hidden' : '';
+}
+
+function viewLogin() {
+  return `<div class="screen plain login">
+    <div class="brand">
+      <div class="mark">${ICON.home}</div>
+      <h1 class="title" style="font-size:28px">영어 공부 타이머</h1>
+      <p class="muted" style="margin:0;line-height:1.6">시작 버튼 하나로 공부 시간을 기록하고,<br>월 목표까지 남은 시간을 매일 확인하세요.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button class="btn big kakao" data-action="login" data-provider="kakao">카카오로 시작하기</button>
+      <button class="btn big" data-action="login" data-provider="google">Google로 시작하기</button>
+      ${S.loginError ? `<p class="err" role="alert">${esc(S.loginError)}</p>` : ''}
+    </div>
+    <p class="notice">${ICON.info}<span>로그인하면 폰을 바꿔도 기록이 남고, 나중에 스터디 그룹에 참여할 수 있어요.</span></p>
+    <p class="eyebrow" style="margin:0;text-align:center"><a href="privacy.html" style="color:var(--muted)">개인정보처리방침</a></p>
+  </div>`;
+}
+
+function goalPreview(hours) {
+  const now = new Date(); const D = daysInMonth(now.getFullYear(), now.getMonth());
+  const daily = hours * 3600 / D;
+  return `<div class="grid3">
+    <div class="card mini"><span class="eyebrow">하루</span><span class="v num">${fmtHM(daily)}</span></div>
+    <div class="card mini"><span class="eyebrow">한 주</span><span class="v num">${fmtHM(daily * 7)}</span></div>
+    <div class="card mini"><span class="eyebrow">1년</span><span class="v num">${fmtHours(hours * 12)}h</span></div>
+  </div>
+  <p class="eyebrow" style="margin:0">하루 목표는 ${now.getMonth() + 1}월(${D}일) 기준이에요.</p>`;
+}
+function goalPicker() {
+  const g = S.draftGoal;
+  return `<div class="card" style="padding:22px 18px;gap:18px">
+    <div class="stepper">
+      <button class="iconbtn" data-action="goalStep" data-d="-5" aria-label="5시간 줄이기">${ICON.minus}</button>
+      <div class="val"><span class="n num" id="goalVal">${g}</span><span class="muted" style="font-size:17px;font-weight:600">시간 / 월</span></div>
+      <button class="iconbtn" data-action="goalStep" data-d="5" aria-label="5시간 늘리기">${ICON.plus}</button>
+    </div>
+    <div class="grid4">${[30, 60, 100, 150].map((v) => `<button class="preset" data-action="goalSet" data-v="${v}" aria-pressed="${v === g}">${v}h</button>`).join('')}</div>
+  </div>`;
+}
+
+function viewOnboarding() {
+  return `<div class="screen plain" style="gap:22px">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="eyebrow" style="color:var(--accent-ink);font-weight:600">목표 설정</div>
+      <h1 class="title" style="font-size:26px;line-height:1.35">한 달에 몇 시간<br>영어 공부를 할까요?</h1>
+      <p class="muted" style="margin:0;line-height:1.55">이 목표를 기준으로 하루 진행률과 응원 메시지가 계산돼요.</p>
+    </div>
+    ${goalPicker()}
+    <div style="display:flex;flex-direction:column;gap:10px"><div style="font-weight:600;font-size:14px">이렇게 환산돼요</div>${goalPreview(S.draftGoal)}</div>
+    <p class="notice">${ICON.info}<span>목표는 설정에서 언제든 바꿀 수 있어요.</span></p>
+    <div style="flex:1"></div>
+    <button class="btn big primary" data-action="saveGoal">시작하기</button>
+  </div>`;
+}
+
+function ring(pct) {
+  const r = 56, c = 2 * Math.PI * r, len = Math.min(1, pct) * c;
+  return `<svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true">
+    <circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--track)" stroke-width="12"/>
+    <circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 66 66)" ${len < 0.5 ? 'stroke-opacity="0"' : ''}/>
+  </svg>`;
+}
+
+function viewHome() {
+  const now = new Date();
+  const mi = monthInfo(now);
+  const today = todaySec();
+  const pct = today / mi.dailySec;
+  const st = streak();
+  const leftToday = mi.dailySec - today;
+  const extra = cheerExtra(mi, today, st);
+  const cel = S.celebrate ? `<div class="celebrate" role="status">
+      <div class="burst" aria-hidden="true">${ICON.trophy}</div>
+      <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:16px">${esc(S.celebrate.text)}</div>${S.celebrate.more.length ? `<div class="eyebrow" style="color:inherit;opacity:.85;margin-top:2px">${S.celebrate.more.map(esc).join(' · ')}</div>` : ''}</div>
+      <button class="iconbtn" style="background:transparent;border-color:transparent;color:inherit" data-action="celebrateClose" aria-label="축하 메시지 닫기">${ICON.close}</button>
+    </div>` : '';
+  const start = S.timer
+    ? `<button class="running" data-action="openTimer"><span class="row"><span class="dot"></span><span>${S.timer.segStart ? '공부 중' : '일시정지'} · <span class="num" id="miniClock">${fmtClock(liveSec() * 1000)}</span></span></span><span style="font-weight:700">이어서 보기</span></button>`
+    : `<button class="btn big primary" data-action="start">${ICON.play}<span>공부 시작</span></button>`;
+  return `<div class="screen">
+    <div class="between">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <div class="eyebrow">${now.getMonth() + 1}월 ${now.getDate()}일 ${WEEKDAYS[now.getDay()]}요일</div>
+        <h1 class="title">${S.profile.name && S.profile.name !== '나' ? `${esc(S.profile.name)}님, 오늘도 한 걸음` : '오늘도 영어 한 걸음'}</h1>
+      </div>
+      ${st > 0 ? `<span class="pill">${ICON.flame}<span>연속 ${st}일</span></span>` : ''}
+    </div>
+
+    ${cel}
+    <div class="card ring-card">
+      <div class="ring">${ring(pct)}<div class="center"><div class="pct num">${Math.min(999, Math.floor(pct * 100))}%</div><div class="eyebrow" style="font-size:12px">오늘 목표</div></div></div>
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+        <div class="eyebrow">오늘 공부한 시간</div>
+        <div class="bignum num">${fmtHM(today)}</div>
+        <div class="eyebrow">목표 ${fmtHM(mi.dailySec)} · ${leftToday > 0 ? fmtHM(leftToday) + ' 남음' : '달성!'}</div>
+      </div>
+    </div>
+
+    ${start}
+
+    <div class="card">
+      <div class="between" style="align-items:baseline">
+        <div style="font-weight:600">${mi.m + 1}월 목표 ${fmtHours(mi.goalH)}시간${mi.prorated ? `<span class="eyebrow" style="font-weight:400"> · ${mi.sd}일 시작 기준</span>` : ''}</div>
+        <div class="num" style="font-weight:600">${fmtHM(mi.done)}</div>
+      </div>
+      <div class="track" role="img" aria-label="${mi.m + 1}월 목표의 ${Math.floor(mi.done / mi.goalSec * 100)}% 달성">
+        <div class="fill" style="width:${Math.min(100, mi.done / mi.goalSec * 100)}%"></div>
+        <div class="marker" style="left:calc(${(mi.pacePos * 100).toFixed(2)}% - 1px)"></div>
+      </div>
+      <div class="between eyebrow" style="font-size:12px"><span>${Math.floor(mi.done / mi.goalSec * 100)}% 달성</span><span>세로선 = 오늘까지의 목표 페이스</span></div>
+      <div class="cheer">${ICON.flag}<div>${cheer(mi, today)}${extra ? `<div style="margin-top:4px">${extra}</div>` : ''}</div></div>
+    </div>
+    ${modeNotice()}
+  </div>`;
+}
+
+function modeNotice() {
+  if (S.store && S.store.kind === 'local') return `<p class="notice">${ICON.info}<span>체험 모드예요. 기록은 이 브라우저에만 저장돼요.</span></p>`;
+  if (S.offline) return `<p class="notice">${ICON.info}<span>서버에 연결되지 않았어요. 기록은 폰에 보관했다가 연결되면 자동으로 올릴게요.</span></p>`;
+  return '';
+}
+
+function viewTabbar() {
+  const tabs = [['home', '홈', ICON.home], ['stats', '통계', ICON.stats], ['group', '그룹', ICON.group], ['settings', '설정', ICON.gear]];
+  return `<div class="tabbar"><nav aria-label="주요 메뉴">${tabs.map(([k, l, i]) => `<button class="tab" data-action="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${i}<span>${l}</span></button>`).join('')}</nav></div>`;
+}
+
+function viewTimer() {
+  const t = S.timer;
+  const mi = monthInfo(); const today = todaySec();
+  const running = !!t.segStart;
+  return `<div class="timer" role="dialog" aria-modal="true" aria-label="공부 타이머"><div class="inner">
+    <div class="between">
+      <button class="tbtn" data-action="minTimer" aria-label="타이머 접기">${ICON.down}</button>
+      ${wakeBadgeHTML()}
+    </div>
+    <div class="center">
+      <div class="row tmuted" style="font-size:15px"><span class="dot" style="${running ? '' : 'background:#E8A23A'}"></span><span>${running ? '공부 중' : '일시정지'} · ${hhmm(t.startedAt)} 시작</span></div>
+      <div class="clock num" id="clock" role="timer">${fmtClock(liveSec() * 1000)}</div>
+      <div class="chips" style="justify-content:center" role="group" aria-label="공부 종류">
+        ${TAGS.map((tg) => `<button class="tchip" data-action="tag" data-tag="${tg}" aria-pressed="${t.tag === tg}">${tg}</button>`).join('')}
+      </div>
+    </div>
+    <div class="tcard">
+      <div class="between" style="align-items:baseline"><span class="tmuted" style="font-size:14px">오늘 합계</span><span class="num" style="font-size:18px;font-weight:600"><span id="tToday">${fmtHM(today)}</span> <span class="tmuted" style="font-weight:500">/ ${fmtHM(mi.dailySec)}</span></span></div>
+      <div class="ttrack"><div class="tfill" id="tTodayBar" style="width:${Math.min(100, today / mi.dailySec * 100)}%"></div></div>
+      <div class="tcheer" id="tCheer">${timerCheer(today, mi.dailySec)}</div>
+    </div>
+    <div class="actions">
+      ${running
+        ? `<button class="act" data-action="pause">${ICON.pause}<span>일시정지</span></button>`
+        : `<button class="act" data-action="resume">${ICON.play}<span>계속하기</span></button>`}
+      <button class="act light" data-action="stop">${ICON.stop}<span>종료하고 저장</span></button>
+    </div>
+    ${S.confirmCancel
+      ? `<div class="confirm"><span>이번 기록을 저장하지 않고 닫을까요?</span><div class="actions"><button class="act" data-action="cancelNo">아니요</button><button class="act light" data-action="cancelYes">닫기</button></div></div>`
+      : `<button class="linkbtn" data-action="cancelAsk">저장하지 않고 닫기</button>`}
+  </div></div>`;
+}
+
+/* ----- 통계 ----- */
+function barsHTML(items, goalSec, opts = {}) {
+  const max = Math.max(goalSec || 0, ...items.map((i) => i.sec), 1) * 1.15;
+  const gap = opts.gap ?? 8;
+  const goalLine = goalSec ? `<div class="goal" style="bottom:${(goalSec / max * 100).toFixed(2)}%"><span>${opts.goalLabel}</span></div>` : '';
+  const bars = items.map((i) => {
+    const h = i.sec / max * 100;
+    const met = i.met ?? (goalSec && i.sec >= goalSec);
+    return `<div class="bar${met ? ' met' : ''}${i.today ? ' today' : ''}" style="height:${h.toFixed(2)}%" title="${esc(i.full)} ${fmtHM(i.sec)}"></div>`;
+  }).join('');
+  const labels = items.map((i) => `<span class="${i.today ? 'on' : ''}">${esc(i.label)}</span>`).join('');
+  const summary = items.map((i) => `${i.full} ${fmtKo(i.sec)}`).join(', ');
+  return `<div class="chart" style="--gap:${gap}px" role="img" aria-label="${esc(summary)}">${goalLine}${bars}</div>
+    <div class="xlabels" style="--gap:${gap}px" aria-hidden="true">${labels}</div>`;
+}
+
+const TAG_COLOR = { '리스닝': 'var(--tag1)', '스피킹': 'var(--tag2)', '리딩': 'var(--tag3)', '단어': 'var(--tag4)', '문법': 'var(--tag5)', '기타': 'var(--tag6)' };
+function tagBreakdown(fromMs, toMs) {
+  const per = {};
+  for (const x of S.sessions) if (x.start >= fromMs && x.start < toMs) { const k = x.tag || ''; per[k] = (per[k] || 0) + x.sec; }
+  const t = S.timer; if (t && t.startedAt >= fromMs && t.startedAt < toMs) { const k = t.tag || ''; per[k] = (per[k] || 0) + liveSec(); }
+  return Object.entries(per).filter(([, v]) => v > 0).map(([tag, sec]) => ({ tag, sec })).sort((a, b) => (a.tag === '') - (b.tag === '') || b.sec - a.sec);
+}
+function tagCard(fromMs, toMs, title) {
+  const list = tagBreakdown(fromMs, toMs);
+  const sum = list.reduce((a, x) => a + x.sec, 0);
+  if (!sum) return '';
+  const color = (tag) => TAG_COLOR[tag] || 'var(--tag0)';
+  const name = (tag) => tag || '종류 미지정';
+  const label = list.map((x) => `${name(x.tag)} ${Math.round(x.sec / sum * 100)}%`).join(', ');
+  return `<div class="card">
+    <div class="between"><span style="font-weight:600">공부 종류</span><span class="eyebrow">${esc(title)}</span></div>
+    <div class="stack" role="img" aria-label="${esc(label)}">${list.map((x) => `<span style="flex:${x.sec};background:${color(x.tag)}"></span>`).join('')}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">${list.map((x) => `<div class="tagrow"><i style="background:${color(x.tag)}"></i><span${x.tag ? '' : ' class="muted"'}>${esc(name(x.tag))}</span><span class="num" style="font-weight:600">${fmtHM(x.sec)}</span><span class="pc num">${Math.round(x.sec / sum * 100)}%</span></div>`).join('')}</div>
+    ${list.some((x) => !x.tag) ? `<p class="eyebrow" style="margin:0">타이머 화면에서 종류를 고르면 여기에 나눠서 보여줘요.</p>` : ''}
+  </div>`;
+}
+
+function sessionsOfDay(dayKey) {
+  const d0 = new Date(dayKey + 'T00:00:00').getTime();
+  return S.sessions.filter((s) => s.start >= d0 && s.start < d0 + 86400000).sort((a, b) => a.start - b.start);
+}
+
+function viewStats() {
+  const now = new Date(); const t0 = dayStart(now);
+  const mi = monthInfo(now);
+  let body = '';
+  if (S.statsRange === 'day') {
+    const key = S.dayCursor; const list = sessionsOfDay(key);
+    const d = new Date(key + 'T00:00:00');
+    const isToday = key === ymd(now);
+    const sum = list.reduce((a, s) => a + s.sec, 0) + (isToday ? liveIn(t0.getTime(), t0.getTime() + 86400000) : 0);
+    const dDaily = goalFor(ymKey(d)) * 3600 / daysInMonth(d.getFullYear(), d.getMonth());
+    body = `<div class="card">
+      <div class="between">
+        <button class="iconbtn" data-action="dayMove" data-d="-1" aria-label="이전 날">${ICON.left}</button>
+        <div style="text-align:center"><div class="eyebrow">${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}요일${isToday ? ' · 오늘' : ''}</div><div class="num" style="font-size:28px;font-weight:700">${fmtHM(sum)}</div></div>
+        <button class="iconbtn" data-action="dayMove" data-d="1" aria-label="다음 날" ${isToday ? 'disabled' : ''}>${ICON.right}</button>
+      </div>
+      <div class="track thin"><div class="fill" style="width:${Math.min(100, sum / dDaily * 100)}%"></div></div>
+      <div class="eyebrow" style="font-size:12px">하루 목표 ${fmtHM(dDaily)}의 ${Math.floor(sum / dDaily * 100)}%</div>
+    </div>
+    <div class="card" style="gap:4px">
+      <div class="between" style="margin-bottom:6px"><span style="font-weight:600">기록</span><button class="btn small" data-action="addOpen">+ 직접 추가</button></div>
+      ${S.adding ? addForm() : ''}
+      ${list.length ? list.map(sessionRow).join('') : `<div class="empty">이 날은 기록이 없어요.<br>타이머를 깜빡했다면 직접 추가할 수 있어요.</div>`}
+    </div>`;
+  } else if (S.statsRange === 'week') {
+    const items = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = addDays(t0, -i); const f = d.getTime();
+      const dd = goalFor(ymKey(d)) * 3600 / daysInMonth(d.getFullYear(), d.getMonth());
+      const sec = total(f, f + 86400000);
+      items.push({ label: i === 0 ? '오늘' : WEEKDAYS[d.getDay()], full: `${d.getMonth() + 1}월 ${d.getDate()}일`, sec, today: i === 0, met: sec >= dd });
+    }
+    const sum = items.reduce((a, i) => a + i.sec, 0);
+    const weekGoal = mi.dailySec * 7;
+    const first = addDays(t0, -6);
+    body = `<div class="card">
+      <div class="between" style="align-items:flex-end">
+        <div><div class="eyebrow">최근 7일 · ${first.getMonth() + 1}/${first.getDate()} – ${now.getMonth() + 1}/${now.getDate()}</div><div class="num" style="font-size:28px;font-weight:700">${fmtHM(sum)}</div></div>
+        <span class="badge">주 목표의 ${Math.floor(sum / weekGoal * 100)}%</span>
+      </div>
+      ${barsHTML(items, mi.dailySec, { goalLabel: `하루 목표 ${fmtHM(mi.dailySec)}` })}
+      <div class="legend"><span><i style="background:var(--accent)"></i>하루 목표 달성</span><span><i style="background:var(--bar-soft)"></i>미달성</span></div>
+    </div>`;
+  } else if (S.statsRange === 'month') {
+    const items = [];
+    for (let day = 1; day <= mi.D; day++) {
+      const d = new Date(mi.y, mi.m, day); const f = d.getTime();
+      const sec = day <= mi.day ? total(f, f + 86400000) : 0;
+      items.push({ label: day === 1 || day % 5 === 0 ? String(day) : '', full: `${mi.m + 1}월 ${day}일`, sec, today: day === mi.day });
+    }
+    const active = items.filter((i) => i.sec >= 60).length;
+    body = `<div class="card">
+      <div class="between" style="align-items:flex-end">
+        <div><div class="eyebrow">${mi.m + 1}월 누적</div><div class="num" style="font-size:28px;font-weight:700">${fmtHM(mi.done)}</div></div>
+        <span class="badge">목표의 ${Math.floor(mi.done / mi.goalSec * 100)}%</span>
+      </div>
+      ${barsHTML(items, mi.dailySec, { gap: 3, goalLabel: `하루 ${fmtHM(mi.dailySec)}` })}
+      <div class="eyebrow">공부한 날 ${active}일 · 하루 평균 ${fmtHM(mi.done / mi.day)}</div>
+    </div>`;
+  } else {
+    const items = [];
+    let sum = 0;
+    for (let m = 0; m < 12; m++) {
+      const f = new Date(mi.y, m, 1).getTime(), to = new Date(mi.y, m + 1, 1).getTime();
+      const sec = m <= mi.m ? total(f, to) : 0; sum += sec;
+      items.push({ label: `${m + 1}`, full: `${m + 1}월`, sec, today: m === mi.m, met: sec >= goalFor(`${mi.y}-${pad(m + 1)}`) * 3600 });
+    }
+    body = `<div class="card">
+      <div class="between" style="align-items:flex-end">
+        <div><div class="eyebrow">${mi.y}년 누적</div><div class="num" style="font-size:28px;font-weight:700">${fmtBig(sum)}</div></div>
+        <span class="badge">${fmtHours(mi.G * 12)}h의 ${Math.floor(sum / (mi.goalSec * 12) * 100)}%</span>
+      </div>
+      ${barsHTML(items, mi.goalSec, { gap: 6, goalLabel: `월 ${fmtHours(mi.G)}h` })}
+      <div class="legend"><span><i style="background:var(--accent)"></i>그달 목표 달성</span><span><i style="background:var(--bar-soft)"></i>미달성</span></div>
+    </div>`;
+  }
+
+  let tags = '';
+  if (S.statsRange === 'week') tags = tagCard(addDays(t0, -6).getTime(), t0.getTime() + 86400000, '최근 7일');
+  else if (S.statsRange === 'month') tags = tagCard(new Date(mi.y, mi.m, 1).getTime(), new Date(mi.y, mi.m + 1, 1).getTime(), `${mi.m + 1}월`);
+  else if (S.statsRange === 'year') tags = tagCard(new Date(mi.y, 0, 1).getTime(), new Date(mi.y + 1, 0, 1).getTime(), `${mi.y}년`);
+  let yearSec = 0;
+  { const f = new Date(mi.y, 0, 1).getTime(), to = new Date(mi.y + 1, 0, 1).getTime(); yearSec = total(f, to); }
+  const summary = S.statsRange === 'day' ? '' : `<div class="grid2">
+    <div class="card mini"><span class="eyebrow">${mi.m + 1}월 누적</span><span class="v num">${fmtHM(mi.done)}</span><div class="track thin"><div class="fill" style="width:${Math.min(100, mi.done / mi.goalSec * 100)}%"></div></div><span class="eyebrow" style="font-size:12px">목표 ${fmtHours(mi.goalH)}h · ${Math.floor(mi.done / mi.goalSec * 100)}%</span></div>
+    <div class="card mini"><span class="eyebrow">${mi.y}년 누적</span><span class="v num">${fmtBig(yearSec)}</span><div class="track thin"><div class="fill" style="width:${Math.min(100, yearSec / (mi.goalSec * 12) * 100)}%"></div></div><span class="eyebrow" style="font-size:12px">목표 ${fmtHours(mi.G * 12)}h · ${Math.floor(yearSec / (mi.goalSec * 12) * 100)}%</span></div>
+  </div>`;
+
+  const ranges = [['day', '일'], ['week', '주'], ['month', '월'], ['year', '연']];
+  return `<div class="screen">
+    <h1 class="title">통계</h1>
+    <div class="seg" role="tablist" aria-label="기간">${ranges.map(([k, l]) => `<button role="tab" aria-selected="${S.statsRange === k}" data-action="range" data-range="${k}">${l}</button>`).join('')}</div>
+    ${body}
+    ${tags}
+    ${summary}
+  </div>`;
+}
+
+function sessionRow(s) {
+  const confirming = S.confirmDelete === s.id;
+  return `<div class="sess">
+    <div class="meta"><span>${hhmm(s.start)} – ${hhmm(s.end)}${s.tag ? ` · ${esc(s.tag)}` : ''}</span>${s.source === 'manual' ? '<span class="tagchip">직접 추가</span>' : ''}</div>
+    <div class="row">
+      <span class="num" style="font-weight:600">${fmtHM(s.sec)}</span>
+      ${confirming
+        ? `<button class="btn small danger solid" data-action="delYes" data-id="${s.id}">삭제</button><button class="btn small" data-action="delNo">취소</button>`
+        : `<button class="btn small ghost" data-action="delAsk" data-id="${s.id}" aria-label="${hhmm(s.start)} 기록 삭제">삭제</button>`}
+    </div>
+  </div>`;
+}
+
+function addForm() {
+  return `<form id="addForm" class="card" style="background:var(--bg);margin-bottom:8px" novalidate>
+    <label class="f" for="addDate">날짜<input class="input" type="date" id="addDate" value="${S.dayCursor}" max="${ymd(new Date())}" required></label>
+    <div class="grid2">
+      <label class="f" for="addStart">시작<input class="input" type="time" id="addStart" required></label>
+      <label class="f" for="addEnd">종료<input class="input" type="time" id="addEnd" required></label>
+    </div>
+    <label class="f" for="addTag">공부 종류<select class="input" id="addTag"><option value="">선택 안 함</option>${TAGS.map((t) => `<option>${t}</option>`).join('')}</select></label>
+    ${S.addError ? `<p class="err" role="alert">${esc(S.addError)}</p>` : ''}
+    <div class="grid2"><button type="button" class="btn" data-action="addClose">취소</button><button type="submit" class="btn primary">추가</button></div>
+  </form>`;
+}
+
+function viewGroup() {
+  return `<div class="screen">
+    <h1 class="title">그룹</h1>
+    <div class="card" style="gap:14px">
+      <div style="font-weight:700;font-size:17px">스터디 그룹은 곧 열려요</div>
+      <p class="muted" style="margin:0;line-height:1.6">친구나 동료와 그룹을 만들어 이번 달 목표 달성률을 함께 보고, 지금 누가 공부 중인지 확인하고, 서로 응원을 보낼 수 있게 될 거예요.</p>
+      <div class="notice">${ICON.info}<span>순위 대신 각자 목표 대비 달성률로 보여줄 예정이에요.</span></div>
+    </div>
+    ${S.store && S.store.kind === 'local' ? `<p class="notice">${ICON.info}<span>그룹 기능은 로그인한 상태에서만 쓸 수 있어요.</span></p>` : ''}
+  </div>`;
+}
+
+function viewSettings() {
+  const cur = goalFor(ymKey(new Date()));
+  const now = new Date();
+  return `<div class="screen">
+    <h1 class="title">설정</h1>
+    <div class="card">
+      <div class="between"><span style="font-weight:600">월 목표</span>${S.goalEditing ? '' : `<button class="btn small" data-action="goalEdit">변경</button>`}</div>
+      ${S.goalEditing
+        ? `${goalPicker()}${goalPreview(S.draftGoal)}<p class="eyebrow" style="margin:0">${now.getMonth() + 1}월부터 적용되고, 지난 달 통계는 그때 목표 그대로 유지돼요.</p>
+           <div class="grid2"><button class="btn" data-action="goalCancel">취소</button><button class="btn primary" data-action="saveGoal">저장</button></div>`
+        : `<div class="num" style="font-size:28px;font-weight:700">${fmtHours(cur)}시간 <span class="muted" style="font-size:15px;font-weight:500">/ 월 · 연 ${fmtHours(cur * 12)}시간</span></div>`}
+    </div>
+    <form class="card" id="nameForm">
+      <label class="f" for="nameInput">표시 이름<input class="input" id="nameInput" maxlength="20" value="${esc(S.profile.name)}"></label>
+      <button type="submit" class="btn">이름 저장</button>
+    </form>
+    <div class="card">
+      <label class="switch" for="wakeInput"><span><span style="font-weight:600;display:block">타이머 중 화면 꺼짐 방지</span><span class="eyebrow">타이머가 돌아가는 동안 화면이 자동으로 꺼지지 않아요</span></span>
+        <input type="checkbox" id="wakeInput" data-action="wakeToggle" ${S.profile.wakeLock ? 'checked' : ''}></label>
+      ${'wakeLock' in navigator ? '' : `<p class="notice" style="margin:0">${ICON.info}<span>이 브라우저는 지원하지 않아요. 최신 Chrome이나 Safari에서 열어주세요.</span></p>`}
+    </div>
+    <div class="card">
+      <span style="font-weight:600">계정</span>
+      ${S.store.kind === 'local'
+        ? `<p class="muted" style="margin:0;line-height:1.6">체험 모드예요. 기록은 이 브라우저에만 저장되고, 브라우저 데이터를 지우면 함께 사라져요.</p>
+           ${S.confirmReset
+             ? `<p style="margin:0">체험 기록과 목표를 모두 지울까요? 되돌릴 수 없어요.</p><div class="grid2"><button class="btn" data-action="resetNo">취소</button><button class="btn danger solid" data-action="resetYes">모두 지우기</button></div>`
+             : `<button class="btn danger" data-action="resetAsk">체험 데이터 지우기</button>`}`
+        : `<p class="muted" style="margin:0">${esc(S.store.user.email || '로그인됨')}</p><button class="btn" data-action="logout">로그아웃</button>`}
+    </div>
+    <p class="eyebrow" style="margin:0;text-align:center"><a href="privacy.html" style="color:var(--muted)">개인정보처리방침</a></p>
+  </div>`;
+}
+
+/* ---------------- 이벤트 ---------------- */
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el || el.tagName === 'INPUT') return;
+  const a = el.dataset.action;
+  switch (a) {
+    case 'login': {
+      S.loginError = '';
+      const { error } = await S.client.auth.signInWithOAuth({ provider: el.dataset.provider, options: { redirectTo: location.origin + location.pathname } });
+      if (error) { S.loginError = '로그인을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.'; render(); }
+      break;
+    }
+    case 'goalStep': S.draftGoal = Math.min(300, Math.max(5, S.draftGoal + Number(el.dataset.d))); render(); break;
+    case 'goalSet': S.draftGoal = Number(el.dataset.v); render(); break;
+    case 'goalEdit': S.goalEditing = true; S.draftGoal = goalFor(ymKey(new Date())); render(); break;
+    case 'goalCancel': S.goalEditing = false; render(); break;
+    case 'saveGoal': {
+      try { S.goals = await S.store.setGoal(ymKey(new Date()), S.draftGoal); }
+      catch (err) { toast('목표를 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.'); break; }
+      const first = S.screen === 'onboarding';
+      if (first && !S.startedOn) { S.startedOn = ymd(new Date()); LS.set(startKey(), S.startedOn); }
+      if (first) initMilestones();
+      S.goalEditing = false; S.screen = 'app';
+      render(); toast(first ? `월 ${S.draftGoal}시간, 시작해 볼까요?` : `월 목표를 ${S.draftGoal}시간으로 바꿨어요.`);
+      break;
+    }
+    case 'tab': S.tab = el.dataset.tab; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; render(); window.scrollTo(0, 0); break;
+    case 'start': startTimer(); break;
+    case 'openTimer': S.timerOpen = true; render(); break;
+    case 'minTimer': S.timerOpen = false; S.confirmCancel = false; render(); break;
+    case 'pause': pauseTimer(); break;
+    case 'resume': resumeTimer(); break;
+    case 'stop': stopTimer(); break;
+    case 'cancelAsk': S.confirmCancel = true; render(); break;
+    case 'cancelNo': S.confirmCancel = false; render(); break;
+    case 'cancelYes': cancelTimer(); break;
+    case 'tag': if (S.timer) { S.timer.tag = S.timer.tag === el.dataset.tag ? null : el.dataset.tag; LS.set('lastTag', S.timer.tag); saveTimer(); render(); } break;
+    case 'range': S.statsRange = el.dataset.range; S.adding = false; S.confirmDelete = null; render(); break;
+    case 'dayMove': { const d = addDays(new Date(S.dayCursor + 'T00:00:00'), Number(el.dataset.d)); if (d <= new Date()) { S.dayCursor = ymd(d); S.adding = false; render(); } break; }
+    case 'addOpen': S.adding = true; S.addError = ''; render(); document.getElementById('addStart')?.focus(); break;
+    case 'addClose': S.adding = false; render(); break;
+    case 'delAsk': S.confirmDelete = el.dataset.id; render(); break;
+    case 'delNo': S.confirmDelete = null; render(); break;
+    case 'delYes': {
+      const id = el.dataset.id;
+      try { await S.store.deleteSession(id); S.sessions = S.sessions.filter((s) => s.id !== id); S.confirmDelete = null; render(); toast('기록을 삭제했어요.'); }
+      catch (err) { toast('삭제하지 못했어요. 연결을 확인해 주세요.'); }
+      break;
+    }
+    case 'celebrateClose': S.celebrate = null; render(); break;
+    case 'resetAsk': S.confirmReset = true; render(); break;
+    case 'resetNo': S.confirmReset = false; render(); break;
+    case 'resetYes': await S.store.resetAll(); S.timer = null; S.startedOn = null; S.confirmReset = false; S.tab = 'home'; await afterAuth(); toast('체험 데이터를 지웠어요.'); break;
+    case 'logout': await S.client.auth.signOut(); break;
+  }
+});
+
+document.addEventListener('change', async (e) => {
+  if (e.target.id === 'wakeInput') {
+    S.profile.wakeLock = e.target.checked;
+    try { await S.store.saveProfile({ wakeLock: S.profile.wakeLock }); } catch (err) {}
+    syncWakeLock();
+  }
+});
+
+document.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (e.target.id === 'addForm') {
+    const date = document.getElementById('addDate').value;
+    const st = document.getElementById('addStart').value;
+    const en = document.getElementById('addEnd').value;
+    const tag = document.getElementById('addTag').value || null;
+    const start = new Date(`${date}T${st}`).getTime(), end = new Date(`${date}T${en}`).getTime();
+    if (!date || !st || !en || isNaN(start) || isNaN(end)) { S.addError = '날짜와 시작·종료 시각을 모두 입력해 주세요.'; render(); return; }
+    if (end <= start) { S.addError = '종료 시각이 시작 시각보다 늦어야 해요. 자정을 넘겼다면 날짜별로 나눠서 추가해 주세요.'; render(); return; }
+    if (end > Date.now()) { S.addError = '아직 오지 않은 시각은 추가할 수 없어요.'; render(); return; }
+    const overlap = S.sessions.some((s) => start < s.end && end > s.start);
+    if (overlap) { S.addError = '이미 기록된 시간과 겹쳐요. 시각을 확인해 주세요.'; render(); return; }
+    const s = { id: uuid(), start, end, sec: Math.round((end - start) / 1000), tag, source: 'manual' };
+    S.sessions.push(s); S.adding = false; S.addError = ''; S.dayCursor = date;
+    if (checkMilestones()) toast(S.celebrate.text);
+    render();
+    await S.store.addSession(s);
+    toast(`${fmtKo(s.sec)} 기록을 추가했어요.`);
+  }
+  if (e.target.id === 'nameForm') {
+    const name = document.getElementById('nameInput').value.trim().slice(0, 20) || '나';
+    S.profile.name = name;
+    try { await S.store.saveProfile({ name }); toast('이름을 저장했어요.'); } catch (err) { toast('이름을 저장하지 못했어요.'); }
+  }
+});
+
+window.addEventListener('online', async () => {
+  if (S.store && S.store.flushPending) { const n = await S.store.flushPending(); if (n > 0) { toast(`대기 중이던 기록 ${n}개를 서버에 올렸어요.`); render(); } }
+});
+window.addEventListener('storage', (e) => { if (e.key === 'eh_timer') { S.timer = LS.get('timer', null); render(); syncWakeLock(); } });
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+}
+
+boot().catch((err) => {
+  console.error(err);
+  document.getElementById('app').innerHTML = `<div class="screen plain"><div class="empty">앱을 불러오지 못했어요. 새로고침해 주세요.</div></div>`;
+});
+</script>
+</body>
+</html>
