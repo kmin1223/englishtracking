@@ -58,6 +58,7 @@ end;
 $$;
 
 -- 4) 최근 메시지 (보낸 사람 이름 포함, 오래된 것부터)
+drop function if exists public.list_messages(uuid, int);  -- 사진 기능에서 모양이 바뀌므로 다시 실행해도 되게
 create or replace function public.list_messages(p_group uuid, p_limit int default 100)
 returns table (id uuid, user_id uuid, name text, body text, created_at timestamptz, mine boolean, can_delete boolean)
 language plpgsql stable security definer set search_path = public

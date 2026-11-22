@@ -44,6 +44,7 @@ Deno.serve(async (req) => {
   if (body.type === 'reminder') {
     const secret = Deno.env.get('CRON_SECRET');
     if (!secret || req.headers.get('x-cron-secret') !== secret) return json({ error: 'forbidden' }, 403);
+    await cleanupPhotos(db);
     const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
     const { data: people, error } = await db.rpc('reminder_targets', { p_hour: hour });
     if (error) return json({ error: error.message }, 500);
@@ -94,13 +95,13 @@ Deno.serve(async (req) => {
     targets = [c.to_user];
     payload = { title: `${myName}님이 ${emoji} 응원을 보냈어요`, body: c.message ? `“${c.message}”` : text, url: './', tag: 'cheer' };
   } else if (body.type === 'chat') {
-    const { data: m } = await db.from('group_messages').select('group_id, user_id, body, created_at').eq('id', body.message_id).maybeSingle();
+    const { data: m } = await db.from('group_messages').select('group_id, user_id, body, created_at, has_image').eq('id', body.message_id).maybeSingle();
     if (!m || m.user_id !== user.id || Date.now() - Date.parse(m.created_at) > 2 * 60 * 1000) return json({ error: 'bad_message' }, 400);
     const { data: picked, error } = await db.rpc('chat_notify_targets', { p_group: m.group_id, p_sender: user.id });
     if (error) return json({ error: error.message }, 500);
     targets = (picked ?? []).map((r: { user_id: string }) => r.user_id);
     const { data: g } = await db.from('groups').select('name').eq('id', m.group_id).maybeSingle();
-    payload = { title: `💬 ${g?.name ?? '그룹 채팅'}`, body: `${myName}: ${m.body}`, url: './?tab=group&chat=1', tag: `chat-${m.group_id}` };
+    payload = { title: `💬 ${g?.name ?? '그룹 채팅'}`, body: `${myName}: ${m.has_image ? (m.body ? `📷 ${m.body}` : '📷 사진을 보냈어요') : m.body}`, url: './?tab=group&chat=1', tag: `chat-${m.group_id}` };
   } else {
     return json({ error: 'bad_type' }, 400);
   }
@@ -108,6 +109,18 @@ Deno.serve(async (req) => {
   if (!targets.length) return json({ sent: 0 });
   return json({ sent: await pushTo(db, targets, payload) });
 });
+
+// 30일 지난 채팅 사진 정리 (매시간 예약 작업 때 함께 실행). 메시지는 남기고 사진만 지움
+// deno-lint-ignore no-explicit-any
+async function cleanupPhotos(db: any) {
+  try {
+    const cutoff = new Date(Date.now() - 30 * 86400 * 1000).toISOString();
+    const { data: old } = await db.from('group_messages').select('id, image_path').not('image_path', 'is', null).lt('created_at', cutoff).limit(500);
+    if (!old || !old.length) return;
+    await db.storage.from('chat-photos').remove(old.map((o: { image_path: string }) => o.image_path));
+    await db.from('group_messages').update({ image_path: null }).in('id', old.map((o: { id: string }) => o.id));
+  } catch (_e) { /* 다음 시간에 다시 시도 */ }
+}
 
 // 사람들의 알림 켠 기기 모두에 보내기
 // deno-lint-ignore no-explicit-any

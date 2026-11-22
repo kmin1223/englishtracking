@@ -288,6 +288,22 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .marker-label { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 3px; font-size: 10px; font-weight: 700; color: var(--marker); white-space: nowrap; }
 .today-ok { color: var(--good); font-weight: 700; }
 .mact-gap { flex: 1; }
+.ownerbar { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.ownerbar .eyebrow { margin-right: auto; }
+.photo-btn { min-width: 48px; padding: 0 10px; font-size: 20px; cursor: pointer; }
+.photo-btn.off { opacity: .4; pointer-events: none; }
+.cphoto-wrap { display: flex; flex-direction: column; gap: 4px; align-items: inherit; }
+.cmsgrow.mine .cphoto-wrap { align-items: flex-end; }
+.cphoto { padding: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface); display: block; max-width: 220px; }
+.cphoto img { display: block; width: 100%; max-width: 220px; max-height: 300px; object-fit: cover; }
+.cphoto-ph { display: flex; align-items: center; justify-content: center; width: 180px; height: 120px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 16px; }
+.cphoto-ph.expired { height: 64px; }
+.modal.photoview { background: rgba(0, 0, 0, .94); padding: 0; align-items: stretch; }
+.pv-bar .btn { color: var(--fg); }
+.pv-bar .btn.danger.solid { color: #fff; }
+.pv-inner { display: flex; flex-direction: column; width: 100%; height: 100%; max-width: 760px; margin: 0 auto; }
+.pv-inner img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.pv-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); color: #fff; font-size: 14px; }
 /* tablet: wider layout */
 @media (min-width: 720px) {
   #app, .tabbar nav { max-width: 760px; }
@@ -536,6 +552,23 @@ class SupaStore {
   }
   async deletePushSub(endpoint) { await this.db.from('push_subscriptions').delete().eq('endpoint', endpoint); }
   // 그룹 채팅
+  // 채팅 사진: 비공개 저장소에 {그룹}/{나}/{파일}.jpg 로 올리고 메시지로 남김
+  async sendPhoto(gid, blob, caption) {
+    const path = `${gid}/${this.uid}/${uuid()}.jpg`;
+    const up = await this.db.storage.from('chat-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+    if (up.error) throw up.error;
+    const { data, error } = await this.db.rpc('send_photo', { p_group: gid, p_path: path, p_body: caption || '' });
+    if (error) { this.db.storage.from('chat-photos').remove([path]).then(() => {}, () => {}); throw error; }
+    this.notify({ type: 'chat', message_id: data });
+    return data;
+  }
+  async photoUrls(paths) {
+    const { data, error } = await this.db.storage.from('chat-photos').createSignedUrls(paths, 3600);
+    if (error) throw error;
+    const out = {}; (data || []).forEach((d) => { if (d.signedUrl) out[d.path] = d.signedUrl; }); return out;
+  }
+  async removePhoto(path) { const { error } = await this.db.storage.from('chat-photos').remove([path]); if (error) throw error; }
+  async setPhotosEnabled(gid, on) { const { error } = await this.db.rpc('set_photos_enabled', { p_group: gid, p_on: on }); if (error) throw error; }
   async listMessages(gid, limit) { const { data, error } = await this.db.rpc('list_messages', { p_group: gid, p_limit: limit || 100 }); if (error) throw error; return data; }
   async sendMessage(gid, body) {
     const { data, error } = await this.db.rpc('send_message', { p_group: gid, p_body: body });
@@ -666,6 +699,8 @@ const S = {
   pickTag: null,       // 공부 시작 전 종류 고르기 창: { tag }
   chat: null,          // 열린 채팅: { gid, list, error, sending, selId, draft }
   chatUnread: {},      // 그룹별 안 읽은 메시지 수
+  chatUrls: {},        // 채팅 사진 임시 주소: { path: { url, exp } }
+  photoView: null,     // 크게 보는 사진
   cheersIn: [],        // 아직 안 본 받은 응원
   cheerTo: null,       // 응원 보내기 창: { id, name }
   cheerCounts: {},     // 그룹 멤버별 오늘 받은 응원 수 (예전 서버용)
@@ -1060,12 +1095,13 @@ function render() {
     html = { home: viewHome, stats: viewStats, group: viewGroup, settings: viewSettings }[S.tab]() + viewTabbar();
     if (S.timer && S.timerOpen) html += viewTimer();
     if (S.cheerTo) html += viewCheerSheet();
+    if (S.photoView && S.chat) html += viewPhoto();
     if (S.inviteSheet && S.tab === 'group') html += viewInviteSheet();
     if (S.pickTag && !S.timer) html += viewPickTag();
     if (S.timer && S.askStill) html += viewAskStill();
   }
   app.innerHTML = html;
-  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag ? 'hidden' : '';
+  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView ? 'hidden' : '';
 }
 
 function viewLogin() {
@@ -1772,6 +1808,11 @@ function chatErrorText(err) {
   if (/too_long/.test(m)) return `메시지는 ${CHAT_MAX}자까지 쓸 수 있어요.`;
   if (/too_fast/.test(m)) return '너무 빨리 보내고 있어요. 잠시 후에 다시 보내 주세요.';
   if (/chat_off/.test(m)) return '방장이 채팅을 꺼 두었어요.';
+  if (/photos_off/.test(m)) return '방장이 사진 보내기를 꺼 두었어요.';
+  if (/photo_limit/.test(m)) return '사진은 하루 20장까지 보낼 수 있어요.';
+  if (/Bucket not found|send_photo|set_photos_enabled/.test(m)) return '사진 기능이 아직 서버에 설정되지 않았어요.';
+  if (/row-level security|violates/.test(m)) return '사진을 올릴 수 없어요. 방장이 사진 보내기를 껐는지 확인해 주세요.';
+  if (/Payload too large|maximum allowed size|exceeded/i.test(m)) return '사진이 너무 커요.';
   if (/not_owner/.test(m)) return '방장만 채팅을 켜고 끌 수 있어요.';
   if (/not_allowed/.test(m)) return '보낸 사람이나 방장만 지울 수 있어요.';
   if (/list_messages|send_message|schema cache|does not exist|PGRST20/.test(m + (err && err.code))) return '채팅 기능이 아직 서버에 설정되지 않았어요. (supabase/chat.sql 실행 필요)';
@@ -1840,9 +1881,10 @@ async function loadChat(first) {
     if (S.chat !== c) { chatLoading = false; return; }
     const changed = !c.list || list.length !== c.list.length || (list.length && c.list.length && list[list.length - 1].id !== c.list[c.list.length - 1].id);
     c.list = list; c.error = '';
+    const gotUrls = await ensurePhotoUrls(list);
     markChatRead(c.gid, list);
     S.store.setChatOpen(c.gid);
-    if (changed || first) chatRender(stick);
+    if (changed || first || gotUrls) chatRender(stick);
   } catch (err) { if (S.chat === c) { c.list = c.list || []; c.error = chatErrorText(err); chatRender(false); } }
   chatLoading = false;
 }
@@ -1864,7 +1906,10 @@ async function sendChat() {
 }
 async function deleteChat(id) {
   const c = S.chat; if (!c) return;
-  try { await S.store.deleteMessage(id); c.selId = null; c.list = (c.list || []).filter((m) => m.id !== id); chatRender(false); loadChat(); }
+  const m = (c.list || []).find((x) => x.id === id);
+  try {
+    if (m && m.image_path) await S.store.removePhoto(m.image_path);
+    await S.store.deleteMessage(id); c.selId = null; c.list = (c.list || []).filter((m) => m.id !== id); chatRender(false); loadChat(); }
   catch (err) { c.error = chatErrorText(err); chatRender(false); }
 }
 async function toggleChat(on) {
@@ -1873,12 +1918,80 @@ async function toggleChat(on) {
   catch (err) { toast(chatErrorText(err)); }
 }
 
+// 사진을 가로·세로 긴 쪽 1280px, JPEG 80%로 줄이기 (한 장에 약 200KB)
+async function shrinkImage(file) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (e) {
+    src = await new Promise((ok, bad) => { const img = new Image(); img.onload = () => ok(img); img.onerror = bad; img.src = URL.createObjectURL(file); });
+  }
+  const w0 = src.width, h0 = src.height;
+  const k = Math.min(1, 1280 / Math.max(w0, h0));
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(w0 * k)); cv.height = Math.max(1, Math.round(h0 * k));
+  cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+  return await new Promise((ok, bad) => cv.toBlob((b) => (b ? ok(b) : bad(new Error('encode'))), 'image/jpeg', 0.8));
+}
+// 화면에 보여줄 사진 주소 (1시간짜리 임시 주소를 받아 둠)
+async function ensurePhotoUrls(list) {
+  const now = Date.now();
+  const need = [...new Set(list.filter((m) => m.image_path).map((m) => m.image_path))].filter((p) => !S.chatUrls[p] || S.chatUrls[p].exp < now + 60000);
+  if (!need.length) return false;
+  try {
+    const urls = await S.store.photoUrls(need);
+    Object.entries(urls).forEach(([p, u]) => { S.chatUrls[p] = { url: u, exp: now + 3500 * 1000 }; });
+    return true;
+  } catch (e) { return false; }
+}
+async function sendChatPhoto(file) {
+  const c = S.chat; if (!c || c.sending || !file) return;
+  if (!/^image\//.test(file.type) && !/\.(jpe?g|png|heic|heif|webp)$/i.test(file.name || '')) { c.error = '사진 파일만 보낼 수 있어요.'; chatRender(false); return; }
+  const inp = document.getElementById('chatInput');
+  const caption = (inp ? inp.value : '').trim();
+  if ([...caption].length > CHAT_MAX) { c.error = `메시지는 ${CHAT_MAX}자까지 쓸 수 있어요.`; chatRender(false); return; }
+  if (isBadMessage(caption)) { c.error = '고운 말로 써 주세요.'; chatRender(false); return; }
+  c.sending = true; c.uploading = true; c.error = ''; c.draft = caption; chatRender(true);
+  try {
+    const blob = await shrinkImage(file);
+    await S.store.sendPhoto(c.gid, blob, caption);
+    c.draft = ''; const el = document.getElementById('chatInput'); if (el) el.value = '';
+    c.sending = false; c.uploading = false;
+    await loadChat(true);
+  } catch (err) {
+    c.sending = false; c.uploading = false;
+    c.error = err && err.message === 'encode' ? '이 사진은 보낼 수 없어요. 다른 사진을 골라 주세요.' : chatErrorText(err);
+    chatRender(false);
+  }
+}
+async function togglePhotos(on) {
+  const g = currentGroup(); if (!g) return;
+  try { await S.store.setPhotosEnabled(g.id, on); g.photos_enabled = on; toast(on ? '사진 보내기를 켰어요.' : '사진 보내기를 껐어요. 글은 계속 보낼 수 있어요.'); chatRender(false); }
+  catch (err) { toast(chatErrorText(err)); }
+}
+function viewPhoto() {
+  const v = S.photoView; if (!v) return '';
+  const u = S.chatUrls[v.path];
+  return `<div class="modal photoview" role="dialog" aria-modal="true" aria-label="사진 크게 보기" data-action="photoClose">
+    <div class="pv-inner" data-stop="1">
+      ${u ? `<img src="${esc(u.url)}" alt="${esc(v.name)}님이 보낸 사진">` : '<div class="empty" style="color:#fff">불러오는 중…</div>'}
+      <div class="pv-bar">
+        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.name)} · ${esc(v.when)}</span>
+        <span class="row" style="gap:6px">
+          ${v.canDelete ? (v.confirm ? `<button class="btn small danger solid" data-action="photoDelYes">삭제</button>` : `<button class="btn small" data-action="photoDelAsk">삭제</button>`) : ''}
+          <button class="btn small" data-action="photoClose">닫기</button>
+        </span>
+      </div>
+    </div>
+  </div>`;
+}
+
 function viewChat() {
   const c = S.chat; const g = currentGroup();
   if (!g) { S.chat = null; return viewGroup(); }
   const rows = boardRows() || [];
   const amOwner = rows.some((r) => r.me && r.owner);
   const on = g.chat_enabled !== false;
+  const photosOn = g.photos_enabled !== false;
   const dayLabel = (d) => { const t = dayStart(new Date()).getTime(); const x = dayStart(d).getTime(); return x === t ? '오늘' : x === t - 86400000 ? '어제' : `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}요일`; };
   let lastDay = '', lastUser = '', html = '';
   for (const m of c.list || []) {
@@ -1891,7 +2004,14 @@ function viewChat() {
       <div class="cwrap">
         ${!m.mine && first ? `<div class="cname">${esc(m.name)}</div>` : ''}
         <div class="cline">
-          <button class="cbubble" ${m.can_delete ? `data-action="chatSel" data-id="${m.id}"` : 'disabled'} aria-label="${esc(m.name)}: ${esc(m.body)}">${esc(m.body)}</button>
+          ${m.has_image
+            ? `<div class="cphoto-wrap">${m.image_path
+                ? `<button class="cphoto" data-action="photoOpen" data-id="${m.id}" aria-label="${esc(m.name)}님이 보낸 사진 크게 보기">${S.chatUrls[m.image_path] ? `<img src="${esc(S.chatUrls[m.image_path].url)}" alt="" loading="lazy">` : '<span class="cphoto-ph">사진 불러오는 중…</span>'}</button>`
+                : '<span class="cphoto-ph expired">🖼️ 기간이 지난 사진이에요</span>'}
+                ${m.body ? `<button class="cbubble" ${m.can_delete ? `data-action="chatSel" data-id="${m.id}"` : 'disabled'}>${esc(m.body)}</button>` : ''}
+                ${!m.image_path && !m.body && m.can_delete ? `<button class="btn small ghost" data-action="chatSel" data-id="${m.id}" style="align-self:flex-start;min-height:28px">⋯</button>` : ''}
+              </div>`
+            : `<button class="cbubble" ${m.can_delete ? `data-action="chatSel" data-id="${m.id}"` : 'disabled'} aria-label="${esc(m.name)}: ${esc(m.body)}">${esc(m.body)}</button>`}
           <span class="ctime">${hhmm(d.getTime())}</span>
         </div>
         ${sel ? `<div class="cdel"><button class="btn small danger solid" data-action="chatDel" data-id="${m.id}">삭제</button><button class="btn small" data-action="chatSel" data-id="${m.id}">취소</button></div>` : ''}
@@ -1902,15 +2022,22 @@ function viewChat() {
     <div class="chathead">
       <button class="iconbtn" data-action="chatClose" aria-label="그룹으로 돌아가기">${ICON.left}</button>
       <div style="min-width:0;flex:1"><div style="font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(g.name)}</div><div class="eyebrow" style="font-size:12px">그룹 채팅 · 멤버 ${rows.length || ''}명</div></div>
-      ${amOwner ? `<button class="btn small ${on ? 'ghost' : 'primary'}" data-action="chatToggle" data-on="${on ? 0 : 1}">${on ? '채팅 끄기' : '채팅 켜기'}</button>` : ''}
     </div>
+    ${amOwner ? `<div class="ownerbar"><span class="eyebrow" style="font-size:12px">방장 설정</span>
+      <button class="btn small ${on ? '' : 'primary'}" data-action="chatToggle" data-on="${on ? 0 : 1}">${on ? '채팅 끄기' : '채팅 켜기'}</button>
+      <button class="btn small ${photosOn ? '' : 'primary'}" data-action="photosToggle" data-on="${photosOn ? 0 : 1}">${photosOn ? '사진 끄기' : '사진 켜기'}</button>
+    </div>` : ''}
     ${!on ? `<p class="notice">${ICON.info}<span>${amOwner ? '채팅이 꺼져 있어요. 멤버들은 지난 메시지를 볼 수만 있어요.' : '방장이 채팅을 꺼 두었어요. 지난 메시지는 볼 수 있어요.'}</span></p>` : ''}
     <div class="clist2">
       ${c.list === null ? '<div class="empty">불러오는 중…</div>' : c.list.length ? html : `<div class="empty">아직 메시지가 없어요.<br>첫 인사를 남겨 보세요! 👋</div>`}
     </div>
     ${amOwner || (c.list && c.list.some((m) => m.mine)) ? `<p class="eyebrow" style="text-align:center;margin:0;font-size:12px">${amOwner ? '방장은 메시지를 눌러 지울 수 있어요.' : '내 메시지를 누르면 지울 수 있어요.'}</p>` : ''}
+    ${on && !photosOn ? `<p class="eyebrow" style="text-align:center;margin:0;font-size:12px">${amOwner ? '사진 보내기가 꺼져 있어요.' : '방장이 사진 보내기를 꺼 두었어요.'}</p>` : ''}
+    ${c.uploading ? `<p class="eyebrow" style="text-align:center;margin:0">📷 사진 보내는 중…</p>` : ''}
     ${c.error ? `<p class="err" role="alert" style="margin:0;text-align:center">${esc(c.error)}</p>` : ''}
     <form id="chatForm" class="composer" novalidate>
+      <label class="btn photo-btn ${on && photosOn && !c.sending ? '' : 'off'}" for="chatPhoto" aria-label="사진 보내기">📷</label>
+      <input type="file" id="chatPhoto" accept="image/*" hidden ${on && photosOn && !c.sending ? '' : 'disabled'}>
       <input class="input" id="chatInput" maxlength="${CHAT_MAX}" autocomplete="off" enterkeyhint="send" placeholder="${on ? '메시지 보내기 (100자까지)' : '채팅이 꺼져 있어요'}" value="${esc(c.draft || '')}" ${on ? '' : 'disabled'} aria-label="메시지">
       <button type="submit" class="btn primary" ${on ? '' : 'disabled'} aria-label="보내기">${ICON.send}</button>
     </form>
@@ -2191,7 +2318,16 @@ document.addEventListener('click', async (e) => {
     case 'cheerPick': if (S.cheerTo) { S.cheerTo.msg = document.getElementById('cheerMsg')?.value || ''; S.cheerTo.kind = el.dataset.kind; S.cheerTo.error = ''; render(); } break;
     case 'statusEdit': S.profileDraft = null; S.profileError = ''; S.member = null; S.tab = 'settings'; render(); window.scrollTo(0, 0); setTimeout(() => document.getElementById('statusInput')?.focus(), 50); break;
     case 'chatOpen': openChat(); break;
-    case 'chatClose': closeChat(); render(); window.scrollTo(0, 0); refreshBoard(); break;
+    case 'photosToggle': togglePhotos(el.dataset.on === '1'); break;
+    case 'photoOpen': {
+      const m = S.chat && (S.chat.list || []).find((x) => x.id === el.dataset.id);
+      if (m) { const d = new Date(m.created_at); S.photoView = { id: m.id, path: m.image_path, name: m.name, when: `${d.getMonth() + 1}월 ${d.getDate()}일 ${hhmm(d.getTime())}`, canDelete: m.can_delete, confirm: false }; chatRender(false); }
+      break;
+    }
+    case 'photoClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.photoView = null; chatRender(false); break;
+    case 'photoDelAsk': if (S.photoView) { S.photoView.confirm = true; chatRender(false); } break;
+    case 'photoDelYes': { const id = S.photoView && S.photoView.id; S.photoView = null; if (id) deleteChat(id); break; }
+    case 'chatClose': S.photoView = null; closeChat(); render(); window.scrollTo(0, 0); refreshBoard(); break;
     case 'chatSel': if (S.chat) { S.chat.selId = S.chat.selId === el.dataset.id ? null : el.dataset.id; chatRender(false); } break;
     case 'chatDel': deleteChat(el.dataset.id); break;
     case 'chatToggle': toggleChat(el.dataset.on === '1'); break;
@@ -2249,6 +2385,7 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
+  if (e.target.id === 'chatPhoto') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendChatPhoto(f); return; }
   if (e.target.id === 'pushInput') { if (e.target.checked) pushOn(); else pushOff(); return; }
   if (e.target.id === 'remindInput') {
     const v = e.target.value === '' ? null : Number(e.target.value);
