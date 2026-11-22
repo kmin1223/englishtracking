@@ -1,0 +1,28 @@
+# main 에 앱 화면(web/)이 올라오면 Netlify에 "지금 배포해"라고 직접 알려요.
+# (Netlify가 GitHub 신호를 못 받을 때를 대비한 확실한 방법)
+# 필요한 GitHub Secret: NETLIFY_BUILD_HOOK (Netlify › Build & deploy › Build hooks 에서 만든 주소)
+name: Netlify 배포 요청
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "netlify.toml"
+      - ".github/workflows/netlify-deploy.yml"
+  workflow_dispatch: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Netlify 빌드 훅 호출
+        env:
+          HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::GitHub Secrets에 NETLIFY_BUILD_HOOK 이 없어서 건너뛰었어요."
+            exit 0
+          fi
+          curl -fsS -X POST -d '{}' "$HOOK?trigger_title=GitHub+${GITHUB_SHA::7}"
+          echo "Netlify에 배포를 요청했어요."

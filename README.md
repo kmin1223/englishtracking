@@ -122,6 +122,7 @@ main 브랜치에 올림 ─┬─▶ Netlify: web/ 을 자동 배포
    - `SUPABASE_DB_PASSWORD`: 프로젝트의 **Project Settings › Database › Database password**. 모르면 Reset으로 새로 정합니다. 앱은 이 비밀번호를 쓰지 않으므로 바꿔도 앱에는 영향이 없습니다.
 2. **Netlify를 저장소에 연결**: Netlify 프로젝트 › **Project configuration › Build & deploy › Continuous deployment › Link repository** › GitHub › `kmin1223/englishtracking`. 브랜치는 `main`, 나머지는 비워 두면 `netlify.toml`을 따릅니다.
 3. 처음 연결한 뒤 GitHub **Actions** 탭 › "Supabase 자동 적용" › **Run workflow**로 한 번 실행합니다.
+4. **Netlify 빌드 훅**: Netlify가 GitHub의 새 커밋 신호를 못 받는 경우가 있어, GitHub Actions가 직접 배포를 요청합니다. Netlify › **Project configuration › Build & deploy › Build hooks › Add build hook** (이름 아무거나, 브랜치 `main`)으로 만든 주소를 GitHub Secret `NETLIFY_BUILD_HOOK`에 넣습니다.
 
 ### 저장소에 올리지 않는 것 (Supabase 대시보드에 직접)
 
