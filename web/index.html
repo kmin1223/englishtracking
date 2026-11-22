@@ -239,7 +239,7 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .mact .cheerbtn { flex-shrink: 0; }
 .mrow.studying { background: var(--good-bg); border: 2px solid var(--good); border-radius: 18px; padding: 12px; margin: 6px -14px; }
 .mlist > li:first-child .mrow.studying { padding-top: 12px; }
-.studying-txt { color: var(--fg); font-weight: 700; }
+.studying-txt { color: var(--fg); font-weight: 700; white-space: nowrap; }
 .picks { display: flex; flex-direction: column; gap: 8px; }
 .pick { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-align: left; }
 .pick i { width: 14px; height: 14px; border-radius: 5px; flex-shrink: 0; }
@@ -280,6 +280,14 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .tabicon { position: relative; display: inline-flex; }
 .badge-dot { position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .chatbtn .badge-dot { top: -7px; right: -7px; }
+.gsum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; background: var(--bg); border-radius: 14px; padding: 12px; }
+.gsum > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gsum .eyebrow { font-size: 12px; }
+.gsum b { font-size: 16px; line-height: 1.25; }
+.refresh { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; }
+.marker-label { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 3px; font-size: 10px; font-weight: 700; color: var(--marker); white-space: nowrap; }
+.today-ok { color: var(--good); font-weight: 700; }
+.mact-gap { flex: 1; }
 /* tablet: wider layout */
 @media (min-width: 720px) {
   #app, .tabbar nav { max-width: 760px; }
@@ -420,6 +428,7 @@ const ICON = {
   info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>',
   trophy: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3"/><path d="M7 5H4v2a3 3 0 0 0 3 3"/></svg>',
   close: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>',
+  refresh: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 4v5h-5"/></svg>',
   left: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
   google: '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>',
   share: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
@@ -1051,6 +1060,7 @@ function render() {
     html = { home: viewHome, stats: viewStats, group: viewGroup, settings: viewSettings }[S.tab]() + viewTabbar();
     if (S.timer && S.timerOpen) html += viewTimer();
     if (S.cheerTo) html += viewCheerSheet();
+    if (S.inviteSheet && S.tab === 'group') html += viewInviteSheet();
     if (S.pickTag && !S.timer) html += viewPickTag();
     if (S.timer && S.askStill) html += viewAskStill();
   }
@@ -1533,7 +1543,7 @@ function boardRows() {
   }).sort((a, b) => (!!b.since - !!a.since) || (b.pct - a.pct));
 }
 
-function viewMember(m, canEdit) {
+function viewMember(m, canEdit, first) {
   const pct = Math.floor(m.pct * 100);
   const mins = m.since ? Math.max(0, Math.floor((Date.now() - m.since) / 60000)) : 0;
   const cc = S.cheerCounts[m.id];
@@ -1552,21 +1562,21 @@ function viewMember(m, canEdit) {
     ${m.status ? `<div class="bubble">${esc(m.status)}</div>` : m.me ? `<button class="bubble empty" data-action="statusEdit">+ 상태 메시지 쓰기</button>` : ''}
     <div class="track thin" role="img" aria-label="${esc(m.name)} 이번 달 목표의 ${pct}%, 오늘까지 목표 페이스 ${Math.round(m.pace * 100)}%">
       <div class="fill" style="width:${Math.min(100, m.pct * 100)}%"></div>
-      ${m.pace > 0 && m.pace < 1 ? `<div class="marker" style="left:calc(${(m.pace * 100).toFixed(1)}% - 1px)"></div>` : ''}
+      ${m.pace > 0 && m.pace < 1 ? `<div class="marker" style="left:calc(${(m.pace * 100).toFixed(1)}% - 1px)">${first ? '<span class="marker-label">오늘</span>' : ''}</div>` : ''}
     </div>
     <div class="between eyebrow" style="font-size:12px">
-      <span class="row" style="gap:6px">${m.since ? `<span class="dot"></span><span class="studying-txt">공부 중 · ${mins < 1 ? '방금 시작' : fmtKo(mins * 60) + '째'}</span>` : `<span>오늘 ${fmtHM(m.today)}</span>`}</span>
+      <span class="row" style="gap:6px">${m.since ? `<span class="dot"></span><span class="studying-txt">공부 중 · ${mins < 1 ? '방금 시작' : fmtKo(mins * 60) + '째'}</span>` : (m.today > 0 ? `<span class="today-ok">✓ 오늘 ${fmtHM(m.today)}</span>` : '<span>오늘 아직</span>')}</span>
       <span class="num">${fmtHM(m.month)} / ${fmtHM(m.goalSec)}</span>
     </div>
     <div class="mact">
-      ${S.cheersToday
+      ${S.cheersToday || got
         ? (recv.length
           ? `<button class="cstrip" data-action="cheerList" data-id="${m.id}" aria-expanded="${open}" aria-label="${m.me ? '내가' : esc(m.name) + '님이'} 오늘 받은 응원 ${recv.length}개 ${open ? '접기' : '보기'}">
               <span class="cemo">${recv.slice(0, 3).map((c) => (STICKERS[c.kind] || ['👏'])[0]).join('')}</span>${recv.length > 3 ? `<span class="more">+${recv.length - 3}</span>` : '<span class="more"></span>'}${recv.some((c) => c.message) ? '<span aria-hidden="true" style="flex-shrink:0">💬</span>' : ''}
               <span class="eyebrow" style="font-size:12px;flex-shrink:0">${open ? '접기' : '보기'}</span>
             </button>`
-          : `<span class="cstrip none"><span aria-hidden="true">💌</span><span class="eyebrow" style="font-size:12px">오늘 받은 응원 없음</span></span>`)
-        : `<span class="cstrip none"><span aria-hidden="true">💌</span><span class="eyebrow" style="font-size:12px">${got ? `오늘 받은 응원 ${got}개` : '오늘 받은 응원 없음'}</span></span>`}
+          : got && !S.cheersToday ? `<span class="cstrip none"><span aria-hidden="true">💌</span><span class="eyebrow" style="font-size:12px">오늘 받은 응원 ${got}개</span></span>` : '<span class="mact-gap"></span>')
+        : '<span class="mact-gap"></span>'}
       ${m.me ? '' : `<button class="btn small cheerbtn" data-action="cheerOpen" data-id="${m.id}" aria-label="${esc(m.name)}님 응원하기">👏 응원</button>`}
       ${canEdit ? `<button class="btn small ghost" data-action="memberOpen" data-id="${m.id}" aria-label="${esc(m.name)} 기록 관리" style="padding:0 6px">기록 ›</button>` : ''}
     </div>
@@ -1580,6 +1590,18 @@ function viewCheerList(recv) {
   return `<ul class="clist">${recv.map((c) => { const [e, txt] = STICKERS[c.kind] || ['👏', '응원해요']; return `<li><span style="font-size:20px" aria-hidden="true">${e}</span><span style="min-width:0;overflow-wrap:anywhere"><b>${esc(c.from_name)}</b>${c.from_me ? ' (나)' : ''} · ${c.message ? `<span class="cmsg">“${esc(c.message)}”</span>` : esc(txt)}</span><span class="eyebrow" style="font-size:12px;margin-left:auto;flex-shrink:0">${ago(c.created_at)}</span>${c.can_delete && c.id ? (S.cheerDel === c.id
         ? `<button class="btn small danger solid" data-action="cheerDelYes" data-id="${c.id}">삭제</button>`
         : `<button class="xbtn" data-action="cheerDelAsk" data-id="${c.id}" aria-label="${esc(c.from_name)}의 응원 지우기">${ICON.close}</button>`) : ''}</li>`; }).join('')}</ul>`;
+}
+
+// 초대: 코드 보기, 링크 공유, 복사
+function viewInviteSheet() {
+  const g = currentGroup(); if (!g) { S.inviteSheet = false; return ''; }
+  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="invTitle" data-action="inviteClose"><div class="modal-card" style="align-items:stretch" data-stop="1">
+    <h2 id="invTitle" style="font-size:19px;text-align:center">'${esc(g.name)}'에 초대하기</h2>
+    <p class="muted" style="margin:0;text-align:center;font-size:14px">링크를 보내거나, 초대 코드를 알려 주세요.</p>
+    <button class="codebox" data-action="copyCode" aria-label="초대 링크 복사"><span class="eyebrow">초대 코드</span><span class="num" style="font-weight:700;letter-spacing:3px">${esc(g.invite_code)}</span>${ICON.copy}</button>
+    <button class="btn big primary" data-action="inviteShare">${ICON.share}<span>초대 링크 보내기</span></button>
+    <button class="btn ghost" data-action="inviteClose">닫기</button>
+  </div></div>`;
 }
 
 function viewCheerSheet() {
@@ -1929,34 +1951,37 @@ function viewGroup() {
   const switcher = S.groups.length > 1
     ? `<div class="chips" role="tablist" aria-label="내 그룹">${S.groups.map((x) => `<button class="chip" role="tab" data-action="groupPick" data-id="${x.id}" aria-pressed="${x.id === S.groupId}">${esc(x.name)}</button>`).join('')}</div>` : '';
   return `<div class="screen">
-    <div class="between"><h1 class="title">그룹</h1><button class="btn small" data-action="boardRefresh">새로고침</button></div>
+    <div class="between"><h1 class="title">그룹</h1><button class="refresh" data-action="boardRefresh" aria-label="새로고침">${S.board ? `<span>${hhmm(S.board.at)}</span>` : ''}${ICON.refresh}</button></div>
     ${viewInvite()}
     ${switcher}
     <div class="card">
       <div class="between" style="align-items:flex-start">
         <div style="min-width:0">
           <div style="font-weight:700;font-size:19px;overflow-wrap:anywhere">${esc(g.name)}</div>
-          <div class="eyebrow" style="margin-top:3px">${rows ? `멤버 ${rows.length}명${studying ? ` · <span style="color:var(--fg);font-weight:600">지금 ${studying}명 공부 중</span>` : ''}` : '현황을 불러오는 중…'}</div>
+          <div class="eyebrow" style="margin-top:3px">${rows ? `멤버 ${rows.length}명${studying ? ` · <span class="studying-txt"><span class="dot" style="margin-right:4px"></span>지금 ${studying}명 공부 중</span>` : ''}` : '현황을 불러오는 중…'}</div>
         </div>
         <div class="row" style="gap:6px;flex-shrink:0">
           <button class="btn small chatbtn" data-action="chatOpen">💬 채팅${S.chatUnread[g.id] ? `<span class="badge-dot">${S.chatUnread[g.id] > 99 ? '99+' : S.chatUnread[g.id]}</span>` : ''}</button>
           <button class="btn small primary" data-action="invite">${ICON.share}<span>초대</span></button>
         </div>
       </div>
-      <button class="codebox" data-action="copyCode" aria-label="초대 링크 복사"><span class="eyebrow">초대 코드</span><span class="num" style="font-weight:700;letter-spacing:3px">${esc(g.invite_code)}</span>${ICON.copy}</button>
+      ${rows ? `<div class="gsum">
+        <div><span class="eyebrow">${mi.m + 1}월 우리 그룹</span><b class="num">${fmtHM(rows.reduce((a, r) => a + r.month, 0))}</b></div>
+        <div><span class="eyebrow">오늘 합계</span><b class="num">${fmtHM(rows.reduce((a, r) => a + r.today, 0))}</b></div>
+        <div><span class="eyebrow">오늘 공부한 사람</span><b class="num">${rows.filter((r) => r.today > 0 || r.since).length}/${rows.length}명</b></div>
+      </div>` : ''}
     </div>
     ${err}
     <div class="card">
       <div class="between"><span style="font-weight:700">${mi.m + 1}월 달성률</span><span class="eyebrow" style="font-size:12px">각자 목표 기준</span></div>
-      ${rows ? `<ul class="mlist">${rows.map((r) => viewMember(r, amOwner)).join('')}</ul>
-      <p class="eyebrow" style="margin:6px 0 0;font-size:12px">막대 위 세로선은 오늘까지의 목표 페이스예요.${amOwner ? " 방장은 '기록 ›'에서 멤버 기록을 고칠 수 있어요." : ''}</p>` : '<div class="empty">불러오는 중…</div>'}
+      ${rows ? `<ul class="mlist">${rows.map((r, i) => viewMember(r, amOwner, i === 0)).join('')}</ul>
+      <p class="eyebrow" style="margin:6px 0 0;font-size:12px">'오늘' 세로선은 오늘까지 했어야 하는 위치예요. 막대가 선을 넘으면 잘하고 있는 거예요.${amOwner ? " 방장은 '기록 ›'에서 멤버 기록을 고칠 수 있어요." : ''}</p>` : '<div class="empty">불러오는 중…</div>'}
       ${rows && rows.length === 1 ? `<p class="notice" style="margin:0">${ICON.info}<span>아직 혼자예요. 초대 버튼으로 링크를 보내 보세요.</span></p>` : ''}
     </div>
     ${viewGroupForms(false)}
     ${S.confirmLeave
       ? `<div class="card"><p style="margin:0">'${esc(g.name)}' 그룹에서 나갈까요? 내 기록은 그대로 남아요.</p><div class="grid2"><button class="btn" data-action="leaveNo">취소</button><button class="btn danger solid" data-action="leaveYes" ${S.groupBusy ? 'disabled' : ''}>나가기</button></div></div>`
       : `<button class="btn ghost" data-action="leaveAsk" style="color:var(--danger)">이 그룹에서 나가기</button>`}
-    ${S.board ? `<p class="eyebrow" style="text-align:center;margin:0;font-size:12px">${hhmm(S.board.at)} 기준 · 20초마다 새로고침</p>` : ''}
   </div>`;
 }
 
@@ -2144,10 +2169,12 @@ document.addEventListener('click', async (e) => {
       render(); toast(first ? `월 ${S.draftGoal}시간, 시작해 볼까요?` : `월 목표를 ${S.draftGoal}시간으로 바꿨어요.`);
       break;
     }
-    case 'tab': if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); break;
+    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); break;
     case 'groupPick': if (S.chat) closeChat(); S.member = null; S.cheersToday = null; S.cheerListFor = null; S.groupId = el.dataset.id; LS.set('group_' + S.store.uid, S.groupId); S.board = null; S.confirmLeave = false; S.groupForm = null; render(); refreshBoard(); break;
     case 'groupForm': S.groupForm = el.dataset.form || null; S.groupError = ''; render(); document.getElementById(S.groupForm === 'join' ? 'joinCode' : 'groupName')?.focus(); break;
-    case 'invite': shareInvite(); break;
+    case 'invite': S.inviteSheet = true; render(); break;
+    case 'inviteClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.inviteSheet = false; render(); break;
+    case 'inviteShare': S.inviteSheet = false; render(); shareInvite(); break;
     case 'copyCode': copyInvite(); break;
     case 'inviteJoin': joinByCode(S.invite.code); break;
     case 'inviteLater': S.invite = null; LS.del('pendingJoin'); render(); break;
