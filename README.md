@@ -102,16 +102,17 @@
 | `supabase/migrations/` | DB 변경 SQL. 파일 이름 앞의 날짜 순서대로, 아직 적용 안 된 것만 자동으로 적용됩니다 |
 | `supabase/functions/notify/` | 폰 알림을 보내는 Edge Function (응원, 공부 시작, 채팅, 저녁 알림) |
 | `.github/workflows/supabase-migrate.yml` | main에 올라오면 DB 변경 적용 + 알림 함수 배포 |
+| `.github/workflows/netlify-deploy.yml` | main에 앱 화면이 올라오면 Netlify에 직접 배포 |
 | `netlify.toml` | Netlify 배포 설정 |
 
 ## 자동 배포
 
 ```
-main 브랜치에 올림 ─┬─▶ Netlify: web/ 을 자동 배포
+main 브랜치에 올림 ─┬─▶ GitHub Actions: web/ 을 Netlify에 직접 배포
                    └─▶ GitHub Actions: supabase/migrations 적용 + notify 함수 배포
 ```
 
-- 앱 화면만 바뀌면 Netlify만 다시 배포됩니다.
+- 앱 화면만 바뀌면 Netlify 배포만 다시 돌아갑니다.
 - `supabase/` 아래가 바뀌면 GitHub Actions가 돌아갑니다. 결과는 GitHub 저장소의 **Actions** 탭에서 볼 수 있습니다.
 - DB를 바꿀 때는 **이미 올라간 migration 파일을 고치지 말고**, 날짜가 더 늦은 새 파일을 추가합니다. 자동 배포는 새 파일만 적용합니다.
 
@@ -122,7 +123,10 @@ main 브랜치에 올림 ─┬─▶ Netlify: web/ 을 자동 배포
    - `SUPABASE_DB_PASSWORD`: 프로젝트의 **Project Settings › Database › Database password**. 모르면 Reset으로 새로 정합니다. 앱은 이 비밀번호를 쓰지 않으므로 바꿔도 앱에는 영향이 없습니다.
 2. **Netlify를 저장소에 연결**: Netlify 프로젝트 › **Project configuration › Build & deploy › Continuous deployment › Link repository** › GitHub › `kmin1223/englishtracking`. 브랜치는 `main`, 나머지는 비워 두면 `netlify.toml`을 따릅니다.
 3. 처음 연결한 뒤 GitHub **Actions** 탭 › "Supabase 자동 적용" › **Run workflow**로 한 번 실행합니다.
-4. **Netlify 빌드 훅**: Netlify가 GitHub의 새 커밋 신호를 못 받는 경우가 있어, GitHub Actions가 직접 배포를 요청합니다. Netlify › **Project configuration › Build & deploy › Build hooks › Add build hook** (이름 아무거나, 브랜치 `main`)으로 만든 주소를 GitHub Secret `NETLIFY_BUILD_HOOK`에 넣습니다.
+4. **Netlify 직접 배포용 비밀값**: Netlify 무료 플랜은 비공개 저장소에 커밋한 사람이 한 명일 때만 스스로 빌드합니다. 그래서 GitHub Actions가 Netlify에 직접 올립니다.
+   - `NETLIFY_AUTH_TOKEN`: Netlify 오른쪽 위 계정 › **User settings › Applications › Personal access tokens › New access token**
+   - `NETLIFY_SITE_ID`: Netlify 프로젝트 › **Project configuration › General › Project information**의 **Project ID**
+   - Netlify 쪽 자동 빌드는 꺼 둡니다: **Project configuration › Build & deploy › Continuous deployment › Build settings › Configure › Build status: Stopped**. 켜 두면 실패한 빌드 알림만 쌓입니다.
 
 ### 저장소에 올리지 않는 것 (Supabase 대시보드에 직접)
 

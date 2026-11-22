@@ -1,0 +1,7 @@
+# 서비스 워커와 페이지는 항상 새로 확인 (새 버전이 바로 반영되게)
+/sw.js
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache

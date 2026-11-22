@@ -1,7 +1,8 @@
-# main 에 앱 화면(web/)이 올라오면 Netlify에 "지금 배포해"라고 직접 알려요.
-# (Netlify가 GitHub 신호를 못 받을 때를 대비한 확실한 방법)
-# 필요한 GitHub Secret: NETLIFY_BUILD_HOOK (Netlify › Build & deploy › Build hooks 에서 만든 주소)
-name: Netlify 배포 요청
+# main 에 앱 화면(web/)이 올라오면 GitHub Actions가 Netlify에 직접 올려요.
+# Netlify 무료 플랜은 비공개 저장소에서 커밋한 사람이 한 명이어야 Netlify가 스스로 빌드하는데,
+# 이 방식은 Netlify 키로 직접 올리기 때문에 누가 커밋했는지와 상관없이 배포돼요.
+# 필요한 GitHub Secrets: NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID
+name: Netlify 배포
 
 on:
   push:
@@ -12,17 +13,33 @@ on:
       - ".github/workflows/netlify-deploy.yml"
   workflow_dispatch: {}
 
+concurrency:
+  group: netlify-deploy
+  cancel-in-progress: true
+
 jobs:
-  trigger:
+  deploy:
     runs-on: ubuntu-latest
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
     steps:
-      - name: Netlify 빌드 훅 호출
-        env:
-          HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+      - uses: actions/checkout@v4
+
+      - name: 비밀값 확인
         run: |
-          if [ -z "$HOOK" ]; then
-            echo "::warning::GitHub Secrets에 NETLIFY_BUILD_HOOK 이 없어서 건너뛰었어요."
-            exit 0
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::error::GitHub Secrets에 NETLIFY_AUTH_TOKEN 과 NETLIFY_SITE_ID 를 넣어 주세요. (README의 '자동 배포' 참고)"
+            exit 1
           fi
-          curl -fsS -X POST -d '{}' "$HOOK?trigger_title=GitHub+${GITHUB_SHA::7}"
-          echo "Netlify에 배포를 요청했어요."
+
+      # 배포마다 서비스 워커 캐시 이름을 커밋 번호로 바꿔서, 폰에 새 버전이 바로 반영되게 해요
+      - name: 캐시 이름 바꾸기
+        run: sed -i "s/eh-shell-dev/eh-shell-${GITHUB_SHA}/" web/sw.js
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Netlify에 올리기
+        run: npx --yes netlify-cli@27.20.1 deploy --prod --dir web --no-build --site "$NETLIFY_SITE_ID" --message "GitHub ${GITHUB_SHA::7}"
