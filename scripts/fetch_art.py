@@ -12,6 +12,7 @@ import os
 import sys
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 
 from PIL import Image
@@ -21,10 +22,29 @@ UA = "englishtracking-art/1.0 (family study app; github.com/kmin1223/englishtrac
 API = "https://commons.wikimedia.org/w/api.php"
 
 
+LOG = []
+
+
+def log(msg):
+    print(msg)
+    LOG.append(msg)
+
+
 def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
+    """요청이 많다고 거절(429)되거나 서버 오류면 잠시 쉬었다가 다시 시도"""
+    for attempt in range(5):
+        time.sleep(1.5)
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read()
+        except urllib.error.HTTPError as ex:
+            if ex.code in (429, 500, 502, 503, 504) and attempt < 4:
+                wait = int(ex.headers.get("Retry-After") or 0) or 10 * (attempt + 1)
+                log(f"  retry {ex.code} in {wait}s")
+                time.sleep(min(wait, 60))
+                continue
+            raise
 
 
 def file_url(name, width=1600):
@@ -32,13 +52,14 @@ def file_url(name, width=1600):
 
 
 def search(q):
-    params = {"action": "query", "list": "search", "srsearch": q + " filetype:bitmap", "srnamespace": "6",
-              "srlimit": "5", "format": "json"}
-    data = json.loads(get(API + "?" + urllib.parse.urlencode(params)))
-    for hit in data.get("query", {}).get("search", []):
-        title = hit["title"]
-        if title.lower().endswith((".jpg", ".jpeg", ".png", ".tif", ".tiff")):
-            return title.split(":", 1)[1]
+    for extra in (" filetype:bitmap", ""):
+        params = {"action": "query", "list": "search", "srsearch": q + extra, "srnamespace": "6",
+                  "srlimit": "5", "format": "json"}
+        data = json.loads(get(API + "?" + urllib.parse.urlencode(params)))
+        for hit in data.get("query", {}).get("search", []):
+            title = hit["title"]
+            if title.lower().endswith((".jpg", ".jpeg", ".png", ".tif", ".tiff")):
+                return title.split(":", 1)[1]
     return None
 
 
@@ -68,26 +89,31 @@ def main():
             try:
                 raw = get(file_url(name)); used = (how, name); break
             except Exception as ex:  # 파일 이름이 틀렸으면 검색으로
-                print(f"[{e['id']}] exact miss: {name} ({ex})")
-        if raw is None:
+                log(f"[{e['id']}] exact miss: {name} ({ex})")
+        queries = e["q"] if isinstance(e["q"], list) else [e["q"]]
+        for q in queries:
+            if raw is not None:
+                break
             try:
-                name = search(e["q"])
+                name = search(q)
                 if name:
                     raw = get(file_url(name)); used = ("search", name)
+                else:
+                    log(f"[{e['id']}] no search result: {q}")
             except Exception as ex:
-                print(f"[{e['id']}] search error: {ex}")
+                log(f"[{e['id']}] search error ({q}): {ex}")
         if raw is None:
-            failed.append(e["id"]); print(f"[{e['id']}] FAILED {e['title']}"); continue
+            failed.append(e["id"]); log(f"[{e['id']}] FAILED {e['title']}"); continue
         img = Image.open(io.BytesIO(raw)).convert("RGB")
         save(img, out, 1280, 82)
         save(img, os.path.join(ROOT, "t", e["id"] + ".jpg"), 400, 78)
         sources[e["id"]] = {"how": used[0], "file": used[1], "w": img.width, "h": img.height,
                             "page": "https://commons.wikimedia.org/wiki/File:" + urllib.parse.quote(used[1].replace(" ", "_"))}
-        print(f"[{e['id']}] ok {used[0]}: {used[1]} {img.width}x{img.height}")
-        time.sleep(1)
+        log(f"[{e['id']}] ok {used[0]}: {used[1]} {img.width}x{img.height}")
     json.dump(sources, open(src_path, "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
+    log("failed: " + (" ".join(failed) or "none"))
+    open(os.path.join(os.path.dirname(__file__), "fetch-art.log"), "w", encoding="utf-8").write("\n".join(LOG) + "\n")
     if failed:
-        print("failed:", " ".join(failed))
         sys.exit(0)  # 받은 것은 커밋하고, 빠진 것은 다음에 다시
 
 

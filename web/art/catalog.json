@@ -121,8 +121,11 @@
  },
  {
   "id": "11",
-  "file": "Pieter Bruegel the Elder - Children's Games - Google Art Project.jpg",
-  "q": "Bruegel Children's Games 1560",
+  "file": "Pieter Bruegel the Elder - Children’s Games - Google Art Project.jpg",
+  "q": [
+   "Bruegel Children's Games Kunsthistorisches 1560",
+   "Kinderspiele Bruegel"
+  ],
   "title": "Children's Games",
   "artist": "Pieter Bruegel the Elder",
   "year": "1560",
@@ -398,7 +401,12 @@
  {
   "id": "34",
   "file": null,
-  "q": "Kim Hong-do Ssireum wrestling Danwon genre painting album",
+  "q": [
+   "Kim Hong-do Ssireum",
+   "Ssireum Danwon",
+   "씨름 김홍도",
+   "Korean wrestling Kim Hong-do"
+  ],
   "title": "Ssireum (Korean Wrestling)",
   "artist": "Kim Hong-do",
   "year": "18th century",
@@ -410,7 +418,11 @@
  {
   "id": "35",
   "file": null,
-  "q": "Inwang jesaekdo Jeong Seon 1751",
+  "q": [
+   "Inwang jesaekdo",
+   "인왕제색도",
+   "After Rain at Mt. Inwang"
+  ],
   "title": "Clearing after Rain on Mount Inwang",
   "artist": "Jeong Seon",
   "year": "1751",
@@ -422,7 +434,12 @@
  {
   "id": "36",
   "file": null,
-  "q": "Kim Hong-do Seodang village school Danwon",
+  "q": [
+   "Kim Hong-do Seodang",
+   "Seodang Danwon",
+   "서당 김홍도",
+   "Kim Hong-do village school"
+  ],
   "title": "Seodang (Village School)",
   "artist": "Kim Hong-do",
   "year": "18th century",
