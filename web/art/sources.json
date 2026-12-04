@@ -70,10 +70,10 @@
   "w": 1920
  },
  "11": {
-  "file": "Children at play.jpeg",
-  "h": 1279,
-  "how": "search",
-  "page": "https://commons.wikimedia.org/wiki/File:Children_at_play.jpeg",
+  "file": "Pieter Bruegel the Elder - Children’s Games - Google Art Project.jpg",
+  "h": 1395,
+  "how": "exact",
+  "page": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_Children%E2%80%99s_Games_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "12": {
@@ -230,12 +230,26 @@
   "page": "https://commons.wikimedia.org/wiki/File:The_Fighting_Temeraire%2C_JMW_Turner%2C_National_Gallery.jpg",
   "w": 1920
  },
+ "34": {
+  "file": "Danwon Ssireum.jpg",
+  "h": 2311,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:Danwon_Ssireum.jpg",
+  "w": 1920
+ },
  "35": {
   "file": "After Rain at Mt. Inwang.jpg",
   "h": 421,
   "how": "search",
   "page": "https://commons.wikimedia.org/wiki/File:After_Rain_at_Mt._Inwang.jpg",
   "w": 730
+ },
+ "36": {
+  "file": "Danwon Seodang.jpg",
+  "h": 2253,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:Danwon_Seodang.jpg",
+  "w": 1920
  },
  "37": {
   "file": "Jean-François Millet - Gleaners - Google Art Project 2.jpg",
@@ -265,11 +279,88 @@
   "page": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_%28Vienna%29_-_Google_Art_Project_-_edited.jpg",
   "w": 1920
  },
+ "41": {
+  "file": "Claude Monet - Stacks of Wheat (End of Summer) - 1985.1103 - Art Institute of Chicago.jpg",
+  "h": 1138,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Stacks_of_Wheat_%28End_of_Summer%29_-_1985.1103_-_Art_Institute_of_Chicago.jpg",
+  "w": 1920
+ },
+ "42": {
+  "file": "Paul Cézanne - The Basket of Apples - 1926.252 - Art Institute of Chicago.jpg",
+  "h": 1537,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:Paul_C%C3%A9zanne_-_The_Basket_of_Apples_-_1926.252_-_Art_Institute_of_Chicago.jpg",
+  "w": 1920
+ },
  "43": {
   "file": "Vassily Kandinsky, 1913 - Composition 7.jpg",
   "h": 657,
   "how": "exact",
   "page": "https://commons.wikimedia.org/wiki/File:Vassily_Kandinsky%2C_1913_-_Composition_7.jpg",
   "w": 1000
+ },
+ "44": {
+  "file": "Edgar Degas The Dance Class.jpg",
+  "h": 2076,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:Edgar_Degas_The_Dance_Class.jpg",
+  "w": 1920
+ },
+ "45": {
+  "file": "Kajikazawa in Kai province.jpg",
+  "h": 1262,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:Kajikazawa_in_Kai_province.jpg",
+  "w": 1920
+ },
+ "46": {
+  "file": "Cassatt Mary Little Girl in a blue armchair Sun Unedited 1878.jpg",
+  "h": 1050,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:Cassatt_Mary_Little_Girl_in_a_blue_armchair_Sun_Unedited_1878.jpg",
+  "w": 1632
+ },
+ "47": {
+  "file": "John Singer Sargent - Carnation, Lily, Lily, Rose - Google Art Project.jpg",
+  "h": 2169,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:John_Singer_Sargent_-_Carnation%2C_Lily%2C_Lily%2C_Rose_-_Google_Art_Project.jpg",
+  "w": 1920
+ },
+ "48": {
+  "file": "Winslow Homer - Snap the Whip (Butler Institute of American Art).jpg",
+  "h": 1148,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_Snap_the_Whip_%28Butler_Institute_of_American_Art%29.jpg",
+  "w": 1920
+ },
+ "49": {
+  "file": "Sunshū ejiri LCCN2008661041.jpg",
+  "h": 694,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:Sunsh%C5%AB_ejiri_LCCN2008661041.jpg",
+  "w": 1024
+ },
+ "50": {
+  "file": "Maple Trees at Mama, Tekona Shrine and Linked Bridge LACMA M.66.35.14.jpg",
+  "h": 2100,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:Maple_Trees_at_Mama%2C_Tekona_Shrine_and_Linked_Bridge_LACMA_M.66.35.14.jpg",
+  "w": 1466
+ },
+ "51": {
+  "file": "View of Delft, by Johannes Vermeer.jpg",
+  "h": 1594,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:View_of_Delft%2C_by_Johannes_Vermeer.jpg",
+  "w": 1920
+ },
+ "52": {
+  "file": "Vertumnus årstidernas gud målad av Giuseppe Arcimboldo 1591 - Skoklosters slott - 91503.jpg",
+  "h": 2380,
+  "how": "search",
+  "page": "https://commons.wikimedia.org/wiki/File:Vertumnus_%C3%A5rstidernas_gud_m%C3%A5lad_av_Giuseppe_Arcimboldo_1591_-_Skoklosters_slott_-_91503.jpg",
+  "w": 1920
  }
 }
