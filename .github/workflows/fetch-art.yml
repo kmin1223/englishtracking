@@ -1,0 +1,54 @@
+# 명화 목록(web/art/catalog.json)이 바뀌면 그림을 Wikimedia Commons에서 받아 저장소에 넣고,
+# 이어서 Netlify 배포를 다시 실행해요. 그림은 모두 퍼블릭 도메인이에요.
+name: 명화 이미지 가져오기
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/art/catalog.json"
+      - "scripts/fetch_art.py"
+      - ".github/workflows/fetch-art.yml"
+  workflow_dispatch:
+    inputs:
+      refetch:
+        description: "다시 받을 그림 번호 (예: 05 12)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: fetch-art
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow==11.0.0
+      - name: 그림 받기
+        env:
+          REFETCH: ${{ github.event.inputs.refetch }}
+        run: python scripts/fetch_art.py
+      - name: 저장소에 넣기
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/art
+          if git diff --cached --quiet; then echo "바뀐 그림 없음"; exit 0; fi
+          git commit -m "명화 이미지 가져오기 (자동)"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "PUSHED=1" >> "$GITHUB_ENV"
+      - name: Netlify 배포 다시 실행
+        if: env.PUSHED == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run netlify-deploy.yml --ref main
