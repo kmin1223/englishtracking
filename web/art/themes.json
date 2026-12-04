@@ -1,0 +1,4 @@
+[
+ {"id": "art", "name": "명화", "emoji": "🎨", "dir": "art", "size": 52, "desc": "세계의 명화"},
+ {"id": "soccer", "name": "축구 스타", "emoji": "⚽", "dir": "art/soccer", "size": 100, "desc": "EPL·한국·세계 축구 스타 100명"}
+]

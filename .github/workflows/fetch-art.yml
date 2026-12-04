@@ -6,13 +6,15 @@ on:
   push:
     branches: [main]
     paths:
+      - "web/art/**/catalog.json"
       - "web/art/catalog.json"
+      - "web/art/themes.json"
       - "scripts/fetch_art.py"
       - ".github/workflows/fetch-art.yml"
   workflow_dispatch:
     inputs:
       refetch:
-        description: "다시 받을 그림 번호 (예: 05 12)"
+        description: "다시 받을 그림 (예: art/05 soccer/012)"
         required: false
         default: ""
 
