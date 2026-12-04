@@ -1,4 +1,29 @@
 [
- {"id": "art", "name": "명화", "emoji": "🎨", "dir": "art", "size": 52, "desc": "세계의 명화"},
- {"id": "soccer", "name": "축구 스타", "emoji": "⚽", "dir": "art/soccer", "size": 100, "desc": "EPL·한국·세계 축구 스타 100명"}
+ {
+  "id": "art",
+  "name": "명화",
+  "emoji": "🎨",
+  "dir": "art",
+  "size": 52,
+  "desc": "세계의 명화",
+  "hidden": "그림 제목은"
+ },
+ {
+  "id": "soccer",
+  "name": "축구 스타",
+  "emoji": "⚽",
+  "dir": "art/soccer",
+  "size": 100,
+  "desc": "EPL·한국·세계 축구 스타 100명",
+  "hidden": "누구인지는"
+ },
+ {
+  "id": "animal",
+  "name": "동물 도감",
+  "emoji": "🐾",
+  "dir": "art/animal",
+  "size": 100,
+  "desc": "신기하고 귀여운 진짜 동물 100마리",
+  "hidden": "어떤 동물인지는"
+ }
 ]
