@@ -539,6 +539,7 @@ class LocalStore {
   async puzzleState() { return localPuzzle('state'); }
   async placePiece(week, slot) { return localPuzzle('place', { week, slot }); }
   async setPieceMinutes(uid, m) { LS.set('pieceMinutes', m); }
+  async setPuzzleTheme(theme) { return localPuzzle('theme', { theme }); }
   async deleteSession(id) { LS.set('sessions', LS.get('sessions', []).filter((s) => s.id !== id)); }
   async resetAll() { ['sessions', 'goals', 'name', 'wakeLock', 'timer', 'lastTag', 'startedOn', 'milestones'].forEach(LS.del); }
 }
@@ -591,10 +592,11 @@ class SupaStore {
   announce(data) { ((data && data.announced) || []).forEach((id) => this.notify({ type: 'chat', message_id: id })); }
   async groupPuzzles(gid) {
     const { data, error } = await this.db.rpc('group_puzzles', { p_group: gid }); if (error) throw error;
-    const out = {}; (data || []).forEach((r) => { out[r.user_id] = { slots: r.cur_slots || [], done: (r.done_weeks || []).map((w) => String(w).slice(0, 10)) }; });
+    const out = {}; (data || []).forEach((r) => { out[r.user_id] = { cur: r.cur_item || null, slots: r.cur_slots || [], done: (r.done_weeks || []).map((w) => String(w).slice(0, 10)), doneItems: r.done_items || [] }; });
     return out;
   }
   async setPieceMinutes(uid, m) { const { error } = await this.db.rpc('set_piece_minutes', { p_user: uid, p_minutes: m }); if (error) throw error; }
+  async setPuzzleTheme(theme) { const { data, error } = await this.db.rpc('set_puzzle_theme', { p_theme: theme }); if (error) throw error; return data; }
   async memberPuzzle(gid, uid) { const { data, error } = await this.db.rpc('member_puzzle', { p_group: gid, p_user: uid }); if (error) throw error; return data; }
   // 방장 전용: 멤버(또는 방장 본인) 기록 보기·추가·수정·삭제. 권한은 서버 함수가 확인
   async memberSessions(gid, uid, fromMs, toMs) {
@@ -1166,7 +1168,7 @@ setInterval(tick, 1000);
 // 그룹 탭을 보고 있는 동안 20초마다 현황 새로고침
 setInterval(() => { if (S.screen === 'app' && S.tab === 'group' && document.visibilityState === 'visible') refreshBoard(); }, 20000);
 
-/* ---------------- 명화 퍼즐 ----------------
+/* ---------------- 그림 퍼즐 (명화, 축구 스타 …) ----------------
    공부 시간(보너스 포함) '조각 기준 시간'마다 조각 1개, 하루 최대 3개.
    그날 첫 조각은 그 주 그림에 자동, 나머지는 주머니에서 골라 놓기.
    이번 주 그림에는 이번 주 조각만, 지난 그림에는 어떤 조각이든. 다음 주 그림에는 못 놓음.
@@ -1180,19 +1182,39 @@ const PZ_RECTS = [[0, 0, 25, 50], [25, 0, 25, 50], [50, 0, 25, 50], [75, 0, 25, 
 const mondayOf = (d) => addDays(dayStart(d), -((d.getDay() + 6) % 7));
 const weekLabel = (w) => { const d = new Date(w + 'T00:00:00'); return `${d.getMonth() + 1}월 ${d.getDate()}일 주`; };
 const weekRange = (w) => { const a = new Date(w + 'T00:00:00'), b = addDays(a, 6); return `${a.getMonth() + 1}/${a.getDate()} ~ ${b.getMonth() + 1}/${b.getDate()}`; };
+// 그림 종류(명화, 축구 스타 …)별 목록. 'art:3' 처럼 '종류:번호'로 그림 하나를 가리킴
+function artItem(theme, item) {
+  const T = S.themes && (S.themes[theme] || S.themes.art); if (!T || !T.list.length) return null;
+  const a = T.list[((Number(item) % T.list.length) + T.list.length) % T.list.length];
+  const src = T.src[a.id] || {}; const dir = T.meta.dir;
+  const isArt = T.meta.id === 'art';
+  return {
+    ...a, theme: T.meta.id, themeName: T.meta.name, emoji: T.meta.emoji,
+    img: `${dir}/${a.id}.jpg`, thumb: `${dir}/t/${a.id}.jpg`, ratio: src.w && src.h ? src.w / src.h : 4 / 3, page: src.page || '',
+    sub: isArt ? `${a.artist} · ${a.year}` : a.sub,
+    koLine: isArt ? `${a.ko} · ${a.artistKo}` : `${a.ko} · ${a.subKo}`,
+    credit: isArt ? '퍼블릭 도메인' : [src.artist ? `사진 ${src.artist}` : '', src.license || ''].filter(Boolean).join(' · '),
+  };
+}
+const artByKey = (key) => { const [t, i] = String(key || '').split(':'); return key ? artItem(t, i) : null; };
+function weekInfo(week) { return S.puzzle && (S.puzzle.weeks || []).find((w) => String(w.week).slice(0, 10) === week) || null; }
 function artFor(week) {
-  if (!S.art || !S.art.length) return null;
+  const w = weekInfo(week);
+  if (w) return artItem(w.theme, w.item);
   const n = Math.round((new Date(week + 'T00:00:00') - new Date(PUZZLE_LAUNCH + 'T00:00:00')) / (7 * 86400000));
-  const a = S.art[((n % S.art.length) + S.art.length) % S.art.length];
-  const src = (S.artSrc || {})[a.id] || {};
-  return { ...a, img: `art/${a.id}.jpg`, thumb: `art/t/${a.id}.jpg`, ratio: src.w && src.h ? src.w / src.h : 4 / 3, page: src.page || '' };
+  return artItem((S.puzzle && S.puzzle.theme) || 'art', n);
 }
 async function loadArt() {
-  if (S.art) return;
+  if (S.themes) return;
   try {
-    const [cat, src] = await Promise.all([fetch('art/catalog.json').then((r) => r.json()), fetch('art/sources.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))]);
-    S.art = cat; S.artSrc = src;
-  } catch (e) { S.art = null; }
+    const metas = await fetch('art/themes.json').then((r) => r.json());
+    const out = {};
+    await Promise.all(metas.map(async (m) => {
+      const [list, src] = await Promise.all([fetch(`${m.dir}/catalog.json`).then((r) => r.json()), fetch(`${m.dir}/sources.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))]);
+      out[m.id] = { meta: m, list, src };
+    }));
+    S.themes = out; S.themeList = metas; S.art = true;
+  } catch (e) { S.themes = null; S.art = null; }
 }
 
 // 체험 모드: 이 기기에 저장된 기록으로 서버와 같은 규칙 계산
@@ -1206,6 +1228,21 @@ function localPuzzle(op, args) {
   const piecesOf = (k) => Math.min(PIECES_PER_DAY, Math.floor((days[k] || 0) / (pm * 60)));
   const pieces = LS.get('puzzle', []);
   const inWeek = (w) => pieces.filter((p) => p.week === w);
+  // 주마다 그림 정하기: 처음 공부한 주부터, 종류별로 차례대로
+  let theme = LS.get('pzTheme', 'art');
+  const weeks = LS.get('pzWeeks', {});
+  if (op === 'theme') {
+    theme = args.theme; LS.set('pzTheme', theme);
+    if (weeks[cur] && weeks[cur].theme !== theme && !inWeek(cur).length) delete weeks[cur];
+  }
+  const firstDay = Object.keys(days).sort()[0];
+  const startW = firstDay ? ymd(mondayOf(new Date(firstDay + 'T00:00:00'))) : cur;
+  const start = [startW, ...Object.keys(weeks)].sort()[0] < cur ? [startW, ...Object.keys(weeks)].sort()[0] : cur;
+  for (let d = new Date(start + 'T00:00:00'); ymd(d) <= cur; d = addDays(d, 7)) {
+    const w = ymd(d); if (weeks[w]) continue;
+    weeks[w] = { theme, item: Object.values(weeks).filter((x) => x.theme === theme).length };
+  }
+  LS.set('pzWeeks', weeks);
   Object.keys(days).sort().forEach((k) => {
     if (piecesOf(k) < 1 || pieces.some((p) => p.autoDay === k)) return;
     const w = ymd(mondayOf(new Date(k + 'T00:00:00')));
@@ -1223,6 +1260,7 @@ function localPuzzle(op, args) {
     const { week, slot } = args; const b = bag();
     if (!/^\d{4}-\d\d-\d\d$/.test(week) || new Date(week + 'T00:00:00').getDay() !== 1 || week < PUZZLE_LAUNCH) throw new Error('bad_week');
     if (week > cur) throw new Error('future_week');
+    if (!weeks[week]) throw new Error('bad_week');
     if (inWeek(week).some((p) => p.slot === slot)) throw new Error('slot_taken');
     const src = week === cur ? (b[cur] > 0 ? cur : null) : Object.keys(b).sort().find((w) => b[w] > 0) || null;
     if (!src) throw new Error('no_piece');
@@ -1231,7 +1269,8 @@ function localPuzzle(op, args) {
   LS.set('puzzle', pieces);
   const b = bag();
   return {
-    today: todayKey, week: cur, launch: PUZZLE_LAUNCH, pieceMinutes: pm, dailyMax: PIECES_PER_DAY, canSetMinutes: true,
+    today: todayKey, week: cur, launch: PUZZLE_LAUNCH, start, theme, pieceMinutes: pm,
+    weeks: Object.keys(weeks).sort().map((w) => ({ week: w, ...weeks[w] })), dailyMax: PIECES_PER_DAY, canSetMinutes: true,
     todaySec: days[todayKey] || 0, todayPieces: piecesOf(todayKey),
     bagThisWeek: b[cur] || 0, bagOld: Object.keys(b).filter((w) => w < cur).reduce((a, w) => a + b[w], 0),
     pieces: pieces.map((p) => ({ week: p.week, slot: p.slot, auto: !!p.autoDay, at: new Date(p.at).toISOString() })),
@@ -1244,7 +1283,7 @@ function puzzleWeeks() {
   const by = {};
   P.pieces.forEach((p) => { const w = String(p.week).slice(0, 10); (by[w] = by[w] || { slots: {}, last: '' }); by[w].slots[p.slot] = p; if ((p.at || '') > by[w].last) by[w].last = p.at || ''; });
   const weeks = [];
-  for (let d = new Date(P.launch + 'T00:00:00'); ymd(d) <= P.week; d = addDays(d, 7)) weeks.push(ymd(d));
+  for (let d = new Date(String(P.start || P.launch).slice(0, 10) + 'T00:00:00'); ymd(d) <= P.week; d = addDays(d, 7)) weeks.push(ymd(d));
   const done = weeks.filter((w) => by[w] && Object.keys(by[w].slots).length >= 7);
   const open = weeks.filter((w) => w < P.week && !done.includes(w));
   return { by, weeks, done, open, cur: P.week };
@@ -1372,8 +1411,8 @@ async function placePiece(week, slot) {
 }
 
 // 퍼즐 판: 놓인 조각은 그림 조각, 빈 자리는 희미한 그림 위 점선 칸
-function puzzleBoard(week, { mini = false, interactive = false, slots: given = null } = {}) {
-  const art = artFor(week); const slots = given || slotsOf(week);
+function puzzleBoard(week, { mini = false, interactive = false, slots: given = null, art: givenArt = null } = {}) {
+  const art = givenArt || artFor(week); const slots = given || slotsOf(week);
   const can = interactive && canPlaceIn(week);
   const cur = S.puzzle && week === S.puzzle.week;
   const todayIdx = (new Date().getDay() + 6) % 7;
@@ -1409,10 +1448,10 @@ function puzzleTodayLine() {
 function viewHomePuzzle() {
   if (!S.puzzle || !S.art) return '';
   const P = S.puzzle; const n = pzCount(P.week); const bag = bagTotal();
-  return `<button class="card pz-home" data-action="tab" data-tab="art" aria-label="명화 퍼즐 열기">
+  return `<button class="card pz-home" data-action="tab" data-tab="art" aria-label="그림 퍼즐 열기">
     <div class="pz-home-board">${puzzleBoard(P.week, { mini: true })}</div>
     <div style="display:flex;flex-direction:column;gap:4px;min-width:0;text-align:left">
-      <div style="font-weight:700">이번 주 명화 퍼즐 <span class="num">${n}/7</span></div>
+      <div style="font-weight:700">이번 주 ${esc((artFor(P.week) || {}).emoji || '🧩')} 퍼즐 <span class="num">${n}/7</span></div>
       <div class="eyebrow" style="line-height:1.45">${n >= 7 ? '완성했어요! 눌러서 감상해요.' : esc(puzzleTodayLine())}</div>
       ${bag ? `<span class="pz-bagpill">🧩 놓을 조각 ${bag}개</span>` : ''}
     </div>
@@ -1421,7 +1460,7 @@ function viewHomePuzzle() {
 
 function viewArt() {
   if (!S.puzzle || !S.art) {
-    return `<div class="screen"><h1 class="title">명화 퍼즐</h1><div class="card"><div class="empty">${S.puzzleError ? esc(S.puzzleError) : '불러오는 중…'}</div></div></div>`;
+    return `<div class="screen"><h1 class="title">그림 퍼즐</h1><div class="card"><div class="empty">${S.puzzleError ? esc(S.puzzleError) : '불러오는 중…'}</div></div></div>`;
   }
   const P = S.puzzle; const pw = puzzleWeeks();
   const w = S.puzzleWeek && pw.weeks.includes(S.puzzleWeek) && !pw.done.includes(S.puzzleWeek) ? S.puzzleWeek : P.week;
@@ -1436,11 +1475,11 @@ function viewArt() {
   const art = artFor(w);
   const main = `<div class="card" style="gap:14px">
       <div class="between">
-        <div class="row" style="gap:8px;min-width:0">${back}<div style="min-width:0"><div style="font-weight:700">${isCur ? '이번 주 그림' : '지난 그림'} · <span class="num">${n}/7</span></div><div class="eyebrow">${weekRange(w)}${isCur ? ' · 월요일마다 새 그림' : ''}</div></div></div>
+        <div class="row" style="gap:8px;min-width:0">${back}<div style="min-width:0"><div style="font-weight:700">${isCur ? '이번 주 그림' : '지난 그림'} · <span class="num">${n}/7</span></div><div class="eyebrow">${art ? art.emoji + ' ' + esc(art.themeName) + ' · ' : ''}${weekRange(w)}${isCur ? ' · 월요일마다 새 그림' : ''}</div></div></div>
       </div>
       ${puzzleBoard(w, { interactive: n < 7 })}
       ${bagLine}
-      ${n >= 7 ? `<button class="btn primary" data-action="artOpen" data-week="${w}">완성! ${esc(art ? art.ko : '')} 감상하기</button>` : `<p class="eyebrow" style="margin:0">그림 제목은 7조각을 다 맞추면 공개돼요.</p>`}
+      ${n >= 7 ? `<button class="btn primary" data-action="artOpen" data-week="${w}">완성! ${esc(art ? art.ko : '')} 감상하기</button>` : `<p class="eyebrow" style="margin:0">${art && art.theme === 'soccer' ? '누구인지는' : '그림 제목은'} 7조각을 다 맞추면 공개돼요.</p>`}
       ${isCur ? `<div class="pz-today">${esc(puzzleTodayLine())}</div>` : ''}
     </div>`;
   const open = pw.open.slice().reverse().filter((x) => x !== w);
@@ -1457,9 +1496,16 @@ function viewArt() {
   const minutes = P.canSetMinutes
     ? `<div class="card" style="gap:10px"><div style="font-weight:600">조각 기준 시간</div><div class="pz-chips">${PIECE_CHOICES.map((m) => `<button class="chip" data-action="pzMinutes" data-m="${m}" aria-pressed="${m === P.pieceMinutes}">${fmtKo(m * 60)}</button>`).join('')}</div><p class="eyebrow" style="margin:0">이 시간만큼 공부할 때마다 조각 1개를 받아요. 그룹에서는 방장이 멤버별로 정해요.</p></div>`
     : '';
+  const curHasPieces = pzCount(P.week) > 0;
+  const themes = `<div class="card" style="gap:10px">
+      <div style="font-weight:600">모을 그림 종류</div>
+      <div class="pz-chips">${(S.themeList || []).map((t) => `<button class="chip" data-action="pzTheme" data-theme="${t.id}" aria-pressed="${t.id === P.theme}">${t.emoji} ${esc(t.name)}</button>`).join('')}</div>
+      <p class="eyebrow" style="margin:0">${curHasPieces && (artFor(P.week) || {}).theme !== P.theme ? '이번 주는 지금 그림을 그대로 맞추고, 다음 주부터 바뀐 종류로 나와요.' : '바꾸면 이번 주 그림이 바로 바뀌어요. 조각을 하나라도 놓았다면 다음 주부터 바뀌어요. 모은 그림은 그대로 남아요.'}</p>
+    </div>`;
   return `<div class="screen">
-    <div class="between"><h1 class="title">명화 퍼즐</h1>${bag ? `<span class="pill">🧩 ${bag}개</span>` : ''}</div>
+    <div class="between"><h1 class="title">그림 퍼즐</h1>${bag ? `<span class="pill">🧩 ${bag}개</span>` : ''}</div>
     ${main}
+    ${themes}
     ${openHtml}
     ${gallery}
     ${minutes}
@@ -1474,8 +1520,8 @@ function slotsMap(list) { const o = {}; (list || []).forEach((i) => { o[i] = tru
 function viewMemberPz(m) {
   const d = memberPzData(m.id); if (!d || !S.art || !S.puzzle) return '';
   const n = d.slots.length;
-  return `<button class="mpz" data-action="memberArt" data-id="${m.id}" aria-label="${esc(m.name)}님의 명화 퍼즐 ${n}/7, 완성 ${d.done.length}점 보기">
-    <span class="mpz-board">${puzzleBoard(S.puzzle.week, { mini: true, slots: slotsMap(d.slots) })}</span>
+  return `<button class="mpz" data-action="memberArt" data-id="${m.id}" aria-label="${esc(m.name)}님의 그림 퍼즐 ${n}/7, 완성 ${d.done.length}점 보기">
+    <span class="mpz-board">${puzzleBoard(S.puzzle.week, { mini: true, slots: slotsMap(d.slots), art: artByKey(d.cur) })}</span>
     <span class="mpz-txt num">${n >= 7 ? '🎨' : '🧩'} ${n}/7</span>
   </button>`;
 }
@@ -1483,30 +1529,30 @@ function viewMemberArtSheet() {
   const v = S.memberArt; if (!v) return '';
   const d = memberPzData(v.id); const r = (boardRows() || []).find((x) => x.id === v.id);
   const name = r ? r.name : v.name; const n = d ? d.slots.length : 0;
-  const done = d ? d.done.slice().reverse() : [];
+  const done = d ? d.done.map((w, i) => ({ week: w, key: d.doneItems[i] })).reverse() : [];
   return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="maTitle" data-action="memberArtClose"><div class="modal-card ma-card" data-stop="1">
-    <div class="between" style="width:100%"><h2 id="maTitle" class="title" style="font-size:19px;text-align:left;min-width:0;overflow-wrap:anywhere">${esc(name)}${r && r.me ? ' (나)' : ''}의 명화</h2><button class="iconbtn" data-action="memberArtClose" aria-label="닫기">${ICON.close}</button></div>
-    ${S.puzzle && d ? `<div style="width:100%;display:flex;flex-direction:column;gap:6px;text-align:left"><div class="eyebrow">이번 주 그림 · <span class="num">${n}/7</span></div>${puzzleBoard(S.puzzle.week, { slots: slotsMap(d.slots) })}</div>` : ''}
+    <div class="between" style="width:100%"><h2 id="maTitle" class="title" style="font-size:19px;text-align:left;min-width:0;overflow-wrap:anywhere">${esc(name)}${r && r.me ? ' (나)' : ''}의 그림 퍼즐</h2><button class="iconbtn" data-action="memberArtClose" aria-label="닫기">${ICON.close}</button></div>
+    ${S.puzzle && d ? `<div style="width:100%;display:flex;flex-direction:column;gap:6px;text-align:left"><div class="eyebrow">이번 주 그림 · <span class="num">${n}/7</span></div>${puzzleBoard(S.puzzle.week, { slots: slotsMap(d.slots), art: artByKey(d.cur) })}</div>` : ''}
     <div style="width:100%;text-align:left;font-weight:600">완성한 그림 <span class="eyebrow">${done.length}점</span></div>
-    ${done.length ? `<div class="pz-gallery" style="width:100%">${done.map((w) => { const a = artFor(w); return a ? `<button class="pz-frame" data-action="artOpen" data-week="${w}" data-who="${esc(name)}"><img src="${a.thumb}" alt="${esc(a.ko)}" loading="lazy"><span class="pz-cap">${esc(a.ko)}</span></button>` : ''; }).join('')}</div>`
+    ${done.length ? `<div class="pz-gallery" style="width:100%">${done.map((x) => { const a = artByKey(x.key); return a ? `<button class="pz-frame" data-action="artOpen" data-key="${esc(x.key)}" data-week="${x.week}" data-who="${esc(name)}"><img src="${a.thumb}" alt="${esc(a.ko)}" loading="lazy"><span class="pz-cap">${esc(a.ko)}</span></button>` : ''; }).join('')}</div>`
       : `<div class="empty" style="padding:8px">아직 완성한 그림이 없어요.${r && !r.me ? ' 응원을 보내 볼까요?' : ''}</div>`}
   </div></div>`;
 }
 
 function viewArtModal() {
   const v = S.artView; if (!v) return '';
-  const a = artFor(v.week); if (!a) return '';
+  const a = v.key ? artByKey(v.key) : artFor(v.week); if (!a) return '';
   return `<div class="modal artview" role="dialog" aria-modal="true" aria-labelledby="artTitle" data-action="artClose">
     <div class="art-card" data-stop="1">
       ${v.celebrate ? `<div class="art-done">🎉 그림을 완성했어요!</div>` : v.who ? `<div class="art-who">${esc(v.who)}님이 완성한 그림</div>` : ''}
-      <img class="art-img" style="aspect-ratio:${a.ratio.toFixed(4)}" src="${a.img}" alt="${esc(a.title)} - ${esc(a.artist)}">
+      <img class="art-img" style="aspect-ratio:${a.ratio.toFixed(4)}" src="${a.img}" alt="${esc(a.title)}">
       <div class="art-body">
         <div id="artTitle" class="art-title">${esc(a.title)}</div>
-        <div class="eyebrow">${esc(a.artist)} · ${esc(a.year)}</div>
-        <div class="art-ko">${esc(a.ko)} · ${esc(a.artistKo)}</div>
+        <div class="eyebrow">${esc(a.sub)}</div>
+        <div class="art-ko">${esc(a.koLine)}</div>
         <p class="art-desc" lang="en">${esc(a.desc)}</p>
         <p class="art-desc ko">${esc(a.descKo)}</p>
-        <div class="eyebrow" style="font-size:12px">${weekLabel(v.week)} 그림 · 퍼블릭 도메인${a.page ? ` · <a href="${esc(a.page)}" target="_blank" rel="noopener">출처</a>` : ''}</div>
+        <div class="eyebrow" style="font-size:12px;overflow-wrap:anywhere">${[v.week ? esc(weekLabel(v.week)) + ' 그림' : '', esc(a.credit), a.page ? `<a href="${esc(a.page)}" target="_blank" rel="noopener">출처</a>` : ''].filter(Boolean).join(' · ')}</div>
         <button class="btn primary" data-action="artClose">${v.celebrate ? '갤러리에 걸기' : '닫기'}</button>
       </div>
     </div>
@@ -1517,7 +1563,7 @@ function viewArtModal() {
 function viewMemberPuzzle(m) {
   const p = m.puzzle; if (!p) return '';
   return `<div class="card" style="gap:10px">
-    <div class="between"><span style="font-weight:600">명화 퍼즐</span><span class="eyebrow">이번 주 ${p.thisWeek}/7 · 완성 ${p.done}점</span></div>
+    <div class="between"><span style="font-weight:600">그림 퍼즐</span><span class="eyebrow">이번 주 ${p.thisWeek}/7 · 완성 ${p.done}점</span></div>
     <div class="eyebrow">조각 기준 시간 (이만큼 공부할 때마다 조각 1개, 하루 최대 3개)</div>
     <div class="pz-chips">${PIECE_CHOICES.map((x) => `<button class="chip" data-action="mPieceMin" data-m="${x}" aria-pressed="${x === p.pieceMinutes}">${fmtKo(x * 60)}</button>`).join('')}</div>
   </div>`;
@@ -1675,7 +1721,7 @@ function modeNotice() {
 }
 
 function viewTabbar() {
-  const tabs = [['home', '홈', ICON.home], ['stats', '통계', ICON.stats], ['art', '명화', ICON.frame], ['group', '그룹', ICON.group], ['settings', '설정', ICON.gear]];
+  const tabs = [['home', '홈', ICON.home], ['stats', '통계', ICON.stats], ['art', '퍼즐', ICON.frame], ['group', '그룹', ICON.group], ['settings', '설정', ICON.gear]];
   const unread = Object.values(S.chatUnread || {}).reduce((a, n) => a + (n || 0), 0);
   return `<div class="tabbar"><nav aria-label="주요 메뉴">${tabs.map(([k, l, i]) => `<button class="tab" data-action="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}><span class="tabicon">${i}${k === 'group' && unread ? `<span class="badge-dot" aria-label="안 읽은 메시지 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : ''}</span><span>${l}</span></button>`).join('')}</nav></div>`;
 }
@@ -2822,7 +2868,18 @@ document.addEventListener('click', async (e) => {
     case 'celebrateClose': S.celebrate = null; render(); break;
     case 'pzPlace': placePiece(el.dataset.week, Number(el.dataset.slot)); break;
     case 'pzWeek': S.puzzleWeek = el.dataset.week || null; render(); window.scrollTo(0, 0); break;
-    case 'artOpen': S.artView = { week: el.dataset.week, celebrate: false, who: el.dataset.who || '' }; render(); break;
+    case 'artOpen': S.artView = { week: el.dataset.week || '', key: el.dataset.key || '', celebrate: false, who: el.dataset.who || '' }; render(); break;
+    case 'pzTheme': {
+      const t = el.dataset.theme; if (!S.puzzle || t === S.puzzle.theme) break;
+      try {
+        const before = artFor(S.puzzle.week);
+        S.puzzle = await S.store.setPuzzleTheme(t);
+        const now = artFor(S.puzzle.week); const meta = (S.themeList || []).find((x) => x.id === t) || {};
+        toast(before && now && before.theme !== now.theme ? `이번 주부터 ${meta.emoji} ${meta.name} 퍼즐이에요!` : `다음 주부터 ${meta.emoji} ${meta.name} 퍼즐이 나와요.`);
+        render();
+      } catch (err) { toast('바꾸지 못했어요. 잠시 후 다시 해 주세요.'); }
+      break;
+    }
     case 'memberArt': S.memberArt = { id: el.dataset.id }; render(); break;
     case 'memberArtClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.memberArt = null; render(); break;
     case 'artClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.artView = null; S.puzzleWeek = null; render(); break;
