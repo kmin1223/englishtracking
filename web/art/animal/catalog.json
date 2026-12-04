@@ -23,8 +23,11 @@
  },
  {
   "id": "003",
-  "wiki": "Pangolin",
-  "q": "Pangolin animal",
+  "wiki": "Ground pangolin",
+  "q": [
+   "Ground pangolin Smutsia temminckii",
+   "pangolin"
+  ],
   "title": "Pangolin",
   "ko": "천산갑",
   "sub": "Mammal · Asia and Africa",

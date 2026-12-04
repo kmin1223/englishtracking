@@ -1189,7 +1189,7 @@ function artItem(theme, item) {
   const src = T.src[a.id] || {}; const dir = T.meta.dir;
   const isArt = T.meta.id === 'art';
   return {
-    ...a, theme: T.meta.id, themeName: T.meta.name, emoji: T.meta.emoji,
+    ...a, theme: T.meta.id, themeName: T.meta.name, emoji: T.meta.emoji, hidden: T.meta.hidden,
     img: `${dir}/${a.id}.jpg`, thumb: `${dir}/t/${a.id}.jpg`, ratio: src.w && src.h ? src.w / src.h : 4 / 3, page: src.page || '',
     sub: isArt ? `${a.artist} · ${a.year}` : a.sub,
     koLine: isArt ? `${a.ko} · ${a.artistKo}` : `${a.ko} · ${a.subKo}`,
@@ -1479,7 +1479,7 @@ function viewArt() {
       </div>
       ${puzzleBoard(w, { interactive: n < 7 })}
       ${bagLine}
-      ${n >= 7 ? `<button class="btn primary" data-action="artOpen" data-week="${w}">완성! ${esc(art ? art.ko : '')} 감상하기</button>` : `<p class="eyebrow" style="margin:0">${art && art.theme === 'soccer' ? '누구인지는' : '그림 제목은'} 7조각을 다 맞추면 공개돼요.</p>`}
+      ${n >= 7 ? `<button class="btn primary" data-action="artOpen" data-week="${w}">완성! ${esc(art ? art.ko : '')} 감상하기</button>` : `<p class="eyebrow" style="margin:0">${esc((art && art.hidden) || '그림 제목은')} 7조각을 다 맞추면 공개돼요.</p>`}
       ${isCur ? `<div class="pz-today">${esc(puzzleTodayLine())}</div>` : ''}
     </div>`;
   const open = pw.open.slice().reverse().filter((x) => x !== w);
