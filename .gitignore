@@ -5,3 +5,4 @@ supabase/.branches/
 *비공개*
 .env
 .env.*
+__pycache__/

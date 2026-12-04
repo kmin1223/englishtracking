@@ -101,7 +101,7 @@ h1, h2 { text-wrap: balance; margin: 0; }
 /* tab bar */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
   padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
-.tabbar nav { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tabbar nav { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .tab { height: 64px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .tab[aria-current="page"] { color: var(--accent); font-weight: 700; }
 
@@ -304,6 +304,48 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .pv-inner { display: flex; flex-direction: column; width: 100%; height: 100%; max-width: 760px; margin: 0 auto; }
 .pv-inner img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
 .pv-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); color: #fff; font-size: 14px; }
+/* 명화 퍼즐 */
+.pz { position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: var(--track); }
+.pz-base { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; filter: grayscale(1) blur(6px); opacity: .22; transform: scale(1.06); }
+.pz-piece { position: absolute; background-repeat: no-repeat; box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
+.pz-new { animation: pzin .7s cubic-bezier(.2,1.4,.4,1); z-index: 2; }
+@keyframes pzin { from { transform: scale(.6) rotate(-6deg); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+.pz-slot { position: absolute; border: 0; background: transparent; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-size: 13px; }
+.pz-slot::after { content: ''; position: absolute; inset: 5px; border: 1.5px dashed var(--line); border-radius: 10px; pointer-events: none; }
+.pz-slot.can { color: var(--accent-ink); cursor: pointer; }
+.pz-slot.can::after { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, transparent); animation: pzglow 1.6s ease-in-out infinite; }
+@keyframes pzglow { 50% { opacity: .55; } }
+.pz-slot[disabled] { cursor: default; }
+.pz-day { font-weight: 600; position: relative; z-index: 1; }
+.pz-day.today { color: var(--accent-ink); }
+.pz-plus { font-size: 22px; line-height: 1; font-weight: 700; position: relative; z-index: 1; }
+.pz.mini { border-radius: 8px; }
+.pz.mini .pz-slot::after { inset: 2px; border-width: 1px; border-radius: 4px; }
+.pz.mini .pz-piece { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.6); }
+.pz-bag { background: var(--accent-soft); color: var(--accent-ink); border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 600; }
+.pz-bag.soft { background: var(--seg-bg); color: var(--muted); font-weight: 400; }
+.pz-today { font-size: 14px; color: var(--fg); background: var(--warm-bg); color: var(--warm-fg); border-radius: 12px; padding: 10px 12px; line-height: 1.5; }
+.pz-home { flex-direction: row; align-items: center; gap: 14px; text-align: left; width: 100%; cursor: pointer; }
+.pz-home-board { width: 96px; flex-shrink: 0; }
+.pz-bagpill { align-self: flex-start; background: var(--accent-soft); color: var(--accent-ink); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; margin-top: 2px; }
+.pz-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pz-item { border: 0; background: transparent; padding: 0; display: flex; flex-direction: column; gap: 6px; align-items: stretch; text-align: center; cursor: pointer; }
+.pz-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pz-frame { border: 0; padding: 8px 8px 0; background: #6b4a2b; border-radius: 6px; box-shadow: inset 0 0 0 3px #8a6440, 0 2px 6px rgba(0,0,0,.18); display: flex; flex-direction: column; cursor: pointer; }
+.pz-frame img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border: 2px solid #f3ead7; }
+.pz-cap { color: #f7efdf; font-size: 12px; padding: 6px 2px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pz-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.modal.artview { padding: 12px; }
+.art-card { background: var(--surface); color: var(--fg); border-radius: 22px; width: 100%; max-width: 560px; max-height: calc(100dvh - 24px); overflow-y: auto; display: flex; flex-direction: column; box-shadow: 0 12px 40px rgba(0,0,0,.35); animation: pop .45s ease-out; }
+.art-done { background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; padding: 12px; font-size: 17px; }
+.art-img { width: 100%; max-height: 62dvh; object-fit: contain; background: #111; display: block; }
+.art-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 6px; }
+.art-title { font-size: 20px; font-weight: 700; line-height: 1.3; }
+.art-ko { font-size: 14px; color: var(--accent-ink); font-weight: 600; }
+.art-desc { margin: 6px 0 0; font-size: 16px; line-height: 1.55; }
+.art-desc.ko { margin-top: 0; font-size: 14px; color: var(--muted); }
+.art-body .btn { margin-top: 10px; }
 /* tablet: wider layout */
 @media (min-width: 720px) {
   #app, .tabbar nav { max-width: 760px; }
@@ -450,6 +492,7 @@ const ICON = {
   share: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
   send: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>',
   copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
+  frame: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.5"/></svg>',
   right: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
 };
 
@@ -468,6 +511,9 @@ class LocalStore {
   }
   async listSessions(fromMs, toMs) { return LS.get('sessions', []).filter((s) => s.start >= fromMs && s.start < toMs); }
   async addSession(s) { const all = LS.get('sessions', []); all.push(s); LS.set('sessions', all); }
+  async puzzleState() { return localPuzzle('state'); }
+  async placePiece(week, slot) { return localPuzzle('place', { week, slot }); }
+  async setPieceMinutes(uid, m) { LS.set('pieceMinutes', m); }
   async deleteSession(id) { LS.set('sessions', LS.get('sessions', []).filter((s) => s.id !== id)); }
   async resetAll() { ['sessions', 'goals', 'name', 'wakeLock', 'timer', 'lastTag', 'startedOn', 'milestones'].forEach(LS.del); }
 }
@@ -513,6 +559,11 @@ class SupaStore {
   async createGroup(name) { const { data, error } = await this.db.rpc('create_group', { p_name: name }); if (error) throw error; return data; }
   async peekInvite(code) { const { data, error } = await this.db.rpc('peek_invite', { p_code: code }); if (error) throw error; return (data && data[0]) || null; }
   async joinGroup(code) { const { data, error } = await this.db.rpc('join_group', { p_code: code }); if (error) throw error; return data; }
+  // 명화 퍼즐 (규칙은 서버 함수가 계산)
+  async puzzleState() { const { data, error } = await this.db.rpc('puzzle_state'); if (error) throw error; return data; }
+  async placePiece(week, slot) { const { data, error } = await this.db.rpc('place_piece', { p_week: week, p_slot: slot }); if (error) throw error; return data; }
+  async setPieceMinutes(uid, m) { const { error } = await this.db.rpc('set_piece_minutes', { p_user: uid, p_minutes: m }); if (error) throw error; }
+  async memberPuzzle(gid, uid) { const { data, error } = await this.db.rpc('member_puzzle', { p_group: gid, p_user: uid }); if (error) throw error; return data; }
   // 방장 전용: 멤버(또는 방장 본인) 기록 보기·추가·수정·삭제. 권한은 서버 함수가 확인
   async memberSessions(gid, uid, fromMs, toMs) {
     const { data, error } = await this.db.rpc('member_sessions', { p_group: gid, p_user: uid, p_from: new Date(fromMs).toISOString(), p_to: new Date(toMs).toISOString() });
@@ -853,6 +904,7 @@ async function loadData() {
   const [profile, goals, sessions] = await Promise.all([S.store.getProfile(), S.store.getGoals(), S.store.listSessions(from, to)]);
   S.profile = profile; S.goals = goals; S.sessions = sessions;
   S.loadedAt = Date.now();
+  loadPuzzle();
 }
 
 // 초대 링크(?join=코드)로 들어오면 로그인 과정을 거쳐도 남도록 기억해 둠
@@ -1052,7 +1104,12 @@ async function stopTimer() {
   if (err) { S.sessions = S.sessions.filter((x) => x.id !== s.id); render(); toast(limitText(err)); return; }
   const capTxt = capped ? (isLimitTag(t.tag) ? `${t.tag} 오늘 ${limitMin(t.tag)}을 채워서 끝났어요. ` : '20분이 되어 자동으로 끝났어요. ') : '';
   const bonusTxt = bonus ? ` 보너스 +${fmtKo(bonus)}!` : '';
-  toast(S.offline ? `${capTxt}${fmtKo(sec)} 기록했어요.${bonusTxt} 연결되면 서버에 저장할게요.` : `${capTxt}${fmtKo(sec)} 기록했어요.${bonusTxt}`);
+  const msg = S.offline ? `${capTxt}${fmtKo(sec)} 기록했어요.${bonusTxt} 연결되면 서버에 저장할게요.` : `${capTxt}${fmtKo(sec)} 기록했어요.${bonusTxt}`;
+  toast(msg);
+  // 퍼즐 조각을 새로 받았는지 확인
+  const before = S.puzzle ? S.puzzle.todayPieces : null;
+  const r = await loadPuzzle();
+  if (r && before !== null && r.after.todayPieces > before) toast(`${msg} 🧩 퍼즐 조각 +${r.after.todayPieces - before}개!`);
 }
 function cancelTimer() { S.askStill = false; S.timer = null; S.timerOpen = false; S.confirmCancel = false; saveTimer(); render(); syncWakeLock(); toast('이번 기록은 저장하지 않았어요.'); }
 
@@ -1077,6 +1134,263 @@ setInterval(tick, 1000);
 // 그룹 탭을 보고 있는 동안 20초마다 현황 새로고침
 setInterval(() => { if (S.screen === 'app' && S.tab === 'group' && document.visibilityState === 'visible') refreshBoard(); }, 20000);
 
+/* ---------------- 명화 퍼즐 ----------------
+   공부 시간(보너스 포함) '조각 기준 시간'마다 조각 1개, 하루 최대 3개.
+   그날 첫 조각은 그 주 그림에 자동, 나머지는 주머니에서 골라 놓기.
+   이번 주 그림에는 이번 주 조각만, 지난 그림에는 어떤 조각이든. 다음 주 그림에는 못 놓음.
+   서버 모드는 서버 함수(puzzle_state, place_piece)가 같은 규칙으로 계산하고, 체험 모드는 아래 localPuzzle 이 계산. */
+const PUZZLE_LAUNCH = '2026-11-30';
+const PIECE_CHOICES = [30, 40, 50, 60, 90, 120];
+const PIECES_PER_DAY = 3;
+const PZ_DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+// 7조각: 위 4칸(월화수목), 아래 3칸(금토일). [left, top, width, height] %
+const PZ_RECTS = [[0, 0, 25, 50], [25, 0, 25, 50], [50, 0, 25, 50], [75, 0, 25, 50], [0, 50, 100 / 3, 50], [100 / 3, 50, 100 / 3, 50], [200 / 3, 50, 100 / 3, 50]];
+const mondayOf = (d) => addDays(dayStart(d), -((d.getDay() + 6) % 7));
+const weekLabel = (w) => { const d = new Date(w + 'T00:00:00'); return `${d.getMonth() + 1}월 ${d.getDate()}일 주`; };
+const weekRange = (w) => { const a = new Date(w + 'T00:00:00'), b = addDays(a, 6); return `${a.getMonth() + 1}/${a.getDate()} ~ ${b.getMonth() + 1}/${b.getDate()}`; };
+function artFor(week) {
+  if (!S.art || !S.art.length) return null;
+  const n = Math.round((new Date(week + 'T00:00:00') - new Date(PUZZLE_LAUNCH + 'T00:00:00')) / (7 * 86400000));
+  const a = S.art[((n % S.art.length) + S.art.length) % S.art.length];
+  const src = (S.artSrc || {})[a.id] || {};
+  return { ...a, img: `art/${a.id}.jpg`, thumb: `art/t/${a.id}.jpg`, ratio: src.w && src.h ? src.w / src.h : 4 / 3, page: src.page || '' };
+}
+async function loadArt() {
+  if (S.art) return;
+  try {
+    const [cat, src] = await Promise.all([fetch('art/catalog.json').then((r) => r.json()), fetch('art/sources.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))]);
+    S.art = cat; S.artSrc = src;
+  } catch (e) { S.art = null; }
+}
+
+// 체험 모드: 이 기기에 저장된 기록으로 서버와 같은 규칙 계산
+function localPuzzle(op, args) {
+  const pm = LS.get('pieceMinutes', 60);
+  const launch = new Date(PUZZLE_LAUNCH + 'T00:00:00').getTime();
+  const todayKey = ymd(new Date());
+  const cur = ymd(mondayOf(new Date()));
+  const days = {};
+  LS.get('sessions', []).forEach((s) => { if (s.start >= launch) { const k = ymd(new Date(s.start)); if (k <= todayKey) days[k] = (days[k] || 0) + s.sec; } });
+  const piecesOf = (k) => Math.min(PIECES_PER_DAY, Math.floor((days[k] || 0) / (pm * 60)));
+  const pieces = LS.get('puzzle', []);
+  const inWeek = (w) => pieces.filter((p) => p.week === w);
+  Object.keys(days).sort().forEach((k) => {
+    if (piecesOf(k) < 1 || pieces.some((p) => p.autoDay === k)) return;
+    const w = ymd(mondayOf(new Date(k + 'T00:00:00')));
+    const taken = inWeek(w).map((p) => p.slot); if (taken.length >= 7) return;
+    const pref = (new Date(k + 'T00:00:00').getDay() + 6) % 7;
+    const slot = taken.includes(pref) ? [0, 1, 2, 3, 4, 5, 6].find((g) => !taken.includes(g)) : pref;
+    pieces.push({ week: w, slot, from: w, autoDay: k, at: Date.now() });
+  });
+  const bag = () => {
+    const earned = {}; Object.keys(days).forEach((k) => { const w = ymd(mondayOf(new Date(k + 'T00:00:00'))); earned[w] = (earned[w] || 0) + piecesOf(k); });
+    const out = {}; Object.keys(earned).forEach((w) => { out[w] = Math.max(0, earned[w] - pieces.filter((p) => p.from === w).length); });
+    return out;
+  };
+  if (op === 'place') {
+    const { week, slot } = args; const b = bag();
+    if (!/^\d{4}-\d\d-\d\d$/.test(week) || new Date(week + 'T00:00:00').getDay() !== 1 || week < PUZZLE_LAUNCH) throw new Error('bad_week');
+    if (week > cur) throw new Error('future_week');
+    if (inWeek(week).some((p) => p.slot === slot)) throw new Error('slot_taken');
+    const src = week === cur ? (b[cur] > 0 ? cur : null) : Object.keys(b).sort().find((w) => b[w] > 0) || null;
+    if (!src) throw new Error('no_piece');
+    pieces.push({ week, slot, from: src, autoDay: null, at: Date.now() });
+  }
+  LS.set('puzzle', pieces);
+  const b = bag();
+  return {
+    today: todayKey, week: cur, launch: PUZZLE_LAUNCH, pieceMinutes: pm, dailyMax: PIECES_PER_DAY, canSetMinutes: true,
+    todaySec: days[todayKey] || 0, todayPieces: piecesOf(todayKey),
+    bagThisWeek: b[cur] || 0, bagOld: Object.keys(b).filter((w) => w < cur).reduce((a, w) => a + b[w], 0),
+    pieces: pieces.map((p) => ({ week: p.week, slot: p.slot, auto: !!p.autoDay, at: new Date(p.at).toISOString() })),
+  };
+}
+
+// 퍼즐 상태 정리: 주별 놓인 자리, 완성한 주, 미완성 지난 주
+function puzzleWeeks() {
+  const P = S.puzzle; if (!P) return null;
+  const by = {};
+  P.pieces.forEach((p) => { const w = String(p.week).slice(0, 10); (by[w] = by[w] || { slots: {}, last: '' }); by[w].slots[p.slot] = p; if ((p.at || '') > by[w].last) by[w].last = p.at || ''; });
+  const weeks = [];
+  for (let d = new Date(P.launch + 'T00:00:00'); ymd(d) <= P.week; d = addDays(d, 7)) weeks.push(ymd(d));
+  const done = weeks.filter((w) => by[w] && Object.keys(by[w].slots).length >= 7);
+  const open = weeks.filter((w) => w < P.week && !done.includes(w));
+  return { by, weeks, done, open, cur: P.week };
+}
+const slotsOf = (w) => { const pw = puzzleWeeks(); return (pw && pw.by[w] && pw.by[w].slots) || {}; };
+const bagTotal = () => (S.puzzle ? S.puzzle.bagThisWeek + S.puzzle.bagOld : 0);
+const canPlaceIn = (w) => !!S.puzzle && (w === S.puzzle.week ? S.puzzle.bagThisWeek > 0 : bagTotal() > 0);
+
+async function loadPuzzle(opts = {}) {
+  if (!S.store || !S.store.puzzleState) return null;
+  const before = S.puzzle;
+  try {
+    await loadArt();
+    S.puzzle = await S.store.puzzleState();
+    S.puzzleError = '';
+  } catch (e) { S.puzzleError = '퍼즐을 불러오지 못했어요. 연결되면 다시 보여 드릴게요.'; return null; }
+  // 새로 완성된 그림이 있으면 축하 (처음 불러올 때 이미 완성된 그림은 조용히 기억만)
+  const pw = puzzleWeeks();
+  const seenKey = 'pzSeen_' + (S.store.uid || 'local');
+  const seen = LS.get(seenKey, null);
+  if (seen === null) LS.set(seenKey, pw.done);
+  else {
+    const fresh = pw.done.filter((w) => !seen.includes(w));
+    if (fresh.length) { LS.set(seenKey, [...seen, ...fresh]); S.artView = { week: fresh[fresh.length - 1], celebrate: true }; }
+  }
+  if (!opts.quiet && S.screen === 'app' && !typing()) render();
+  return { before, after: S.puzzle };
+}
+
+async function placePiece(week, slot) {
+  if (S.puzzleBusy) return;
+  S.puzzleBusy = true;
+  try {
+    S.puzzle = await S.store.placePiece(week, slot);
+    S.puzzleFresh = week + ':' + slot;
+    setTimeout(() => { S.puzzleFresh = null; }, 900);
+    const done = Object.keys(slotsOf(week)).length >= 7;
+    if (done) {
+      const seenKey = 'pzSeen_' + (S.store.uid || 'local');
+      LS.set(seenKey, [...LS.get(seenKey, []), week]);
+      setTimeout(() => { S.artView = { week, celebrate: true }; render(); }, 650);
+    }
+  } catch (e) {
+    const m = String(e && e.message || e);
+    toast(/no_piece/.test(m) ? (week === (S.puzzle && S.puzzle.week) ? '이번 주 그림에는 이번 주에 받은 조각만 놓을 수 있어요.' : '놓을 조각이 없어요.')
+      : /slot_taken/.test(m) ? '이미 조각이 있는 자리예요.' : /future/.test(m) ? '아직 열리지 않은 그림이에요.' : '조각을 놓지 못했어요. 잠시 후 다시 해 주세요.');
+    await loadPuzzle({ quiet: true });
+  }
+  S.puzzleBusy = false;
+  render();
+}
+
+// 퍼즐 판: 놓인 조각은 그림 조각, 빈 자리는 희미한 그림 위 점선 칸
+function puzzleBoard(week, { mini = false, interactive = false } = {}) {
+  const art = artFor(week); const slots = slotsOf(week);
+  const can = interactive && canPlaceIn(week);
+  const cur = S.puzzle && week === S.puzzle.week;
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  const cells = PZ_RECTS.map(([x, y, w, h], i) => {
+    const pos = `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
+    if (slots[i]) {
+      const bg = art ? `background-image:url('${art.img}');background-size:${(10000 / w).toFixed(3)}% ${(10000 / h).toFixed(3)}%;background-position:${(x / (100 - w) * 100).toFixed(3)}% ${(y / (100 - h) * 100).toFixed(3)}%` : '';
+      return `<div class="pz-piece${S.puzzleFresh === week + ':' + i ? ' pz-new' : ''}" style="${pos};${bg}"></div>`;
+    }
+    const label = mini ? '' : `<span class="pz-day${cur && i === todayIdx ? ' today' : ''}">${PZ_DAYS[i]}</span>${can ? '<span class="pz-plus" aria-hidden="true">+</span>' : ''}`;
+    return interactive
+      ? `<button class="pz-slot${can ? ' can' : ''}" style="${pos}" data-action="pzPlace" data-week="${week}" data-slot="${i}" ${can && !S.puzzleBusy ? '' : 'disabled'} aria-label="${PZ_DAYS[i]}요일 자리${can ? '에 조각 놓기' : ' (비어 있음)'}">${label}</button>`
+      : `<div class="pz-slot" style="${pos}">${label}</div>`;
+  }).join('');
+  return `<div class="pz${mini ? ' mini' : ''}" style="aspect-ratio:${art ? art.ratio.toFixed(4) : '1.333'}">
+    ${art ? `<img class="pz-base" src="${art.thumb}" alt="" aria-hidden="true" loading="lazy">` : ''}
+    ${cells}
+  </div>`;
+}
+
+function pzCount(week) { return Object.keys(slotsOf(week)).length; }
+
+function puzzleTodayLine() {
+  const P = S.puzzle; if (!P) return '';
+  const unit = P.pieceMinutes * 60;
+  if (P.todayPieces >= P.dailyMax) return `오늘 받을 수 있는 조각 ${P.dailyMax}개를 다 받았어요. 내일 또 만나요!`;
+  const next = unit - (P.todaySec % unit);
+  return P.todayPieces
+    ? `오늘 조각 ${P.todayPieces}개를 받았어요. ${fmtKo(Math.ceil(next / 60) * 60)} 더 공부하면 하나 더!`
+    : `${fmtKo(Math.ceil(next / 60) * 60)} 더 공부하면 오늘의 첫 조각을 받아요.`;
+}
+
+function viewHomePuzzle() {
+  if (!S.puzzle || !S.art) return '';
+  const P = S.puzzle; const n = pzCount(P.week); const bag = bagTotal();
+  return `<button class="card pz-home" data-action="tab" data-tab="art" aria-label="명화 퍼즐 열기">
+    <div class="pz-home-board">${puzzleBoard(P.week, { mini: true })}</div>
+    <div style="display:flex;flex-direction:column;gap:4px;min-width:0;text-align:left">
+      <div style="font-weight:700">이번 주 명화 퍼즐 <span class="num">${n}/7</span></div>
+      <div class="eyebrow" style="line-height:1.45">${n >= 7 ? '완성했어요! 눌러서 감상해요.' : esc(puzzleTodayLine())}</div>
+      ${bag ? `<span class="pz-bagpill">🧩 놓을 조각 ${bag}개</span>` : ''}
+    </div>
+  </button>`;
+}
+
+function viewArt() {
+  if (!S.puzzle || !S.art) {
+    return `<div class="screen"><h1 class="title">명화 퍼즐</h1><div class="card"><div class="empty">${S.puzzleError ? esc(S.puzzleError) : '불러오는 중…'}</div></div></div>`;
+  }
+  const P = S.puzzle; const pw = puzzleWeeks();
+  const w = S.puzzleWeek && pw.weeks.includes(S.puzzleWeek) && !pw.done.includes(S.puzzleWeek) ? S.puzzleWeek : P.week;
+  const isCur = w === P.week; const n = pzCount(w); const bag = bagTotal();
+  const back = !isCur ? `<button class="iconbtn" data-action="pzWeek" data-week="" aria-label="이번 주 그림으로">${ICON.left}</button>` : '';
+  let bagLine = '';
+  if (n < 7) {
+    if (isCur && P.bagThisWeek > 0) bagLine = `<div class="pz-bag">🧩 놓을 조각 <b class="num">${P.bagThisWeek}</b>개 · 빈 자리를 눌러 놓아요</div>`;
+    else if (!isCur && bag > 0) bagLine = `<div class="pz-bag">🧩 놓을 조각 <b class="num">${bag}</b>개 · 빈 자리를 눌러 놓아요</div>`;
+    else if (isCur && P.bagOld > 0) bagLine = `<div class="pz-bag soft">지난주에 받은 조각 ${P.bagOld}개는 지난 그림에 놓을 수 있어요.</div>`;
+  }
+  const art = artFor(w);
+  const main = `<div class="card" style="gap:14px">
+      <div class="between">
+        <div class="row" style="gap:8px;min-width:0">${back}<div style="min-width:0"><div style="font-weight:700">${isCur ? '이번 주 그림' : '지난 그림'} · <span class="num">${n}/7</span></div><div class="eyebrow">${weekRange(w)}${isCur ? ' · 월요일마다 새 그림' : ''}</div></div></div>
+      </div>
+      ${puzzleBoard(w, { interactive: n < 7 })}
+      ${bagLine}
+      ${n >= 7 ? `<button class="btn primary" data-action="artOpen" data-week="${w}">완성! ${esc(art ? art.ko : '')} 감상하기</button>` : `<p class="eyebrow" style="margin:0">그림 제목은 7조각을 다 맞추면 공개돼요.</p>`}
+      ${isCur ? `<div class="pz-today">${esc(puzzleTodayLine())}</div>` : ''}
+    </div>`;
+  const open = pw.open.slice().reverse().filter((x) => x !== w);
+  const openHtml = open.length ? `<div class="card" style="gap:10px">
+      <div style="font-weight:600">못 채운 그림 <span class="eyebrow">· 남는 조각으로 채울 수 있어요</span></div>
+      <div class="pz-list">${open.map((x) => `<button class="pz-item" data-action="pzWeek" data-week="${x}">${puzzleBoard(x, { mini: true })}<span class="eyebrow">${weekLabel(x)} · <span class="num">${pzCount(x)}/7</span></span></button>`).join('')}</div>
+    </div>` : '';
+  const done = pw.done.slice().reverse();
+  const gallery = `<div class="card" style="gap:10px">
+      <div style="font-weight:600">나의 갤러리 <span class="eyebrow">· 완성한 그림 ${done.length}점</span></div>
+      ${done.length ? `<div class="pz-gallery">${done.map((x) => { const a = artFor(x); return `<button class="pz-frame" data-action="artOpen" data-week="${x}"><img src="${a.thumb}" alt="${esc(a.ko)}" loading="lazy"><span class="pz-cap">${esc(a.ko)}</span></button>`; }).join('')}</div>`
+        : '<div class="empty" style="padding:12px 8px">7조각을 모두 맞추면 그림이 이곳에 걸려요.</div>'}
+    </div>`;
+  const minutes = P.canSetMinutes
+    ? `<div class="card" style="gap:10px"><div style="font-weight:600">조각 기준 시간</div><div class="pz-chips">${PIECE_CHOICES.map((m) => `<button class="chip" data-action="pzMinutes" data-m="${m}" aria-pressed="${m === P.pieceMinutes}">${fmtKo(m * 60)}</button>`).join('')}</div><p class="eyebrow" style="margin:0">이 시간만큼 공부할 때마다 조각 1개를 받아요. 그룹에서는 방장이 멤버별로 정해요.</p></div>`
+    : '';
+  return `<div class="screen">
+    <div class="between"><h1 class="title">명화 퍼즐</h1>${bag ? `<span class="pill">🧩 ${bag}개</span>` : ''}</div>
+    ${main}
+    ${openHtml}
+    ${gallery}
+    ${minutes}
+    <p class="notice">${ICON.info}<span>공부 ${fmtKo(P.pieceMinutes * 60)}마다 조각 1개 (하루 최대 ${P.dailyMax}개). 그날 첫 조각은 이번 주 그림에 자동으로 놓이고, 나머지는 원하는 자리에 놓아요. 이번 주 그림에는 이번 주 조각만, 못 채운 지난 그림에는 어떤 조각이든 놓을 수 있어요.${P.canSetMinutes ? '' : ' 조각 기준 시간은 방장이 정해요.'}</span></p>
+  </div>`;
+}
+
+function viewArtModal() {
+  const v = S.artView; if (!v) return '';
+  const a = artFor(v.week); if (!a) return '';
+  return `<div class="modal artview" role="dialog" aria-modal="true" aria-labelledby="artTitle" data-action="artClose">
+    <div class="art-card" data-stop="1">
+      ${v.celebrate ? `<div class="art-done">🎉 그림을 완성했어요!</div>` : ''}
+      <img class="art-img" style="aspect-ratio:${a.ratio.toFixed(4)}" src="${a.img}" alt="${esc(a.title)} - ${esc(a.artist)}">
+      <div class="art-body">
+        <div id="artTitle" class="art-title">${esc(a.title)}</div>
+        <div class="eyebrow">${esc(a.artist)} · ${esc(a.year)}</div>
+        <div class="art-ko">${esc(a.ko)} · ${esc(a.artistKo)}</div>
+        <p class="art-desc" lang="en">${esc(a.desc)}</p>
+        <p class="art-desc ko">${esc(a.descKo)}</p>
+        <div class="eyebrow" style="font-size:12px">${weekLabel(v.week)} 그림 · 퍼블릭 도메인${a.page ? ` · <a href="${esc(a.page)}" target="_blank" rel="noopener">출처</a>` : ''}</div>
+        <button class="btn primary" data-action="artClose">${v.celebrate ? '갤러리에 걸기' : '닫기'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+// 방장: 멤버의 조각 기준 시간
+function viewMemberPuzzle(m) {
+  const p = m.puzzle; if (!p) return '';
+  return `<div class="card" style="gap:10px">
+    <div class="between"><span style="font-weight:600">명화 퍼즐</span><span class="eyebrow">이번 주 ${p.thisWeek}/7 · 완성 ${p.done}점</span></div>
+    <div class="eyebrow">조각 기준 시간 (이만큼 공부할 때마다 조각 1개, 하루 최대 3개)</div>
+    <div class="pz-chips">${PIECE_CHOICES.map((x) => `<button class="chip" data-action="mPieceMin" data-m="${x}" aria-pressed="${x === p.pieceMinutes}">${fmtKo(x * 60)}</button>`).join('')}</div>
+  </div>`;
+}
+
 /* ---------------- 렌더링 ---------------- */
 let toastTimer = null;
 function toast(msg) {
@@ -1092,16 +1406,17 @@ function render() {
   else if (S.screen === 'login') html = viewLogin();
   else if (S.screen === 'onboarding') html = viewOnboarding();
   else {
-    html = { home: viewHome, stats: viewStats, group: viewGroup, settings: viewSettings }[S.tab]() + viewTabbar();
+    html = ({ home: viewHome, stats: viewStats, art: viewArt, group: viewGroup, settings: viewSettings }[S.tab] || viewHome)() + viewTabbar();
     if (S.timer && S.timerOpen) html += viewTimer();
     if (S.cheerTo) html += viewCheerSheet();
     if (S.photoView && S.chat) html += viewPhoto();
     if (S.inviteSheet && S.tab === 'group') html += viewInviteSheet();
     if (S.pickTag && !S.timer) html += viewPickTag();
     if (S.timer && S.askStill) html += viewAskStill();
+    if (S.artView && !(S.timer && (S.timerOpen || S.askStill))) html += viewArtModal();
   }
   app.innerHTML = html;
-  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView ? 'hidden' : '';
+  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView ? 'hidden' : '';
 }
 
 function viewLogin() {
@@ -1215,6 +1530,7 @@ function viewHome() {
       <div class="between eyebrow" style="font-size:12px"><span>${Math.floor(mi.done / mi.goalSec * 100)}% 달성</span><span>세로선 = 오늘까지의 목표 페이스</span></div>
       <div class="cheer">${ICON.flag}<div>${cheer(mi, today)}${extra ? `<div style="margin-top:4px">${extra}</div>` : ''}</div></div>
     </div>
+    ${viewHomePuzzle()}
     ${modeNotice()}
   </div>`;
 }
@@ -1226,7 +1542,7 @@ function modeNotice() {
 }
 
 function viewTabbar() {
-  const tabs = [['home', '홈', ICON.home], ['stats', '통계', ICON.stats], ['group', '그룹', ICON.group], ['settings', '설정', ICON.gear]];
+  const tabs = [['home', '홈', ICON.home], ['stats', '통계', ICON.stats], ['art', '명화', ICON.frame], ['group', '그룹', ICON.group], ['settings', '설정', ICON.gear]];
   const unread = Object.values(S.chatUnread || {}).reduce((a, n) => a + (n || 0), 0);
   return `<div class="tabbar"><nav aria-label="주요 메뉴">${tabs.map(([k, l, i]) => `<button class="tab" data-action="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}><span class="tabicon">${i}${k === 'group' && unread ? `<span class="badge-dot" aria-label="안 읽은 메시지 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : ''}</span><span>${l}</span></button>`).join('')}</nav></div>`;
 }
@@ -2129,6 +2445,8 @@ function openMember(id) {
   const r = (boardRows() || []).find((x) => x.id === id); if (!r) return;
   S.member = { id, name: r.name, me: r.me, day: ymd(new Date()), list: null, adding: false, editId: null, delId: null, error: '', busy: false };
   render(); window.scrollTo(0, 0); loadMember();
+  const m = S.member;
+  if (S.store.memberPuzzle) S.store.memberPuzzle(S.groupId, id).then((p) => { if (S.member === m) { m.puzzle = p; if (!typing()) render(); } }).catch(() => {});
 }
 async function loadMember() {
   const m = S.member; if (!m) return;
@@ -2216,6 +2534,7 @@ function viewMemberRecords() {
         <button class="iconbtn" data-action="mDay" data-d="1" aria-label="다음 날" ${isToday ? 'disabled' : ''}>${ICON.right}</button>
       </div>
     </div>
+    ${viewMemberPuzzle(m)}
     <div class="card" style="gap:4px">
       <div class="between" style="margin-bottom:6px"><span style="font-weight:600">기록</span>${m.adding ? '' : `<button class="btn small" data-action="mAdd">+ 기록 추가</button>`}</div>
       ${m.adding ? memberForm(null) : ''}
@@ -2296,7 +2615,7 @@ document.addEventListener('click', async (e) => {
       render(); toast(first ? `월 ${S.draftGoal}시간, 시작해 볼까요?` : `월 목표를 ${S.draftGoal}시간으로 바꿨어요.`);
       break;
     }
-    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); break;
+    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.puzzleWeek = null; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); if (S.tab === 'art') loadPuzzle(); break;
     case 'groupPick': if (S.chat) closeChat(); S.member = null; S.cheersToday = null; S.cheerListFor = null; S.groupId = el.dataset.id; LS.set('group_' + S.store.uid, S.groupId); S.board = null; S.confirmLeave = false; S.groupForm = null; render(); refreshBoard(); break;
     case 'groupForm': S.groupForm = el.dataset.form || null; S.groupError = ''; render(); document.getElementById(S.groupForm === 'join' ? 'joinCode' : 'groupName')?.focus(); break;
     case 'invite': S.inviteSheet = true; render(); break;
@@ -2367,6 +2686,22 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'celebrateClose': S.celebrate = null; render(); break;
+    case 'pzPlace': placePiece(el.dataset.week, Number(el.dataset.slot)); break;
+    case 'pzWeek': S.puzzleWeek = el.dataset.week || null; render(); window.scrollTo(0, 0); break;
+    case 'artOpen': S.artView = { week: el.dataset.week, celebrate: false }; render(); break;
+    case 'artClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.artView = null; S.puzzleWeek = null; render(); break;
+    case 'pzMinutes': {
+      const m = Number(el.dataset.m);
+      try { await S.store.setPieceMinutes(S.store.uid, m); toast(`이제 ${fmtKo(m * 60)}마다 조각을 받아요.`); await loadPuzzle(); }
+      catch (err) { toast(/not_owner/.test(String(err && err.message)) ? '조각 기준 시간은 방장이 정해요.' : '바꾸지 못했어요. 잠시 후 다시 해 주세요.'); }
+      break;
+    }
+    case 'mPieceMin': {
+      const m = S.member; const v = Number(el.dataset.m); if (!m || !m.puzzle) break;
+      try { await S.store.setPieceMinutes(m.id, v); m.puzzle.pieceMinutes = v; render(); toast(`${m.name}님은 이제 ${fmtKo(v * 60)}마다 조각을 받아요.`); if (m.me) loadPuzzle({ quiet: true }); }
+      catch (err) { toast('바꾸지 못했어요. 잠시 후 다시 해 주세요.'); }
+      break;
+    }
     case 'resetAsk': S.confirmReset = true; render(); break;
     case 'resetNo': S.confirmReset = false; render(); break;
     case 'resetYes': await S.store.resetAll(); S.timer = null; S.startedOn = null; S.confirmReset = false; S.tab = 'home'; await afterAuth(); toast('체험 데이터를 지웠어요.'); break;
