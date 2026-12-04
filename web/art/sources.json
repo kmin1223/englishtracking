@@ -1,366 +1,470 @@
 {
  "01": {
+  "artist": "Vincent van Gogh",
   "file": "VanGogh-starry night ballance1.jpg",
   "h": 978,
   "how": "search",
+  "license": "Public domain",
   "note": "검은 테두리 잘라냄",
   "page": "https://commons.wikimedia.org/wiki/File:VanGogh-starry_night_ballance1.jpg",
   "w": 1236
  },
  "02": {
+  "artist": "Pieter Bruegel the Elder",
   "file": "Pieter Bruegel the Elder - Hunters in the Snow (Winter) - Google Art Project.jpg",
   "h": 1366,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_Hunters_in_the_Snow_%28Winter%29_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "03": {
+  "artist": "Claude Monet",
   "file": "Claude Monet - The Magpie - Google Art Project.jpg",
   "h": 1302,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_The_Magpie_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "04": {
+  "artist": "Hendrick Avercamp",
   "file": "Hendrick Avercamp - Winter Landscape with Skaters (detail) - WGA1078.jpg",
   "h": 1184,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Hendrick_Avercamp_-_Winter_Landscape_with_Skaters_%28detail%29_-_WGA1078.jpg",
   "w": 1000
  },
  "05": {
+  "artist": "Katsushika Hokusai",
   "file": "Tsunami by hokusai 19th century.jpg",
   "h": 1291,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Tsunami_by_hokusai_19th_century.jpg",
   "w": 1920
  },
  "06": {
+  "artist": "Caspar David Friedrich",
   "file": "Caspar David Friedrich - Wanderer above the sea of fog.jpg",
   "h": 2459,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Wanderer_above_the_sea_of_fog.jpg",
   "w": 1920
  },
  "07": {
+  "artist": "Johannes Vermeer",
   "file": "1665 Girl with a Pearl Earring.jpg",
   "h": 2274,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:1665_Girl_with_a_Pearl_Earring.jpg",
   "w": 1920
  },
  "08": {
+  "artist": "Leonardo da Vinci",
   "file": "Mona Lisa, by Leonardo da Vinci, from C2RMF retouched.jpg",
   "h": 2861,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Mona_Lisa%2C_by_Leonardo_da_Vinci%2C_from_C2RMF_retouched.jpg",
   "w": 1920
  },
  "09": {
+  "artist": "Johannes Vermeer",
   "file": "Johannes Vermeer - Het melkmeisje - Google Art Project.jpg",
   "h": 2153,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "10": {
+  "artist": "Rembrandt",
   "file": "The Night Watch - HD.jpg",
   "h": 1609,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:The_Night_Watch_-_HD.jpg",
   "w": 1920
  },
  "11": {
+  "artist": "Pieter Bruegel the Elder",
   "file": "Pieter Bruegel the Elder - Children’s Games - Google Art Project.jpg",
   "h": 1395,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_Children%E2%80%99s_Games_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "12": {
+  "artist": "Diego Velázquez",
   "file": "Las Meninas, by Diego Velázquez, from Prado in Google Earth.jpg",
   "h": 2210,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Las_Meninas%2C_by_Diego_Vel%C3%A1zquez%2C_from_Prado_in_Google_Earth.jpg",
   "w": 1920
  },
  "13": {
+  "artist": "Vincent van Gogh",
   "file": "Vincent van Gogh - Almond blossom - Google Art Project.jpg",
   "h": 1517,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Almond_blossom_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "14": {
+  "artist": "Utagawa; Hiroshige (I) , Utagawa died 1858; Uoya Eikichi Hiroshige (I)",
   "file": "De pruimenboomgaard te Kameido-Rijksmuseum RP-P-1956-743.jpeg",
   "h": 2822,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:De_pruimenboomgaard_te_Kameido-Rijksmuseum_RP-P-1956-743.jpeg",
   "w": 1920
  },
  "15": {
+  "artist": "Claude Monet",
   "file": "Monet - Impression, Sunrise.jpg",
   "h": 1489,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Monet_-_Impression%2C_Sunrise.jpg",
   "w": 1920
  },
  "16": {
+  "artist": "Claude Monet",
   "file": "Claude Monet - Woman with a Parasol - Madame Monet and Her Son - Google Art Project.jpg",
   "h": 2385,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Woman_with_a_Parasol_-_Madame_Monet_and_Her_Son_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "17": {
+  "artist": "Pierre-Auguste Renoir",
   "file": "Pierre-Auguste Renoir - Two Sisters (On the Terrace) - Google Art Project.jpg",
   "h": 2400,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Pierre-Auguste_Renoir_-_Two_Sisters_%28On_the_Terrace%29_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "18": {
+  "artist": "Georges Seurat",
   "file": "A Sunday on La Grande Jatte, Georges Seurat, 1884.jpg",
   "h": 1278,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:A_Sunday_on_La_Grande_Jatte%2C_Georges_Seurat%2C_1884.jpg",
   "w": 1920
  },
  "19": {
+  "artist": "Vincent van Gogh",
   "file": "Irises-Vincent van Gogh.jpg",
   "h": 1467,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Irises-Vincent_van_Gogh.jpg",
   "w": 1920
  },
  "20": {
+  "artist": "Claude Monet",
   "file": "Claude Monet - Poppy Field - Google Art Project.jpg",
   "h": 1464,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Poppy_Field_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "21": {
+  "artist": "Pierre-Auguste Renoir",
   "file": "Pierre-Auguste Renoir - Luncheon of the Boating Party - Google Art Project.jpg",
   "h": 1422,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Pierre-Auguste_Renoir_-_Luncheon_of_the_Boating_Party_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "22": {
+  "artist": "John Constable",
   "file": "John Constable - The Hay Wain (1821).jpg",
   "h": 1324,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:John_Constable_-_The_Hay_Wain_%281821%29.jpg",
   "w": 1920
  },
  "23": {
+  "artist": "Pierre-Auguste Renoir",
   "file": "Pierre-Auguste Renoir, Le Moulin de la Galette.jpg",
   "h": 1430,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Pierre-Auguste_Renoir%2C_Le_Moulin_de_la_Galette.jpg",
   "w": 1920
  },
  "24": {
+  "artist": "Katsushika Hokusai",
   "file": "Red Fuji southern wind clear morning.jpg",
   "h": 1282,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Red_Fuji_southern_wind_clear_morning.jpg",
   "w": 1920
  },
  "25": {
+  "artist": "Claude Monet",
   "file": "Claude Monet - Water Lilies - 1906, Ryerson.jpg",
   "h": 1845,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg",
   "w": 1920
  },
  "26": {
+  "artist": "Claude Monet",
   "file": "Bridge Over a Pond of Water Lilies, Claude Monet 1899.jpg",
   "h": 2398,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Bridge_Over_a_Pond_of_Water_Lilies%2C_Claude_Monet_1899.jpg",
   "w": 1920
  },
  "27": {
+  "artist": "Vincent van Gogh",
   "file": "Vincent Willem van Gogh 127.jpg",
   "h": 2423,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Vincent_Willem_van_Gogh_127.jpg",
   "w": 1920
  },
  "28": {
+  "artist": "Vincent van Gogh",
   "file": "Wheat-Field-with-Cypresses-(1889)-Vincent-van-Gogh-Met.jpg",
   "h": 1504,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Wheat-Field-with-Cypresses-%281889%29-Vincent-van-Gogh-Met.jpg",
   "w": 1920
  },
  "29": {
+  "artist": "Vincent van Gogh",
   "file": "Van Gogh - Terrasse des Cafés an der Place du Forum in Arles am Abend1.jpeg",
   "h": 2521,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Van_Gogh_-_Terrasse_des_Caf%C3%A9s_an_der_Place_du_Forum_in_Arles_am_Abend1.jpeg",
   "w": 1920
  },
  "30": {
+  "artist": "",
   "file": "Vincent van Gogh - De slaapkamer - Google Art Project.jpg",
   "h": 1523,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "31": {
+  "artist": "Henri Rousseau",
   "file": "Surprised-Rousseau.jpg",
   "h": 1534,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Surprised-Rousseau.jpg",
   "w": 1920
  },
  "32": {
+  "artist": "Utagawa Hiroshige",
   "file": "Hiroshige, Sudden shower over Shin-Ōhashi bridge and Atake, 1857.jpg",
   "h": 2909,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Hiroshige%2C_Sudden_shower_over_Shin-%C5%8Chashi_bridge_and_Atake%2C_1857.jpg",
   "w": 1920
  },
  "33": {
+  "artist": "J. M. W. Turner",
   "file": "The Fighting Temeraire, JMW Turner, National Gallery.jpg",
   "h": 1426,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:The_Fighting_Temeraire%2C_JMW_Turner%2C_National_Gallery.jpg",
   "w": 1920
  },
  "34": {
+  "artist": "Kim Hong-do",
   "file": "Danwon Ssireum.jpg",
   "h": 2311,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Danwon_Ssireum.jpg",
   "w": 1920
  },
  "35": {
+  "artist": "Jeong Seon",
   "file": "After Rain at Mt. Inwang.jpg",
   "h": 421,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:After_Rain_at_Mt._Inwang.jpg",
   "w": 730
  },
  "36": {
+  "artist": "Kim Hong-do",
   "file": "Danwon Seodang.jpg",
   "h": 2253,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Danwon_Seodang.jpg",
   "w": 1920
  },
  "37": {
+  "artist": "Jean-François Millet",
   "file": "Jean-François Millet - Gleaners - Google Art Project 2.jpg",
   "h": 1437,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Jean-Fran%C3%A7ois_Millet_-_Gleaners_-_Google_Art_Project_2.jpg",
   "w": 1920
  },
  "38": {
+  "artist": "Pieter Bruegel the Elder",
   "file": "Pieter Bruegel the Elder- The Harvesters - Google Art Project.jpg",
   "h": 1398,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder-_The_Harvesters_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "39": {
+  "artist": "Vincent van Gogh",
   "file": "Vincent van Gogh - Starry Night - Google Art Project.jpg",
   "h": 1483,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "40": {
+  "artist": "Pieter Bruegel the Elder",
   "file": "Pieter Bruegel the Elder - The Tower of Babel (Vienna) - Google Art Project - edited.jpg",
   "h": 1405,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder_-_The_Tower_of_Babel_%28Vienna%29_-_Google_Art_Project_-_edited.jpg",
   "w": 1920
  },
  "41": {
+  "artist": "Claude Monet",
   "file": "Claude Monet - Stacks of Wheat (End of Summer) - 1985.1103 - Art Institute of Chicago.jpg",
   "h": 1138,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Stacks_of_Wheat_%28End_of_Summer%29_-_1985.1103_-_Art_Institute_of_Chicago.jpg",
   "w": 1920
  },
  "42": {
+  "artist": "Paul Cézanne",
   "file": "Paul Cézanne - The Basket of Apples - 1926.252 - Art Institute of Chicago.jpg",
   "h": 1537,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Paul_C%C3%A9zanne_-_The_Basket_of_Apples_-_1926.252_-_Art_Institute_of_Chicago.jpg",
   "w": 1920
  },
  "43": {
+  "artist": "Wassily Kandinsky",
   "file": "Vassily Kandinsky, 1913 - Composition 7.jpg",
   "h": 657,
   "how": "exact",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Vassily_Kandinsky%2C_1913_-_Composition_7.jpg",
   "w": 1000
  },
  "44": {
+  "artist": "Edgar Degas",
   "file": "Edgar Degas The Dance Class.jpg",
   "h": 2076,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Edgar_Degas_The_Dance_Class.jpg",
   "w": 1920
  },
  "45": {
+  "artist": "Katsushika Hokusai",
   "file": "Kajikazawa in Kai province.jpg",
   "h": 1262,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Kajikazawa_in_Kai_province.jpg",
   "w": 1920
  },
  "46": {
+  "artist": "Mary Cassatt",
   "file": "Cassatt Mary Little Girl in a blue armchair Sun Unedited 1878.jpg",
   "h": 1050,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Cassatt_Mary_Little_Girl_in_a_blue_armchair_Sun_Unedited_1878.jpg",
   "w": 1632
  },
  "47": {
+  "artist": "John Singer Sargent",
   "file": "John Singer Sargent - Carnation, Lily, Lily, Rose - Google Art Project.jpg",
   "h": 2169,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:John_Singer_Sargent_-_Carnation%2C_Lily%2C_Lily%2C_Rose_-_Google_Art_Project.jpg",
   "w": 1920
  },
  "48": {
+  "artist": "Winslow Homer",
   "file": "Winslow Homer - Snap the Whip (Butler Institute of American Art).jpg",
   "h": 1148,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Winslow_Homer_-_Snap_the_Whip_%28Butler_Institute_of_American_Art%29.jpg",
   "w": 1920
  },
  "49": {
+  "artist": "Katsushika, Hokusai, 1760-1849, artist",
   "file": "Sunshū ejiri LCCN2008661041.jpg",
   "h": 694,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Sunsh%C5%AB_ejiri_LCCN2008661041.jpg",
   "w": 1024
  },
  "50": {
+  "artist": "Utagawa Hiroshige",
   "file": "Maple Trees at Mama, Tekona Shrine and Linked Bridge LACMA M.66.35.14.jpg",
   "h": 2100,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Maple_Trees_at_Mama%2C_Tekona_Shrine_and_Linked_Bridge_LACMA_M.66.35.14.jpg",
   "w": 1466
  },
  "51": {
+  "artist": "Johannes Vermeer",
   "file": "View of Delft, by Johannes Vermeer.jpg",
   "h": 1594,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:View_of_Delft%2C_by_Johannes_Vermeer.jpg",
   "w": 1920
  },
  "52": {
+  "artist": "Giuseppe Arcimboldo",
   "file": "Vertumnus årstidernas gud målad av Giuseppe Arcimboldo 1591 - Skoklosters slott - 91503.jpg",
   "h": 2380,
   "how": "search",
+  "license": "Public domain",
   "page": "https://commons.wikimedia.org/wiki/File:Vertumnus_%C3%A5rstidernas_gud_m%C3%A5lad_av_Giuseppe_Arcimboldo_1591_-_Skoklosters_slott_-_91503.jpg",
   "w": 1920
  }
