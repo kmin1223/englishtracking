@@ -346,6 +346,31 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .art-desc { margin: 6px 0 0; font-size: 16px; line-height: 1.55; }
 .art-desc.ko { margin-top: 0; font-size: 14px; color: var(--muted); }
 .art-body .btn { margin-top: 10px; }
+/* 그룹: 멤버 퍼즐 */
+.mpz { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 3px 8px 3px 3px; cursor: pointer; }
+.mpz-board { width: 34px; display: block; }
+.mpz-board .pz { border-radius: 5px; }
+.mpz-board .pz-slot::after { display: none; }
+.mpz-txt { font-size: 12px; font-weight: 700; color: var(--fg); white-space: nowrap; }
+.ma-card { max-width: 420px; max-height: calc(100dvh - 40px); overflow-y: auto; align-items: stretch; }
+.art-who { background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; text-align: center; padding: 10px; font-size: 15px; }
+/* 조각 축하 효과 */
+.fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 70; }
+.pfx { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(10, 12, 18, .5); transition: opacity .3s; }
+.pfx.out { opacity: 0; }
+.pfx-card { background: var(--surface); color: var(--fg); border-radius: 24px; padding: 18px 18px 16px; width: min(320px, 86vw); display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; box-shadow: 0 16px 50px rgba(0,0,0,.35); animation: pfxpop .55s cubic-bezier(.2,1.5,.4,1); }
+.pfx-board { width: 100%; margin-bottom: 6px; }
+.pfx .pz-new { animation-duration: .8s; animation-delay: .25s; animation-fill-mode: both; }
+.pfx-cheer { font-family: var(--font-num); font-size: 26px; font-weight: 800; color: var(--accent); letter-spacing: -.01em; }
+.pfx-title { font-size: 19px; font-weight: 700; }
+.pfx-sub { font-size: 14px; color: var(--muted); }
+.pfx-dots { display: flex; gap: 6px; margin-top: 2px; }
+.pfx-dots span { width: 12px; height: 12px; border-radius: 4px; background: var(--track); }
+.pfx-dots span.on { background: var(--accent); }
+.pfx-dots span.new { background: var(--warm-icon); animation: pfxdot .6s .35s both; }
+@keyframes pfxpop { from { transform: scale(.6) translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pfxdot { from { transform: scale(0); } 70% { transform: scale(1.5); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pfx-card, .pfx .pz-new, .pfx-dots span.new { animation: none; } }
 /* tablet: wider layout */
 @media (min-width: 720px) {
   #app, .tabbar nav { max-width: 760px; }
@@ -560,8 +585,15 @@ class SupaStore {
   async peekInvite(code) { const { data, error } = await this.db.rpc('peek_invite', { p_code: code }); if (error) throw error; return (data && data[0]) || null; }
   async joinGroup(code) { const { data, error } = await this.db.rpc('join_group', { p_code: code }); if (error) throw error; return data; }
   // 명화 퍼즐 (규칙은 서버 함수가 계산)
-  async puzzleState() { const { data, error } = await this.db.rpc('puzzle_state'); if (error) throw error; return data; }
-  async placePiece(week, slot) { const { data, error } = await this.db.rpc('place_piece', { p_week: week, p_slot: slot }); if (error) throw error; return data; }
+  async puzzleState() { const { data, error } = await this.db.rpc('puzzle_state'); if (error) throw error; this.announce(data); return data; }
+  async placePiece(week, slot) { const { data, error } = await this.db.rpc('place_piece', { p_week: week, p_slot: slot }); if (error) throw error; this.announce(data); return data; }
+  // 그림을 완성하면 서버가 그룹 채팅에 소식을 올림 → 폰 알림도 보내기
+  announce(data) { ((data && data.announced) || []).forEach((id) => this.notify({ type: 'chat', message_id: id })); }
+  async groupPuzzles(gid) {
+    const { data, error } = await this.db.rpc('group_puzzles', { p_group: gid }); if (error) throw error;
+    const out = {}; (data || []).forEach((r) => { out[r.user_id] = { slots: r.cur_slots || [], done: (r.done_weeks || []).map((w) => String(w).slice(0, 10)) }; });
+    return out;
+  }
   async setPieceMinutes(uid, m) { const { error } = await this.db.rpc('set_piece_minutes', { p_user: uid, p_minutes: m }); if (error) throw error; }
   async memberPuzzle(gid, uid) { const { data, error } = await this.db.rpc('member_puzzle', { p_group: gid, p_user: uid }); if (error) throw error; return data; }
   // 방장 전용: 멤버(또는 방장 본인) 기록 보기·추가·수정·삭제. 권한은 서버 함수가 확인
@@ -1221,6 +1253,67 @@ const slotsOf = (w) => { const pw = puzzleWeeks(); return (pw && pw.by[w] && pw.
 const bagTotal = () => (S.puzzle ? S.puzzle.bagThisWeek + S.puzzle.bagOld : 0);
 const canPlaceIn = (w) => !!S.puzzle && (w === S.puzzle.week ? S.puzzle.bagThisWeek > 0 : bagTotal() > 0);
 
+
+// 조각 축하: 폭죽(종이 조각)과 함께 새 조각이 그림에 들어가는 화면
+const FX_CHEERS = [['Great job!', '잘했어요!'], ['Awesome!', '멋져요!'], ['Well done!', '훌륭해요!'], ['Super!', '최고예요!'], ['Keep going!', '계속 가 봐요!'], ['Nice work!', '정말 잘했어요!']];
+function confetti(power = 1) {
+  try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+  const c = document.createElement('canvas'); c.className = 'fx-canvas'; document.body.appendChild(c);
+  const dpr = Math.min(2, window.devicePixelRatio || 1); const W = innerWidth, H = innerHeight;
+  c.width = W * dpr; c.height = H * dpr; const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
+  const colors = ['#FF5A5F', '#FFB400', '#00A699', '#2F5BEA', '#8250DF', '#FF8A00', '#3CC7B2', '#EE7FB2', '#FFD93D'];
+  const bursts = power > 1 ? [[0.5, 0.42, 0], [0.18, 0.3, 14], [0.82, 0.3, 26], [0.5, 0.25, 40]] : [[0.5, 0.42, 0]];
+  const parts = [];
+  bursts.forEach(([bx, by, delay]) => {
+    const n = power > 1 ? 80 : 90;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * (power > 1 ? 9 : 8);
+      parts.push({ x: bx * W, y: by * H, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3.5, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.35,
+        w: 6 + Math.random() * 7, h: 3 + Math.random() * 5, c: colors[(Math.random() * colors.length) | 0], delay, round: Math.random() < 0.3 });
+    }
+  });
+  const life = power > 1 ? 170 : 120; let t = 0;
+  (function step() {
+    t++; ctx.clearRect(0, 0, W, H);
+    for (const p of parts) {
+      if (t < p.delay) continue;
+      p.vy += 0.16; p.vx *= 0.986; p.vy *= 0.986; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - (t - p.delay) / life); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+      if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.h, 0, Math.PI * 2); ctx.fill(); } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    if (t < life + 45) requestAnimationFrame(step); else c.remove();
+  })();
+}
+let fxTimer = null;
+function showPieceFx(week, slot, n = 1, after = null) {
+  const old = document.querySelector('.pfx'); if (old) old.remove();
+  clearTimeout(fxTimer);
+  const count = pzCount(week); const done = count >= 7; const left = 7 - count;
+  const prev = S.puzzleFresh; S.puzzleFresh = week + ':' + slot;
+  const board = puzzleBoard(week, { mini: false }); S.puzzleFresh = prev;
+  const [en, ko] = FX_CHEERS[(Math.random() * FX_CHEERS.length) | 0];
+  const slots = slotsOf(week);
+  const el = document.createElement('div'); el.className = 'pfx'; el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="pfx-card">
+    <div class="pfx-cheer" lang="en">${done ? 'You did it!' : en}</div>
+    <div class="pfx-board">${board}</div>
+    <div class="pfx-title">${done ? '🎉 그림을 완성했어요!' : n > 1 ? `🧩 새 조각 ${n}개!` : `🧩 조각 하나 완성! ${ko}`}</div>
+    <div class="pfx-dots" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<span class="${i === slot ? 'new' : slots[i] ? 'on' : ''}"></span>`).join('')}</div>
+    <div class="pfx-sub">${done ? '이제 그림을 감상해 볼까요?' : `<span class="num">${count}/7</span> · ${left}조각 남았어요`}</div>
+  </div>`;
+  document.body.appendChild(el);
+  try { if (navigator.vibrate) navigator.vibrate(done ? [40, 60, 40, 60, 80] : 35); } catch (e) {}
+  confetti(done ? 2 : 1);
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; clearTimeout(fxTimer); el.classList.add('out'); setTimeout(() => el.remove(), 300); if (after) after(); };
+  el.addEventListener('click', close);
+  fxTimer = setTimeout(close, done ? 2600 : 2200);
+}
+// 앱이 열려 있을 때(로딩이 끝난 뒤) 보여 주기
+function whenAppReady(fn, tries = 30) { if (S.screen === 'app') fn(); else if (tries > 0) setTimeout(() => whenAppReady(fn, tries - 1), 300); }
+const pieceKeys = (P) => P.pieces.map((p) => String(p.week).slice(0, 10) + ':' + p.slot);
+
 async function loadPuzzle(opts = {}) {
   if (!S.store || !S.store.puzzleState) return null;
   const before = S.puzzle;
@@ -1233,11 +1326,23 @@ async function loadPuzzle(opts = {}) {
   const pw = puzzleWeeks();
   const seenKey = 'pzSeen_' + (S.store.uid || 'local');
   const seen = LS.get(seenKey, null);
+  let doneWeek = null;
   if (seen === null) LS.set(seenKey, pw.done);
   else {
     const fresh = pw.done.filter((w) => !seen.includes(w));
-    if (fresh.length) { LS.set(seenKey, [...seen, ...fresh]); S.artView = { week: fresh[fresh.length - 1], celebrate: true }; }
+    if (fresh.length) { LS.set(seenKey, [...seen, ...fresh]); doneWeek = fresh[fresh.length - 1]; }
   }
+  // 지난번에 본 뒤로 새로 들어온 조각(그날 첫 조각 자동 놓기 등)이 있으면 축하
+  const knownKey = 'pzKnown_' + (S.store.uid || 'local');
+  const known = LS.get(knownKey, null); const keys = pieceKeys(S.puzzle);
+  const added = known === null ? [] : keys.filter((k) => !known.includes(k));
+  LS.set(knownKey, keys);
+  const openArt = () => { if (doneWeek) { S.artView = { week: doneWeek, celebrate: true }; render(); } };
+  if (added.length) {
+    const last = added.filter((k) => !doneWeek || k.startsWith(doneWeek)).pop() || added[added.length - 1];
+    const [w, sl] = last.split(':');
+    whenAppReady(() => showPieceFx(w, Number(sl), added.length, openArt));
+  } else if (doneWeek) S.artView = { week: doneWeek, celebrate: true };
   if (!opts.quiet && S.screen === 'app' && !typing()) render();
   return { before, after: S.puzzle };
 }
@@ -1249,12 +1354,13 @@ async function placePiece(week, slot) {
     S.puzzle = await S.store.placePiece(week, slot);
     S.puzzleFresh = week + ':' + slot;
     setTimeout(() => { S.puzzleFresh = null; }, 900);
+    LS.set('pzKnown_' + (S.store.uid || 'local'), pieceKeys(S.puzzle));
     const done = Object.keys(slotsOf(week)).length >= 7;
     if (done) {
       const seenKey = 'pzSeen_' + (S.store.uid || 'local');
       LS.set(seenKey, [...LS.get(seenKey, []), week]);
-      setTimeout(() => { S.artView = { week, celebrate: true }; render(); }, 650);
     }
+    showPieceFx(week, slot, 1, done ? () => { S.artView = { week, celebrate: true }; render(); } : null);
   } catch (e) {
     const m = String(e && e.message || e);
     toast(/no_piece/.test(m) ? (week === (S.puzzle && S.puzzle.week) ? '이번 주 그림에는 이번 주에 받은 조각만 놓을 수 있어요.' : '놓을 조각이 없어요.')
@@ -1266,8 +1372,8 @@ async function placePiece(week, slot) {
 }
 
 // 퍼즐 판: 놓인 조각은 그림 조각, 빈 자리는 희미한 그림 위 점선 칸
-function puzzleBoard(week, { mini = false, interactive = false } = {}) {
-  const art = artFor(week); const slots = slotsOf(week);
+function puzzleBoard(week, { mini = false, interactive = false, slots: given = null } = {}) {
+  const art = artFor(week); const slots = given || slotsOf(week);
   const can = interactive && canPlaceIn(week);
   const cur = S.puzzle && week === S.puzzle.week;
   const todayIdx = (new Date().getDay() + 6) % 7;
@@ -1361,12 +1467,38 @@ function viewArt() {
   </div>`;
 }
 
+
+// 그룹: 멤버의 이번 주 퍼즐 (작은 그림) — 누르면 그 사람의 갤러리
+function memberPzData(id) { return (S.boardPuzzles || {})[id] || null; }
+function slotsMap(list) { const o = {}; (list || []).forEach((i) => { o[i] = true; }); return o; }
+function viewMemberPz(m) {
+  const d = memberPzData(m.id); if (!d || !S.art || !S.puzzle) return '';
+  const n = d.slots.length;
+  return `<button class="mpz" data-action="memberArt" data-id="${m.id}" aria-label="${esc(m.name)}님의 명화 퍼즐 ${n}/7, 완성 ${d.done.length}점 보기">
+    <span class="mpz-board">${puzzleBoard(S.puzzle.week, { mini: true, slots: slotsMap(d.slots) })}</span>
+    <span class="mpz-txt num">${n >= 7 ? '🎨' : '🧩'} ${n}/7</span>
+  </button>`;
+}
+function viewMemberArtSheet() {
+  const v = S.memberArt; if (!v) return '';
+  const d = memberPzData(v.id); const r = (boardRows() || []).find((x) => x.id === v.id);
+  const name = r ? r.name : v.name; const n = d ? d.slots.length : 0;
+  const done = d ? d.done.slice().reverse() : [];
+  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="maTitle" data-action="memberArtClose"><div class="modal-card ma-card" data-stop="1">
+    <div class="between" style="width:100%"><h2 id="maTitle" class="title" style="font-size:19px;text-align:left;min-width:0;overflow-wrap:anywhere">${esc(name)}${r && r.me ? ' (나)' : ''}의 명화</h2><button class="iconbtn" data-action="memberArtClose" aria-label="닫기">${ICON.close}</button></div>
+    ${S.puzzle && d ? `<div style="width:100%;display:flex;flex-direction:column;gap:6px;text-align:left"><div class="eyebrow">이번 주 그림 · <span class="num">${n}/7</span></div>${puzzleBoard(S.puzzle.week, { slots: slotsMap(d.slots) })}</div>` : ''}
+    <div style="width:100%;text-align:left;font-weight:600">완성한 그림 <span class="eyebrow">${done.length}점</span></div>
+    ${done.length ? `<div class="pz-gallery" style="width:100%">${done.map((w) => { const a = artFor(w); return a ? `<button class="pz-frame" data-action="artOpen" data-week="${w}" data-who="${esc(name)}"><img src="${a.thumb}" alt="${esc(a.ko)}" loading="lazy"><span class="pz-cap">${esc(a.ko)}</span></button>` : ''; }).join('')}</div>`
+      : `<div class="empty" style="padding:8px">아직 완성한 그림이 없어요.${r && !r.me ? ' 응원을 보내 볼까요?' : ''}</div>`}
+  </div></div>`;
+}
+
 function viewArtModal() {
   const v = S.artView; if (!v) return '';
   const a = artFor(v.week); if (!a) return '';
   return `<div class="modal artview" role="dialog" aria-modal="true" aria-labelledby="artTitle" data-action="artClose">
     <div class="art-card" data-stop="1">
-      ${v.celebrate ? `<div class="art-done">🎉 그림을 완성했어요!</div>` : ''}
+      ${v.celebrate ? `<div class="art-done">🎉 그림을 완성했어요!</div>` : v.who ? `<div class="art-who">${esc(v.who)}님이 완성한 그림</div>` : ''}
       <img class="art-img" style="aspect-ratio:${a.ratio.toFixed(4)}" src="${a.img}" alt="${esc(a.title)} - ${esc(a.artist)}">
       <div class="art-body">
         <div id="artTitle" class="art-title">${esc(a.title)}</div>
@@ -1413,10 +1545,11 @@ function render() {
     if (S.inviteSheet && S.tab === 'group') html += viewInviteSheet();
     if (S.pickTag && !S.timer) html += viewPickTag();
     if (S.timer && S.askStill) html += viewAskStill();
+    if (S.memberArt && S.tab === 'group') html += viewMemberArtSheet();
     if (S.artView && !(S.timer && (S.timerOpen || S.askStill))) html += viewArtModal();
   }
   app.innerHTML = html;
-  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView ? 'hidden' : '';
+  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt ? 'hidden' : '';
 }
 
 function viewLogin() {
@@ -1808,6 +1941,7 @@ async function refreshBoard(manual) {
       try { const c = await S.store.cheerCounts(id); if (id === S.groupId) S.cheerCounts = c; } catch (e2) { S.cheerCounts = {}; }
     }
     await refreshUnread(id);
+    if (S.store.groupPuzzles) { try { await loadArt(); const gp = await S.store.groupPuzzles(id); if (id === S.groupId) S.boardPuzzles = gp; } catch (e) {} }
   } catch (err) { if (manual || !S.board) S.groupError = groupErrorText(err); }
   boardBusy = false;
   if (S.screen === 'app' && !typing() && !S.chat) render();
@@ -1909,7 +2043,7 @@ function viewMember(m, canEdit, first) {
         <span class="mname">${esc(m.name)}</span>
         ${m.me ? '<span class="tagchip">나</span>' : ''}${m.owner ? '<span class="tagchip">방장</span>' : ''}
       </span>
-      <span class="num" style="font-weight:700;flex-shrink:0">${pct}%</span>
+      <span class="row" style="gap:10px;flex-shrink:0">${viewMemberPz(m)}<span class="num" style="font-weight:700">${pct}%</span></span>
     </div>
     ${m.status ? `<div class="bubble">${esc(m.status)}</div>` : m.me ? `<button class="bubble empty" data-action="statusEdit">+ 상태 메시지 쓰기</button>` : ''}
     <div class="track thin" role="img" aria-label="${esc(m.name)} 이번 달 목표의 ${pct}%, 오늘까지 목표 페이스 ${Math.round(m.pace * 100)}%">
@@ -2615,7 +2749,7 @@ document.addEventListener('click', async (e) => {
       render(); toast(first ? `월 ${S.draftGoal}시간, 시작해 볼까요?` : `월 목표를 ${S.draftGoal}시간으로 바꿨어요.`);
       break;
     }
-    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.puzzleWeek = null; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); if (S.tab === 'art') loadPuzzle(); break;
+    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.puzzleWeek = null; S.memberArt = null; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); if (S.tab === 'art') loadPuzzle(); break;
     case 'groupPick': if (S.chat) closeChat(); S.member = null; S.cheersToday = null; S.cheerListFor = null; S.groupId = el.dataset.id; LS.set('group_' + S.store.uid, S.groupId); S.board = null; S.confirmLeave = false; S.groupForm = null; render(); refreshBoard(); break;
     case 'groupForm': S.groupForm = el.dataset.form || null; S.groupError = ''; render(); document.getElementById(S.groupForm === 'join' ? 'joinCode' : 'groupName')?.focus(); break;
     case 'invite': S.inviteSheet = true; render(); break;
@@ -2688,7 +2822,9 @@ document.addEventListener('click', async (e) => {
     case 'celebrateClose': S.celebrate = null; render(); break;
     case 'pzPlace': placePiece(el.dataset.week, Number(el.dataset.slot)); break;
     case 'pzWeek': S.puzzleWeek = el.dataset.week || null; render(); window.scrollTo(0, 0); break;
-    case 'artOpen': S.artView = { week: el.dataset.week, celebrate: false }; render(); break;
+    case 'artOpen': S.artView = { week: el.dataset.week, celebrate: false, who: el.dataset.who || '' }; render(); break;
+    case 'memberArt': S.memberArt = { id: el.dataset.id }; render(); break;
+    case 'memberArtClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.memberArt = null; render(); break;
     case 'artClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.artView = null; S.puzzleWeek = null; render(); break;
     case 'pzMinutes': {
       const m = Number(el.dataset.m);
