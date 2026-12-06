@@ -130,7 +130,7 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .cmp .up { color: var(--accent-ink); font-weight: 700; }
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cal .wd { text-align: center; font-size: 11px; color: var(--muted); padding-bottom: 2px; }
-.cal button { border: 0; border-radius: 10px; min-height: 52px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; background: var(--track); color: var(--fg); font: inherit; cursor: pointer; }
+.cal button { border: 0; border-radius: 10px; min-height: 60px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; background: var(--track); color: var(--fg); font: inherit; cursor: pointer; }
 .cal button .d { font-size: 12px; color: var(--muted); }
 .cal button .t { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.3px; }
 .cal button.part { background: var(--bar-soft); }
@@ -138,14 +138,20 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .cal button.met .d { color: var(--on-accent); opacity: .85; }
 .cal button.today { outline: 2px solid var(--marker); outline-offset: 1px; }
 .cal button:disabled { background: transparent; cursor: default; }
-.cal .blank { min-height: 52px; }
+.cal .blank { min-height: 60px; }
+.stardays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.stardays div { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--track); border-radius: 10px; padding: 6px 0; }
+.stardays div.fut { background: transparent; }
+.stardays .k { font-size: 11px; color: var(--muted); }
+.stardays .v { font-size: 12px; font-weight: 700; min-height: 16px; }
+.cal button .st { font-size: 10px; line-height: 1; letter-spacing: -2px; }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .facts div { display: flex; flex-direction: column; gap: 2px; }
 .facts .k { font-size: 12px; color: var(--muted); }
 .facts .v { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .facts .s { font-size: 12px; color: var(--muted); }
 .mlist { display: flex; flex-direction: column; }
-.mlist button { display: grid; grid-template-columns: 44px 1fr 96px; align-items: center; gap: 10px; border: 0; border-top: 1px solid var(--line); background: transparent; padding: 10px 2px; font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
+.mlist button { display: grid; grid-template-columns: 44px 1fr 110px; align-items: center; gap: 10px; border: 0; border-top: 1px solid var(--line); background: transparent; padding: 10px 2px; font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
 .mlist button:first-child { border-top: 0; }
 .mlist .mt { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
 .mlist .mt i { display: block; height: 100%; background: var(--bar-soft); border-radius: 4px; }
@@ -671,6 +677,7 @@ class LocalStore {
   async avatarEquip(slot, item) { return localAvatar('equip', { slot, item }); }
   async gameStart(level) { return localAvatar('gstart', { level }); }
   async gameFinish(id, first, total, won) { return localAvatar('gfinish', { id, won }); }
+  async starHistory() { return localAvatar('history'); }
   async puzzleGallery() {
     const pcs = LS.get('puzzle', []); const weeks = LS.get('pzWeeks', {});
     return Object.keys(weeks).filter((w) => pcs.filter((p) => p.week === w).length >= 7).sort().map((w) => ({ week: w, ...weeks[w] }));
@@ -740,6 +747,7 @@ class SupaStore {
   async avatarEquip(slot, item) { return this.avRpc('avatar_equip', { p_slot: slot, p_item: item || null }); }
   async gameStart(level) { const { data, error } = await this.db.rpc('game_start', { p_level: level }); if (error) throw error; return data; }
   async gameFinish(id, first, total, won) { return this.avRpc('game_finish', { p_id: id, p_first_try: first, p_total: total, p_won: won }); }
+  async starHistory() { const { data, error } = await this.db.rpc('avatar_star_history'); if (error) throw error; return data; }
   async puzzleGallery() { const { data, error } = await this.db.rpc('puzzle_gallery'); if (error) throw error; return data || []; }
   async groupAvatars(gid) {
     const { data, error } = await this.db.rpc('group_avatars', { p_group: gid }); if (error) throw error;
@@ -911,6 +919,7 @@ const S = {
   statsOff: { week: 0, month: 0, year: 0 }, // 0 = 이번 주/달/해, -1 = 지난
   statSel: null,       // 그래프에서 누른 막대
   histFrom: null,      // 지난 기록을 어디까지 불러왔는지
+  starHist: null,      // 별 기록 { days: {날짜: 별}, spent: [], games: [], at }
   dayCursor: ymd(new Date()),
   adding: false,
   addError: '',
@@ -1091,6 +1100,7 @@ async function loadData() {
   S.profile = profile; S.goals = goals; S.sessions = sessions;
   S.loadedAt = Date.now();
   loadAvatar(); loadAvGallery();
+  if (S.starHist || S.tab === 'stats') loadStarHist(true);
 }
 
 // 초대 링크(?join=코드)로 들어오면 로그인 과정을 거쳐도 남도록 기억해 둠
@@ -1983,7 +1993,7 @@ function localAvatar(op, args = {}) {
     if (c.cls && c.cls !== LS.get('avClass', null)) throw new Error('other_class');
     if (owned.some((o) => o.item === c.id)) throw new Error('already_owned');
     if (earned - spent() < c.price) throw new Error('not_enough_stars');
-    owned.push({ item: c.id, source: 'shop' }); equip[c.slot] = c.id;
+    owned.push({ item: c.id, source: 'shop', d: todayKey }); equip[c.slot] = c.id;
   }
   if (op === 'equip') {
     if (!args.item) delete equip[args.slot];
@@ -1997,10 +2007,17 @@ function localAvatar(op, args = {}) {
   const ticketsNow = () => Math.max(0, Object.keys(days).filter((k) => k >= '2026-12-06').reduce((a, k) => a + piecesOf(k), 0) - games.length);
   if (op === 'gstart') {
     if (ticketsNow() < 1) throw new Error('no_ticket');
-    const id = 'g' + Date.now(); games.push({ id, won: false, done: false }); LS.set('avGames', games);
+    const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: todayKey }); LS.set('avGames', games);
     return { id, tickets: ticketsNow() };
   }
   if (op === 'gfinish') { const gm = games.find((x) => x.id === args.id && !x.done); if (gm) { gm.done = true; gm.won = !!args.won; } LS.set('avGames', games); }
+  if (op === 'history') {
+    return {
+      days: [...new Set([...Object.keys(days), ...Object.keys(ledger)])].sort().map((k) => ({ d: k, s: piecesOf(k) })).filter((x) => x.s > 0),
+      spent: owned.filter((o) => o.source === 'shop').map((o) => ({ d: o.d || todayKey, item: o.item, price: (items.find((c) => c.id === o.item) || {}).price || 0 })).filter((x) => x.price > 0),
+      games: games.map((g) => ({ d: g.d || todayKey, won: !!g.won })),
+    };
+  }
   LS.set('avItems', owned); LS.set('avEquip', equip);
   return {
     tickets: ticketsNow(), gamesWon: games.filter((x) => x.won).length,
@@ -2698,6 +2715,50 @@ function sessionsOfDay(dayKey) {
   return S.sessions.filter((s) => s.start >= d0 && s.start < d0 + 86400000).sort((a, b) => a.start - b.start);
 }
 
+// ---- 별 기록 ----
+async function loadStarHist(force) {
+  if (!S.store || !S.store.starHistory) return;
+  if (!force && S.starHist && Date.now() - S.starHist.at < 60000) return;
+  try {
+    const h = await S.store.starHistory();
+    const days = {}; (h.days || []).forEach((x) => { days[String(x.d).slice(0, 10)] = x.s; });
+    const norm = (l) => (l || []).map((x) => ({ ...x, d: String(x.d).slice(0, 10) }));
+    S.starHist = { days, spent: norm(h.spent), games: norm(h.games), at: Date.now() };
+    if (S.tab === 'stats' && !typing()) render();
+  } catch (e) { /* 별 기능이 아직 서버에 없으면 조용히 넘어감 */ }
+}
+const starsOn = (key) => (S.starHist && S.starHist.days[key]) || 0;
+function starsBetween(fromKey, toKey) { // toKey 미포함
+  const H = S.starHist; if (!H) return { got: 0, days: 0, full: 0, spent: 0, games: 0, won: 0 };
+  let got = 0, days = 0, full = 0;
+  Object.entries(H.days).forEach(([k, n]) => { if (k >= fromKey && k < toKey) { got += n; days++; if (n >= 3) full++; } });
+  const sp = H.spent.filter((x) => x.d >= fromKey && x.d < toKey);
+  const gm = H.games.filter((x) => x.d >= fromKey && x.d < toKey);
+  return { got, days, full, spent: sp.reduce((a, x) => a + x.price, 0), buys: sp, games: gm.length, won: gm.filter((x) => x.won).length };
+}
+const starIcons = (n) => (n ? '⭐'.repeat(Math.min(3, n)) : '');
+function starCard(P) {
+  if (!S.starHist || !S.avatar) return '';
+  const fk = ymd(new Date(P.from)), tk = ymd(new Date(P.to));
+  const B = starsBetween(fk, tk);
+  const A = S.avatar;
+  const name = (id) => { const c = (S.avItems || []).find((x) => x.id === id); return c ? c.ko : id; };
+  // 이 기간 날마다 받은 별 (주: 요일별 칸, 월·연: 생략, 달력·목록에 표시)
+  const week = P.kind === 'week' ? `<div class="stardays">${P.items.map((i) => `<div class="${i.future ? 'fut' : ''}"><span class="k">${i.label}</span><span class="v">${i.future ? '' : starsOn(i.key) ? `⭐${starsOn(i.key)}` : '·'}</span></div>`).join('')}</div>` : '';
+  const maxDays = P.items ? P.items.filter((i) => !i.future && i.key >= PUZZLE_LAUNCH).length : 0;
+  return `<div class="card">
+    <div class="between"><span style="font-weight:600">⭐ 별 기록</span><span class="eyebrow">${esc(P.title)}</span></div>
+    <div class="facts">
+      <div><span class="k">받은 별</span><span class="v">⭐ ${B.got}개</span><span class="s">${B.days}일 동안 받았어요</span></div>
+      <div><span class="k">하루 3개 다 받은 날</span><span class="v">${B.full}일</span><span class="s">${maxDays ? `${maxDays}일 중` : '하루 최대 3개'}</span></div>
+      <div><span class="k">상점에서 쓴 별</span><span class="v">${B.spent}개</span><span class="s">${B.buys.length ? esc(B.buys.slice(-2).map((x) => name(x.item)).join(', ')) + (B.buys.length > 2 ? ` 외 ${B.buys.length - 2}개` : '') : '산 물건 없음'}</span></div>
+      <div><span class="k">단어 게임</span><span class="v">${B.games}판</span><span class="s">${B.games ? `${B.won}판 이겼어요` : '별 1개 = 1판'}</span></div>
+    </div>
+    ${week}
+    <div class="eyebrow" style="font-size:12px">지금까지 받은 별 ${A.starsEarned}개 · 쓴 별 ${A.starsSpent}개 · 남은 별 ${A.stars}개 · 남은 게임 ${A.tickets ?? 0}판</div>
+  </div>`;
+}
+
 // ---- 통계 계산 ----
 const pct = (a, b) => (b > 0 ? Math.floor(a / b * 100) : 0);
 // 막대 위 짧은 표시: 45분 → "45분", 1시간 5분 → "1:05"
@@ -2789,7 +2850,8 @@ function cmpLine(sum, prev, label) {
 }
 function selLine(it, btn) {
   const goalTxt = it.goal ? (it.met ? ' · 목표 달성 ✓' : ` · 목표까지 ${fmtHM(it.goal - it.sec)}`) : '';
-  return `<div class="chartsel" role="status"><span>${esc(it.full)} <b>${fmtHM(it.sec)}</b><span class="muted" style="font-size:13px">${goalTxt}</span></span>${btn}</div>`;
+  const st = it.key && S.starHist && starsOn(it.key) ? ` · ⭐${starsOn(it.key)}` : '';
+  return `<div class="chartsel" role="status"><span>${esc(it.full)} <b>${fmtHM(it.sec)}</b><span class="muted" style="font-size:13px">${goalTxt}${st}</span></span>${btn}</div>`;
 }
 function calHTML(P) {
   const lead = (P.items[0].d.getDay() + 6) % 7; // 월요일 시작
@@ -2797,7 +2859,7 @@ function calHTML(P) {
   for (let k = 0; k < lead; k++) cells.push('<span class="blank"></span>');
   P.items.forEach((i) => {
     const cls = i.future ? '' : i.met ? 'met' : i.sec >= 60 ? 'part' : '';
-    cells.push(`<button class="${cls}${i.today ? ' today' : ''}" ${i.future ? 'disabled' : `data-action="statDay" data-key="${i.key}"`} aria-label="${esc(i.full)} ${i.future ? '' : fmtKo(i.sec)}"><span class="d">${i.d.getDate()}</span>${!i.future && i.sec >= 60 ? `<span class="t">${fmtShort(i.sec)}</span>` : ''}</button>`);
+    cells.push(`<button class="${cls}${i.today ? ' today' : ''}" ${i.future ? 'disabled' : `data-action="statDay" data-key="${i.key}"`} aria-label="${esc(i.full)} ${i.future ? '' : fmtKo(i.sec)}"><span class="d">${i.d.getDate()}</span>${!i.future && i.sec >= 60 ? `<span class="t">${fmtShort(i.sec)}</span>` : ''}${starsOn(i.key) ? `<span class="st" aria-label="별 ${starsOn(i.key)}개">${starIcons(starsOn(i.key))}</span>` : ''}</button>`);
   });
   return `<div class="cal">${['월', '화', '수', '목', '금', '토', '일'].map((w) => `<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>`;
 }
@@ -2865,6 +2927,7 @@ function viewStats() {
       </div>
       <div class="track thin"><div class="fill" style="width:${Math.min(100, sum / dDaily * 100)}%"></div></div>
       <div class="eyebrow" style="font-size:12px">하루 목표 ${fmtHM(dDaily)}의 ${Math.floor(sum / dDaily * 100)}%</div>
+      ${S.starHist && S.avatar && key >= PUZZLE_LAUNCH ? `<div style="font-size:14px">${starsOn(key) ? `이 날 받은 별 ${starIcons(starsOn(key))} ${starsOn(key)}개` : '이 날은 별을 받지 못했어요'}${isToday ? ' <span class="eyebrow">(오늘 기록은 저장할 때마다 바뀌어요)</span>' : ''}</div>` : ''}
     </div>
     <div class="card" style="gap:4px">
       <div class="between" style="margin-bottom:6px"><span style="font-weight:600">기록</span><button class="btn small" data-action="addOpen">+ 직접 추가</button></div>
@@ -2885,7 +2948,8 @@ function viewStats() {
       ${it ? selLine(it, `<button class="btn small" data-action="statDay" data-key="${it.key}">기록 보기</button>`) : ''}
       <div class="legend"><span><i style="background:var(--accent)"></i>하루 목표 달성</span><span><i style="background:var(--bar-soft)"></i>미달성</span><span>막대 위 숫자 = 시간:분</span></div>
     </div>
-    ${factsCard(P)}`;
+    ${factsCard(P)}
+    ${starCard(P)}`;
     tagsFrom = P.from; tagsTo = P.to; tagsTitle = P.title;
   } else if (S.statsRange === 'month') {
     const P = statMonth(S.statsOff.month);
@@ -2901,7 +2965,8 @@ function viewStats() {
       <div class="legend"><span><i style="background:var(--accent)"></i>하루 목표 달성</span><span><i style="background:var(--bar-soft)"></i>조금 했어요</span><span>날짜를 누르면 그날 기록</span></div>
     </div>
     ${P.cur ? paceCard(P) : ''}
-    ${factsCard(P)}`;
+    ${factsCard(P)}
+    ${starCard(P)}`;
     tagsFrom = P.from; tagsTo = P.to; tagsTitle = P.title;
   } else {
     const P = statYear(S.statsOff.year);
@@ -2919,8 +2984,9 @@ function viewStats() {
     </div>
     <div class="card" style="gap:6px">
       <div class="between"><span style="font-weight:600">달별 기록</span><span class="eyebrow">${P.y}년</span></div>
-      <div class="mlist">${P.items.map((i, n) => (i.future || (i.sec < 60 && n < P.items.findIndex((x) => x.sec >= 60)) ? '' : `<button data-action="statMonth" data-i="${n}"><span style="font-weight:600">${i.full}</span><span class="mt"><i class="${i.met ? 'met' : ''}" style="width:${Math.min(100, i.sec / i.goal * 100)}%"></i></span><span class="r">${fmtHM(i.sec)}<small>목표 ${pct(i.sec, i.goal)}%</small></span></button>`)).join('')}</div>
-    </div>`;
+      <div class="mlist">${P.items.map((i, n) => (i.future || (i.sec < 60 && n < P.items.findIndex((x) => x.sec >= 60)) ? '' : `<button data-action="statMonth" data-i="${n}"><span style="font-weight:600">${i.full}</span><span class="mt"><i class="${i.met ? 'met' : ''}" style="width:${Math.min(100, i.sec / i.goal * 100)}%"></i></span><span class="r">${fmtHM(i.sec)}<small>목표 ${pct(i.sec, i.goal)}%${S.starHist && S.avatar && `${P.y}-${pad(n + 1)}` >= PUZZLE_LAUNCH.slice(0, 7) ? ` · ⭐${starsBetween(`${P.y}-${pad(n + 1)}-01`, `${P.y}-${pad(n + 1)}-32`).got}` : ''}</small></span></button>`)).join('')}</div>
+    </div>
+    ${starCard(P)}`;
     tagsFrom = P.from; tagsTo = P.to; tagsTitle = P.title;
   }
 
@@ -3820,7 +3886,7 @@ document.addEventListener('click', async (e) => {
       render(); toast(first ? `월 ${S.draftGoal}시간, 시작해 볼까요?` : `월 목표를 ${S.draftGoal}시간으로 바꿨어요.`);
       break;
     }
-    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.puzzleWeek = null; S.memberArt = null; S.memberAv = null; S.avClassSheet = false; S.avGalleryOpen = false; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); if (S.tab === 'hero') loadAvatar(); break;
+    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.puzzleWeek = null; S.memberArt = null; S.memberAv = null; S.avClassSheet = false; S.avGalleryOpen = false; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); if (S.tab === 'hero') loadAvatar(); if (S.tab === 'stats') { loadStarHist(); if (!S.avatar) loadAvatar(); } break;
     case 'groupPick': if (S.chat) closeChat(); S.member = null; S.cheersToday = null; S.cheerListFor = null; S.groupId = el.dataset.id; LS.set('group_' + S.store.uid, S.groupId); S.board = null; S.confirmLeave = false; S.groupForm = null; render(); refreshBoard(); break;
     case 'groupForm': S.groupForm = el.dataset.form || null; S.groupError = ''; render(); document.getElementById(S.groupForm === 'join' ? 'joinCode' : 'groupName')?.focus(); break;
     case 'invite': S.inviteSheet = true; render(); break;
