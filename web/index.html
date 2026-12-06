@@ -469,6 +469,32 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .av-home-pic { width: 64px; height: 64px; border-radius: 14px; overflow: hidden; flex-shrink: 0; }
 .av-stars { flex-shrink: 0; background: var(--warm-bg); color: var(--warm-fg); border-radius: 999px; padding: 4px 10px; font-weight: 700; font-size: 14px; }
 .av-stars.big { font-size: 16px; padding: 6px 14px; }
+/* 배지 */
+.bd-list { display: flex; flex-direction: column; }
+.bd-row { display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; border: 0; border-top: 1px solid var(--line); background: transparent; padding: 10px 0; font: inherit; color: var(--fg); text-align: left; cursor: pointer; width: 100%; }
+.bd-row:first-child { border-top: 0; }
+.bd-medal { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; background: var(--track); box-shadow: inset 0 0 0 3px var(--line); position: relative; }
+.bd-medal.t1 { background: linear-gradient(145deg, #f3c9a0, #b87333); box-shadow: inset 0 0 0 3px #8a5a2b; }
+.bd-medal.t2 { background: linear-gradient(145deg, #f4f6fa, #a9b3c1); box-shadow: inset 0 0 0 3px #7d8794; }
+.bd-medal.t3 { background: linear-gradient(145deg, #fff1a8, #e0a400); box-shadow: inset 0 0 0 3px #a87b00; }
+.bd-medal.t4 { background: linear-gradient(145deg, #d9f6ff, #6fb4ff 55%, #b78cff); box-shadow: inset 0 0 0 3px #5a6fd6, 0 0 12px rgba(120,160,255,.6); }
+.bd-medal.lock { filter: grayscale(1); opacity: .45; }
+.bd-medal .n { position: absolute; right: -4px; bottom: -4px; background: var(--surface); color: var(--fg); border-radius: 999px; font-size: 10px; font-weight: 800; padding: 1px 5px; box-shadow: 0 0 0 1px var(--line); }
+.bd-name { font-weight: 700; font-size: 15px; }
+.bd-sub { font-size: 12px; color: var(--muted); }
+.bd-bar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; margin-top: 4px; }
+.bd-bar i { display: block; height: 100%; background: var(--accent); }
+.bd-dots { display: flex; gap: 3px; }
+.bd-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--track); }
+.bd-dots i.on { background: var(--accent); }
+.bd-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; padding: 4px 0 12px; }
+.bd-tiers div { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: 12px; }
+.bd-tiers .bd-medal { width: 52px; height: 52px; font-size: 26px; }
+.bd-tiers .got { font-weight: 700; }
+.bd-strip { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.bd-strip .bd-medal { width: 36px; height: 36px; font-size: 18px; }
+.pfx-medal { width: 120px; height: 120px; font-size: 64px; margin: 8px 0; animation: pfxspin 1s ease-out; }
+@keyframes pfxspin { from { transform: rotateY(180deg) scale(.6); } to { transform: none; } }
 .av-titlechip { display: inline-block; background: #26215C; color: #FAC775; border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 700; letter-spacing: .02em; vertical-align: 1px; }
 .av-titlechip.big { font-size: 14px; padding: 3px 10px; align-self: flex-start; }
 .av-hero { align-items: center; gap: 14px; }
@@ -676,7 +702,7 @@ class LocalStore {
   async avatarBuy(item) { return localAvatar('buy', { item }); }
   async avatarEquip(slot, item) { return localAvatar('equip', { slot, item }); }
   async gameStart(level) { return localAvatar('gstart', { level }); }
-  async gameFinish(id, first, total, won) { return localAvatar('gfinish', { id, won }); }
+  async gameFinish(id, first, total, won) { return localAvatar('gfinish', { id, won, first, total }); }
   async starHistory() { return localAvatar('history'); }
   async puzzleGallery() {
     const pcs = LS.get('puzzle', []); const weeks = LS.get('pzWeeks', {});
@@ -751,7 +777,7 @@ class SupaStore {
   async puzzleGallery() { const { data, error } = await this.db.rpc('puzzle_gallery'); if (error) throw error; return data || []; }
   async groupAvatars(gid) {
     const { data, error } = await this.db.rpc('group_avatars', { p_group: gid }); if (error) throw error;
-    const out = {}; (data || []).forEach((r) => { out[r.user_id] = { cls: r.cls, equip: r.equip || {}, level: r.level || 1 }; }); return out;
+    const out = {}; (data || []).forEach((r) => { out[r.user_id] = { cls: r.cls, equip: r.equip || {}, level: r.level || 1, badges: r.badges || null }; }); return out;
   }
   async memberPuzzle(gid, uid) { const { data, error } = await this.db.rpc('member_puzzle', { p_group: gid, p_user: uid }); if (error) throw error; return data; }
   // 방장 전용: 멤버(또는 방장 본인) 기록 보기·추가·수정·삭제. 권한은 서버 함수가 확인
@@ -1335,6 +1361,7 @@ setInterval(() => { if (S.screen === 'app' && S.tab === 'group' && document.visi
    이번 주 그림에는 이번 주 조각만, 지난 그림에는 어떤 조각이든. 다음 주 그림에는 못 놓음.
    서버 모드는 서버 함수(puzzle_state, place_piece)가 같은 규칙으로 계산하고, 체험 모드는 아래 localPuzzle 이 계산. */
 const PUZZLE_LAUNCH = '2026-11-30';
+const CARRY_LAUNCH = '2026-12-07'; // 별 저금통 시작 (12-06에 남은 시간부터 넘어감)
 const PIECE_CHOICES = [30, 40, 50, 60, 90, 120];
 const PIECES_PER_DAY = 3;
 const PZ_DAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -1964,17 +1991,30 @@ function localAvatar(op, args = {}) {
   const todayKey = ymd(new Date());
   const sessions = LS.get('sessions', []);
   const days = {}; let total = 0; const months = {};
+  const allDays = {}; // 배지용: 모든 날 {초, 아침 공부}
   sessions.forEach((s) => {
     total += s.sec; const mk = ymd(new Date(s.start)).slice(0, 7); months[mk] = (months[mk] || 0) + s.sec;
-    if (s.start >= launch) { const k = ymd(new Date(s.start)); if (k <= todayKey) days[k] = (days[k] || 0) + s.sec; }
+    const k = ymd(new Date(s.start)); const h = new Date(s.start).getHours();
+    if (k <= todayKey) { const a = allDays[k] || (allDays[k] = { sec: 0, early: false }); a.sec += s.sec; if (h >= 5 && h < 8) a.early = true; }
+    if (s.start >= launch && k <= todayKey) days[k] = (days[k] || 0) + s.sec;
   });
-  // 이틀 지난 날은 그날 기준으로 확정, 줄지 않음
+  // 날짜별 별 (서버 avatar_star_detail과 같은 규칙: 저금통은 다음 날 하루만, 하루 최대 3개, 확정한 날은 줄지 않음)
   const ledger = LS.get('avStarDays', {});
   const yday = ymd(addDays(new Date(), -1));
-  Object.keys(days).forEach((k) => { if (k < yday && !ledger[k]) ledger[k] = { pm, stars: Math.min(3, Math.floor(days[k] / (pm * 60))) }; });
+  const det = {};
+  { let prevK = null, prevOut = 0;
+    [...new Set([...Object.keys(days), ...Object.keys(ledger)])].sort().forEach((k) => {
+      const sec = days[k] || 0; const L = ledger[k]; const unit = (L ? L.pm : pm) * 60;
+      const cin = k >= CARRY_LAUNCH && prevK === ymd(addDays(new Date(k + 'T00:00:00'), -1)) ? prevOut : 0;
+      const calc = Math.min(3, Math.floor((sec + cin) / unit)); const base = Math.min(3, Math.floor(sec / unit));
+      const st = L ? Math.max(L.stars, calc) : calc;
+      const out = sec > 0 && st < 3 ? Math.max(0, sec + cin - st * unit) : 0;
+      det[k] = { s: st, cin, out, bonus: Math.max(0, calc - base) }; prevK = k; prevOut = out;
+    }); }
+  Object.keys(det).forEach((k) => { if (k < yday && !ledger[k]) ledger[k] = { pm, stars: det[k].s }; });
   LS.set('avStarDays', ledger);
-  const piecesOf = (k) => ledger[k] ? Math.max(ledger[k].stars, Math.min(3, Math.floor((days[k] || 0) / (ledger[k].pm * 60)))) : Math.min(3, Math.floor((days[k] || 0) / (pm * 60)));
-  const earned = [...new Set([...Object.keys(days), ...Object.keys(ledger)])].reduce((a, k) => a + piecesOf(k), 0);
+  const piecesOf = (k) => (det[k] ? det[k].s : 0);
+  const earned = Object.keys(det).reduce((a, k) => a + piecesOf(k), 0);
   const lv = Math.max(LS.get('avMaxLevel', 1), avLevelOf(total)); LS.set('avMaxLevel', lv);
   const goalFor = (mk) => { let g = null; (S.goals || []).forEach((x) => { if (x.month <= mk) g = x; }); return (g || (S.goals || [])[0] || { hours: 100 }).hours; };
   const monthMet = Object.keys(months).some((mk) => months[mk] >= goalFor(mk) * 3600);
@@ -2010,16 +2050,33 @@ function localAvatar(op, args = {}) {
     const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: todayKey }); LS.set('avGames', games);
     return { id, tickets: ticketsNow() };
   }
-  if (op === 'gfinish') { const gm = games.find((x) => x.id === args.id && !x.done); if (gm) { gm.done = true; gm.won = !!args.won; } LS.set('avGames', games); }
+  if (op === 'gfinish') { const gm = games.find((x) => x.id === args.id && !x.done); if (gm) { gm.done = true; gm.won = !!args.won; gm.perfect = !!args.won && args.first >= args.total; } LS.set('avGames', games); }
   if (op === 'history') {
     return {
-      days: [...new Set([...Object.keys(days), ...Object.keys(ledger)])].sort().map((k) => ({ d: k, s: piecesOf(k) })).filter((x) => x.s > 0),
+      days: Object.keys(det).sort().map((k) => ({ d: k, s: det[k].s, c: det[k].cin, b: det[k].bonus })).filter((x) => x.s > 0),
       spent: owned.filter((o) => o.source === 'shop').map((o) => ({ d: o.d || todayKey, item: o.item, price: (items.find((c) => c.id === o.item) || {}).price || 0 })).filter((x) => x.price > 0),
       games: games.map((g) => ({ d: g.d || todayKey, won: !!g.won })),
     };
   }
   LS.set('avItems', owned); LS.set('avEquip', equip);
+  // 배지 숫자 (서버 avatar_badge_stats와 같은 계산)
+  let streakMax = 0, streakNow = 0;
+  { let run = 0, prev = null;
+    Object.keys(allDays).sort().forEach((k) => {
+      if (allDays[k].sec < 600) return;
+      run = prev && prev === ymd(addDays(new Date(k + 'T00:00:00'), -1)) ? run + 1 : 1; prev = k; streakMax = Math.max(streakMax, run);
+    });
+    if (prev && prev >= yday) streakNow = run; }
+  const badgeStats = {
+    totalSec: total, streakMax, streakNow,
+    perfectDays: Object.values(det).filter((d) => d.s >= 3).length, piggy: Object.values(det).filter((d) => d.bonus > 0).length,
+    early: Object.values(allDays).filter((d) => d.early).length,
+    monthsMet: Object.keys(months).filter((mk) => months[mk] >= goalFor(mk) * 3600).length,
+    wins: games.filter((x) => x.won).length, perfectGames: games.filter((x) => x.perfect).length, level: lv,
+  };
+  const yk = ymd(addDays(new Date(), -1));
   return {
+    carryIn: todayKey >= CARRY_LAUNCH && det[yk] ? det[yk].out : 0, carryOut: det[todayKey] ? det[todayKey].out : 0, carryBonus: det[todayKey] ? det[todayKey].bonus : 0, badgeStats,
     tickets: ticketsNow(), gamesWon: games.filter((x) => x.won).length,
     cls: LS.get('avClass', null), equip, owned: owned.map((o) => o.item), level: lv, totalSec: total,
     levelSec: AV_LEVEL_SEC(lv), nextSec: AV_LEVEL_SEC(lv + 1), starsEarned: earned, starsSpent: spent(), stars: Math.max(0, earned - spent()),
@@ -2072,6 +2129,10 @@ function avCelebrate(b, a, { quietStars = false } = {}) {
       q.unshift({ cheer: 'Great job!', title: `⭐ 별 +${n}`, sub: `별 ${a.stars}개 · 상점에서 쓸 수 있어요`, power: 1, preview: a });
     }
   }
+  let nb = badgeNews(a);
+  if (nb[0] && nb[0].summary) { q.push({ cheer: 'Badges!', title: `🏅 배지 ${nb[0].summary}개를 받았어요`, sub: '지금까지 공부한 기록으로 받은 배지예요. 아바타 화면에서 볼 수 있어요', power: 2, preview: a }); nb = []; }
+  nb.slice(0, 3).forEach((b) => q.push({ cheer: 'New Badge!', title: `${b.kind.emoji} ${b.kind.title(b.n)}`, sub: `${b.kind.desc} · 아바타 화면에서 볼 수 있어요`, power: 2, medal: b }));
+  if (nb.length > 3) q.push({ cheer: 'Wow!', title: `🏅 배지 ${nb.length - 3}개 더!`, sub: '아바타 화면의 배지에서 모두 볼 수 있어요', power: 1, preview: a });
   const next = () => { const f = q.shift(); if (f) whenAppReady(() => showAvatarFx(f, next)); };
   next();
 }
@@ -2081,7 +2142,7 @@ function showAvatarFx(f, after) {
   const el = document.createElement('div'); el.className = 'pfx'; el.setAttribute('role', 'status');
   el.innerHTML = `<div class="pfx-card av-fx">
     <div class="pfx-cheer" lang="en">${esc(f.cheer)}</div>
-    <div class="av-fx-pic">${avatarHTML(f.preview, { width: 180, anim: 'Cheer', t: 0.8 })}</div>
+    ${f.medal ? badgeMedal(f.medal.kind, f.medal.i, { cls: 'pfx-medal' }) : `<div class="av-fx-pic">${avatarHTML(f.preview, { width: 180, anim: 'Cheer', t: 0.8 })}</div>`}
     <div class="pfx-title">${esc(f.title)}</div>
     <div class="pfx-sub">${esc(f.sub)}</div>
   </div>`;
@@ -2094,12 +2155,81 @@ function showAvatarFx(f, after) {
   fxTimer = setTimeout(close, f.power > 1 ? 2800 : 2200);
 }
 
+/* 배지: 서버(avatar_badge_stats)가 준 숫자로 앱이 계산. [종류, 숫자 칸, 기준들, 그림, 이름, 단위] */
+const BADGE_KINDS = [
+  { id: 'streak', key: 'streakMax', tiers: [3, 7, 14, 30, 50, 100], emoji: '🔥', name: '연속 공부', unit: '일', title: (n) => `${n}일 연속`, desc: '10분 이상 공부한 날이 이어진 날수' },
+  { id: 'hours', key: 'hours', tiers: [10, 50, 100, 300, 600, 1000, 1200], emoji: '📚', name: '누적 공부', unit: '시간', title: (n) => (n === 1200 ? '1년 목표 1200시간' : `${n}시간 공부`), desc: '지금까지 공부한 시간' },
+  { id: 'perfect', key: 'perfectDays', tiers: [1, 7, 30, 100], emoji: '⭐', name: '별 3개 받은 날', unit: '일', title: (n) => (n === 1 ? '첫 별 3개' : `별 3개 ${n}일`), desc: '하루에 별 3개를 다 받은 날' },
+  { id: 'month', key: 'monthsMet', tiers: [1, 3, 6, 12], emoji: '🏆', name: '한 달 목표 달성', unit: '달', title: (n) => (n === 1 ? '첫 달 목표 달성' : `목표 달성 ${n}달`), desc: '한 달 목표 시간을 채운 달' },
+  { id: 'wins', key: 'wins', tiers: [1, 10, 50, 100], emoji: '⚔️', name: '몬스터 사냥', unit: '마리', title: (n) => (n === 1 ? '첫 사냥 성공' : `몬스터 ${n}마리`), desc: '단어 게임에서 이긴 판' },
+  { id: 'flawless', key: 'perfectGames', tiers: [1, 10], emoji: '💯', name: '실수 없이 승리', unit: '번', title: (n) => (n === 1 ? '완벽한 사냥' : `완벽한 사냥 ${n}번`), desc: '단어 게임을 한 번도 안 틀리고 이긴 판' },
+  { id: 'early', key: 'early', tiers: [5, 30], emoji: '🌅', name: '아침 공부', unit: '번', title: (n) => `아침 공부 ${n}번`, desc: '오전 5~8시에 공부를 시작한 날' },
+  { id: 'piggy', key: 'piggy', tiers: [1, 10], emoji: '🐷', name: '별 저금통', unit: '번', title: (n) => (n === 1 ? '알뜰살뜰' : `저금통 별 ${n}번`), desc: '전날 남은 시간 덕분에 별을 더 받은 날' },
+  { id: 'level', key: 'level', tiers: [10, 30, 50], emoji: '🛡️', name: '레벨', unit: '', title: (n) => `Lv. ${n} 달성`, desc: '아바타 레벨' },
+];
+const badgeVal = (k, st) => (k.key === 'hours' ? Math.floor((st.totalSec || 0) / 3600) : st[k.key] || 0);
+// 단계 색: 동·은·금·다이아 (단계 수에 맞춰 나눔)
+const badgeTier = (k, i) => (i < 0 ? 0 : k.tiers.length <= 2 ? [3, 4][i + (2 - k.tiers.length)] : Math.min(4, 1 + Math.floor((i * 4) / k.tiers.length)));
+function badgeList(st) {
+  const out = []; if (!st) return out;
+  BADGE_KINDS.forEach((k) => { const v = badgeVal(k, st); k.tiers.forEach((n, i) => out.push({ id: `${k.id}${n}`, kind: k, n, i, got: v >= n, v })); });
+  return out;
+}
+const badgeEarned = (st) => badgeList(st).filter((b) => b.got);
+function badgeMedal(k, i, { lock = false, cls = '', n = '' } = {}) {
+  return `<span class="bd-medal t${lock ? 0 : badgeTier(k, i)}${lock ? ' lock' : ''}${cls ? ' ' + cls : ''}" aria-hidden="true">${k.emoji}${n ? `<span class="n">${n}</span>` : ''}</span>`;
+}
+function viewBadges(A) {
+  const st = A.badgeStats; if (!st) return '';
+  const all = badgeList(st); const got = all.filter((b) => b.got).length;
+  const rows = BADGE_KINDS.map((k) => {
+    const v = badgeVal(k, st); const top = k.tiers.reduce((a, n, i) => (v >= n ? i : a), -1);
+    const next = k.tiers[top + 1];
+    const open = S.badgeOpen === k.id;
+    const prevN = top >= 0 ? k.tiers[top] : 0;
+    const prog = next ? Math.max(0, Math.min(100, ((v - prevN) / (next - prevN)) * 100)) : 100;
+    const sub = (k.id === 'streak' ? `지금 ${st.streakNow || 0}일째 · 최고 ` : '') + (next ? `${k.unit ? `${v}${k.unit}` : `Lv. ${v}`} · 다음 ${k.unit ? `${next}${k.unit}` : `Lv. ${next}`}까지 ${next - v}${k.unit || '레벨'}` : '모두 모았어요! 🎉');
+    return `<button class="bd-row" data-action="badgeOpen" data-k="${k.id}" aria-expanded="${open}">
+        ${badgeMedal(k, top, { lock: top < 0, n: top >= 0 ? String(top + 1) : '' })}
+        <span style="min-width:0"><span class="bd-name">${esc(top >= 0 ? k.title(k.tiers[top]) : k.name)}</span><div class="bd-sub">${esc(sub)}</div><div class="bd-bar"><i style="width:${prog.toFixed(0)}%"></i></div></span>
+        <span class="bd-dots" aria-label="${k.tiers.length}단계 중 ${top + 1}단계">${k.tiers.map((_, i) => `<i class="${i <= top ? 'on' : ''}"></i>`).join('')}</span>
+      </button>
+      ${open ? `<div class="bd-tiers">${k.tiers.map((n, i) => `<div>${badgeMedal(k, i, { lock: v < n })}<span class="${v >= n ? 'got' : 'muted'}">${esc(k.title(n))}</span></div>`).join('')}</div><p class="eyebrow" style="margin:-4px 0 10px;font-size:12px">${esc(k.desc)}</p>` : ''}`;
+  }).join('');
+  return `<div class="card" style="gap:6px">
+    <div class="between"><span style="font-weight:700">🏅 배지</span><span class="eyebrow">${got} / ${all.length}개</span></div>
+    <div class="bd-list">${rows}</div>
+  </div>`;
+}
+// 새로 받은 배지 축하. 처음에는 지금까지 받은 걸 조용히 기억만 함
+function badgeNews(A) {
+  if (!A || !A.badgeStats) return [];
+  const key = 'badgeSeen_' + ((S.store && S.store.uid) || 'local');
+  const now = badgeEarned(A.badgeStats).map((b) => b.id);
+  const seen = LS.get(key, null);
+  LS.set(key, [...new Set([...(seen || []), ...now])]);
+  if (!seen) return now.length ? [{ summary: now.length }] : []; // 처음: 지금까지 받은 배지를 한 번에 알려 줌
+  return badgeEarned(A.badgeStats).filter((b) => !seen.includes(b.id));
+}
+
 /* 화면 */
 function avStarLine(A) {
   const unit = A.pieceMinutes * 60;
   if (A.todayStars >= A.dailyMax) return `오늘 받을 수 있는 별 ${A.dailyMax}개를 다 받았어요. 내일 또 만나요!`;
-  const next = Math.ceil((unit - (A.todaySec % unit)) / 60) * 60;
-  return A.todayStars ? `오늘 별 ${A.todayStars}개를 받았어요. ${fmtKo(next)} 더 공부하면 하나 더!` : `${fmtKo(next)} 더 공부하면 오늘의 첫 별을 받아요.`;
+  const cin = A.carryIn || 0;
+  const next = Math.ceil((unit - ((A.todaySec + cin) % unit)) / 60) * 60;
+  const pig = cin >= 60 ? ` (🐷 어제 남은 ${fmtKo(Math.floor(cin / 60) * 60)} 포함)` : '';
+  return A.todayStars ? `오늘 별 ${A.todayStars}개를 받았어요. ${fmtKo(next)} 더 공부하면 하나 더!${pig}` : `${fmtKo(next)} 더 공부하면 오늘의 첫 별을 받아요.${pig}`;
+}
+// 별 저금통 안내 (아바타 화면)
+function avPiggyLine(A) {
+  if (A.carryIn == null) return '';
+  const cin = A.carryIn || 0, cout = A.carryOut || 0;
+  const parts = [];
+  if (cin >= 60) parts.push(A.carryBonus ? `어제 남은 ${fmtKo(Math.floor(cin / 60) * 60)} 덕분에 별 ${A.carryBonus}개를 더 받았어요` : `어제 남은 ${fmtKo(Math.floor(cin / 60) * 60)}이 오늘 별에 더해지고 있어요`);
+  if (A.todayStars < A.dailyMax && cout >= 60) parts.push(`오늘 남은 ${fmtKo(Math.floor(cout / 60) * 60)}은 내일 공부하면 내일 별에 더해져요`);
+  if (!parts.length) parts.push(A.todayStars >= A.dailyMax ? '오늘은 별을 다 받아서 넘길 시간이 없어요' : '별이 되지 못한 시간은 다음 날 하루 동안 저금통에 남아요');
+  return `<div class="pz-today" style="font-size:13px">🐷 ${esc(parts.join(' · '))}</div>`;
 }
 function avLevelBar(A) {
   const pct = Math.max(0, Math.min(100, ((A.totalSec - A.levelSec) / Math.max(1, A.nextSec - A.levelSec)) * 100));
@@ -2172,10 +2302,12 @@ function viewHero() {
         <div class="between"><span style="font-weight:700;font-size:18px">Lv. ${A.level} ${esc(c.ko)}</span><span class="eyebrow">${esc(c.weapons[tier])}</span></div>
         ${avLevelBar(A)}
         <div class="pz-today">${esc(avStarLine(A))}</div>
+        ${avPiggyLine(A)}
       </div>
       <button class="btn small" data-action="avClassOpen">캐릭터 바꾸기</button>
     </div>
     ${viewGameCard()}
+    ${viewBadges(A)}
     <div class="card" style="gap:12px">
       <div class="between"><span style="font-weight:700">옷장과 상점</span><span class="eyebrow">별 ${A.stars}개</span></div>
       <div class="pz-chips" role="tablist">${AV_SLOTS.map(([id, ko]) => `<button class="chip" role="tab" data-action="avSlot" data-slot="${id}" aria-pressed="${id === slot}">${ko}</button>`).join('')}</div>
@@ -2183,7 +2315,7 @@ function viewHero() {
     </div>
     ${minutes}
     ${gallery}
-    <p class="notice">${ICON.info}<span>레벨은 지금까지 공부한 시간으로 올라가고 내려가지 않아요(Lv. 10 강철, Lv. 30 황금, Lv. 50 전설 무기).${A.manualCounts === false ? ' 직접 추가한 기록은 별·레벨에 들어가지 않아요(방장이 넣은 기록은 인정).' : ''} 공부 ${fmtKo(A.pieceMinutes * 60)}마다 별 1개(하루 최대 ${A.dailyMax}개)를 받아 상점에서 써요. 🔒 아이템은 목표를 이루면 저절로 받아요.${A.canSetMinutes ? '' : ' 별 기준 시간은 방장이 정해요.'}</span></p>
+    <p class="notice">${ICON.info}<span>레벨은 지금까지 공부한 시간으로 올라가고 내려가지 않아요(Lv. 10 강철, Lv. 30 황금, Lv. 50 전설 무기).${A.manualCounts === false ? ' 직접 추가한 기록은 별·레벨에 들어가지 않아요(방장이 넣은 기록은 인정).' : ''} 공부 ${fmtKo(A.pieceMinutes * 60)}마다 별 1개(하루 최대 ${A.dailyMax}개)를 받아 상점에서 써요. 별이 되지 못한 시간은 🐷 저금통에 남아 다음 날 하루 동안 더해져요(하루를 쉬면 비워지고, 별 ${A.dailyMax}개를 다 받은 날은 넘기지 않아요). 🔒 아이템은 목표를 이루면 저절로 받아요.${A.canSetMinutes ? '' : ' 별 기준 시간은 방장이 정해요.'}</span></p>
   </div>`;
 }
 
@@ -2200,6 +2332,11 @@ function viewMemberAvSheet() {
     ${t ? `<div class="av-titlechip big" lang="en">${esc(t.en)}</div>` : ''}
     <div style="font-weight:700;font-size:18px">Lv. ${a.level} ${esc(c.ko)}</div>
     <div class="eyebrow">${esc(c.weapons[avTier(a.level)])}</div>
+    ${a.badges ? (() => {
+      const tops = BADGE_KINDS.map((k) => { const v = badgeVal(k, a.badges); const i = k.tiers.reduce((x, n, j) => (v >= n ? j : x), -1); return i >= 0 ? { k, i } : null; }).filter(Boolean);
+      const n = badgeEarned(a.badges).length;
+      return `<div style="font-weight:700;margin-top:6px">🏅 배지 ${n}개</div>${tops.length ? `<div class="bd-strip">${tops.map((x) => `<span title="${esc(x.k.title(x.k.tiers[x.i]))}">${badgeMedal(x.k, x.i)}</span>`).join('')}</div><div class="eyebrow" style="font-size:12px;text-align:center">${esc(tops.map((x) => x.k.title(x.k.tiers[x.i])).join(' · '))}</div>` : '<div class="eyebrow">아직 받은 배지가 없어요</div>'}${a.badges.streakNow ? `<div class="eyebrow">🔥 지금 ${a.badges.streakNow}일 연속 공부 중</div>` : ''}`;
+    })() : ''}
   </div></div>`;
 }
 function viewGalleryAvSheet() {
@@ -2624,7 +2761,7 @@ function bonusLine() {
 function timerStarLine() {
   const A = S.avatar; const t = S.timer; if (!A || !t) return '';
   const unit = A.pieceMinutes * 60;
-  const run = liveSec(); const sec = A.todaySec + run + (isBonusTag(t.tag) ? bonusFor(t.tag, run) : 0);
+  const run = liveSec(); const sec = A.todaySec + (A.carryIn || 0) + run + (isBonusTag(t.tag) ? bonusFor(t.tag, run) : 0);
   const have = Math.min(A.dailyMax, Math.floor(sec / unit));
   if (have >= A.dailyMax) return `⭐ 오늘 별 ${A.dailyMax}개를 다 모았어요!`;
   const left = unit - (sec % unit);
@@ -2721,20 +2858,20 @@ async function loadStarHist(force) {
   if (!force && S.starHist && Date.now() - S.starHist.at < 60000) return;
   try {
     const h = await S.store.starHistory();
-    const days = {}; (h.days || []).forEach((x) => { days[String(x.d).slice(0, 10)] = x.s; });
+    const days = {}; const carry = {}; (h.days || []).forEach((x) => { const k = String(x.d).slice(0, 10); days[k] = x.s; if (x.c || x.b) carry[k] = { c: x.c || 0, b: x.b || 0 }; });
     const norm = (l) => (l || []).map((x) => ({ ...x, d: String(x.d).slice(0, 10) }));
-    S.starHist = { days, spent: norm(h.spent), games: norm(h.games), at: Date.now() };
+    S.starHist = { days, carry, spent: norm(h.spent), games: norm(h.games), at: Date.now() };
     if (S.tab === 'stats' && !typing()) render();
   } catch (e) { /* 별 기능이 아직 서버에 없으면 조용히 넘어감 */ }
 }
 const starsOn = (key) => (S.starHist && S.starHist.days[key]) || 0;
 function starsBetween(fromKey, toKey) { // toKey 미포함
   const H = S.starHist; if (!H) return { got: 0, days: 0, full: 0, spent: 0, games: 0, won: 0 };
-  let got = 0, days = 0, full = 0;
-  Object.entries(H.days).forEach(([k, n]) => { if (k >= fromKey && k < toKey) { got += n; days++; if (n >= 3) full++; } });
+  let got = 0, days = 0, full = 0, pig = 0;
+  Object.entries(H.days).forEach(([k, n]) => { if (k >= fromKey && k < toKey) { got += n; days++; if (n >= 3) full++; pig += ((H.carry || {})[k] || {}).b || 0; } });
   const sp = H.spent.filter((x) => x.d >= fromKey && x.d < toKey);
   const gm = H.games.filter((x) => x.d >= fromKey && x.d < toKey);
-  return { got, days, full, spent: sp.reduce((a, x) => a + x.price, 0), buys: sp, games: gm.length, won: gm.filter((x) => x.won).length };
+  return { got, days, full, pig, spent: sp.reduce((a, x) => a + x.price, 0), buys: sp, games: gm.length, won: gm.filter((x) => x.won).length };
 }
 const starIcons = (n) => (n ? '⭐'.repeat(Math.min(3, n)) : '');
 function starCard(P) {
@@ -2749,7 +2886,7 @@ function starCard(P) {
   return `<div class="card">
     <div class="between"><span style="font-weight:600">⭐ 별 기록</span><span class="eyebrow">${esc(P.title)}</span></div>
     <div class="facts">
-      <div><span class="k">받은 별</span><span class="v">⭐ ${B.got}개</span><span class="s">${B.days}일 동안 받았어요</span></div>
+      <div><span class="k">받은 별</span><span class="v">⭐ ${B.got}개</span><span class="s">${B.days}일 동안${B.pig ? ` · 🐷 저금통 덕분 ${B.pig}개` : ' 받았어요'}</span></div>
       <div><span class="k">하루 3개 다 받은 날</span><span class="v">${B.full}일</span><span class="s">${maxDays ? `${maxDays}일 중` : '하루 최대 3개'}</span></div>
       <div><span class="k">상점에서 쓴 별</span><span class="v">${B.spent}개</span><span class="s">${B.buys.length ? esc(B.buys.slice(-2).map((x) => name(x.item)).join(', ')) + (B.buys.length > 2 ? ` 외 ${B.buys.length - 2}개` : '') : '산 물건 없음'}</span></div>
       <div><span class="k">단어 게임</span><span class="v">${B.games}판</span><span class="s">${B.games ? `${B.won}판 이겼어요` : '별 1개 = 1판'}</span></div>
@@ -2927,7 +3064,7 @@ function viewStats() {
       </div>
       <div class="track thin"><div class="fill" style="width:${Math.min(100, sum / dDaily * 100)}%"></div></div>
       <div class="eyebrow" style="font-size:12px">하루 목표 ${fmtHM(dDaily)}의 ${Math.floor(sum / dDaily * 100)}%</div>
-      ${S.starHist && S.avatar && key >= PUZZLE_LAUNCH ? `<div style="font-size:14px">${starsOn(key) ? `이 날 받은 별 ${starIcons(starsOn(key))} ${starsOn(key)}개` : '이 날은 별을 받지 못했어요'}${isToday ? ' <span class="eyebrow">(오늘 기록은 저장할 때마다 바뀌어요)</span>' : ''}</div>` : ''}
+      ${S.starHist && S.avatar && key >= PUZZLE_LAUNCH ? `<div style="font-size:14px">${starsOn(key) ? `이 날 받은 별 ${starIcons(starsOn(key))} ${starsOn(key)}개${(S.starHist.carry || {})[key] && S.starHist.carry[key].c >= 60 ? ` <span class="eyebrow">(🐷 전날 남은 ${fmtKo(Math.floor(S.starHist.carry[key].c / 60) * 60)} 포함${S.starHist.carry[key].b ? `, 덕분에 +${S.starHist.carry[key].b}개` : ''})</span>` : ''}` : '이 날은 별을 받지 못했어요'}${isToday ? ' <span class="eyebrow">(오늘 기록은 저장할 때마다 바뀌어요)</span>' : ''}</div>` : ''}
     </div>
     <div class="card" style="gap:4px">
       <div class="between" style="margin-bottom:6px"><span style="font-weight:600">기록</span><button class="btn small" data-action="addOpen">+ 직접 추가</button></div>
@@ -3994,6 +4131,7 @@ document.addEventListener('click', async (e) => {
     case 'avClassOpen': S.avClassSheet = true; render(); break;
     case 'avClassClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.avClassSheet = false; render(); break;
     case 'avSlot': S.avSlot = el.dataset.slot; render(); break;
+    case 'badgeOpen': S.badgeOpen = S.badgeOpen === el.dataset.k ? null : el.dataset.k; render(); break;
     case 'avBuy': {
       const it = avItem(el.dataset.item); if (!it || !S.avatar) break;
       if (S.avatar.stars < it.price) { toast(`별이 ${it.price - S.avatar.stars}개 더 필요해요. 공부해서 모아 봐요!`); break; }
