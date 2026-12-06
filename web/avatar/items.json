@@ -1,0 +1,371 @@
+[
+ {
+  "id": "bg_night",
+  "slot": "bg",
+  "ko": "별밤",
+  "en": "a starry night",
+  "price": 0,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "bg_forest",
+  "slot": "bg",
+  "ko": "어둠의 숲",
+  "en": "a dark forest",
+  "price": 4,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "bg_desert",
+  "slot": "bg",
+  "ko": "황금 사막",
+  "en": "a golden desert",
+  "price": 5,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "bg_castle",
+  "slot": "bg",
+  "ko": "마왕의 성",
+  "en": "a dark castle",
+  "price": 6,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "bg_ocean",
+  "slot": "bg",
+  "ko": "폭풍의 바다",
+  "en": "a stormy ocean",
+  "price": 6,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "bg_snow",
+  "slot": "bg",
+  "ko": "얼음 산맥",
+  "en": "icy mountains",
+  "price": 6,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "bg_volcano",
+  "slot": "bg",
+  "ko": "불의 화산",
+  "en": "a fire volcano",
+  "price": 8,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "bg_space",
+  "slot": "bg",
+  "ko": "우주 너머",
+  "en": "outer space",
+  "price": 12,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "cape_crimson",
+  "slot": "cape",
+  "ko": "진홍 망토",
+  "en": "a crimson cape",
+  "price": 5,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "cape_royal",
+  "slot": "cape",
+  "ko": "왕실 망토",
+  "en": "a royal blue cape",
+  "price": 5,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "cape_emerald",
+  "slot": "cape",
+  "ko": "에메랄드 망토",
+  "en": "an emerald cape",
+  "price": 5,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "cape_violet",
+  "slot": "cape",
+  "ko": "보랏빛 망토",
+  "en": "a violet cape",
+  "price": 6,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "cape_shadow",
+  "slot": "cape",
+  "ko": "그림자 망토",
+  "en": "a shadow cape",
+  "price": 7,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "cape_gold",
+  "slot": "cape",
+  "ko": "황금 망토",
+  "en": "a golden cape",
+  "price": null,
+  "unlock": "lv20",
+  "unlockKo": "레벨 20 달성 보상"
+ },
+ {
+  "id": "pet_slime",
+  "slot": "pet",
+  "ko": "슬라임",
+  "en": "a slime",
+  "price": 4,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "pet_owl",
+  "slot": "pet",
+  "ko": "지혜의 부엉이",
+  "en": "a wise owl",
+  "price": 6,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "pet_ghost",
+  "slot": "pet",
+  "ko": "꼬마 유령",
+  "en": "a little ghost",
+  "price": 6,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "pet_wolf",
+  "slot": "pet",
+  "ko": "아기 늑대",
+  "en": "a wolf pup",
+  "price": 7,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "pet_firedragon",
+  "slot": "pet",
+  "ko": "아기 화염룡",
+  "en": "a baby fire dragon",
+  "price": 8,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "pet_icedragon",
+  "slot": "pet",
+  "ko": "아기 얼음룡",
+  "en": "a baby ice dragon",
+  "price": 8,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "pet_golem",
+  "slot": "pet",
+  "ko": "돌 골렘",
+  "en": "a stone golem",
+  "price": 10,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "pet_phoenix",
+  "slot": "pet",
+  "ko": "불사조",
+  "en": "a phoenix",
+  "price": null,
+  "unlock": "h100",
+  "unlockKo": "누적 100시간 공부 보상"
+ },
+ {
+  "id": "fx_sparkle",
+  "slot": "fx",
+  "ko": "반짝임",
+  "en": "sparkles",
+  "price": 6,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "fx_flame",
+  "slot": "fx",
+  "ko": "불꽃",
+  "en": "flames",
+  "price": 9,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "fx_lightning",
+  "slot": "fx",
+  "ko": "번개",
+  "en": "lightning",
+  "price": 9,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "fx_frost",
+  "slot": "fx",
+  "ko": "서리",
+  "en": "frost",
+  "price": 9,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "fx_aura",
+  "slot": "fx",
+  "ko": "전설의 오라",
+  "en": "a legendary aura",
+  "price": null,
+  "unlock": "month",
+  "unlockKo": "한 달 목표 달성 보상"
+ },
+ {
+  "id": "dye_default",
+  "slot": "dye",
+  "ko": "기본 색",
+  "en": "the default color",
+  "price": 0,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "dye_shadow",
+  "slot": "dye",
+  "ko": "어둠 염색",
+  "en": "shadow dye",
+  "price": 6,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "dye_flame",
+  "slot": "dye",
+  "ko": "불꽃 염색",
+  "en": "flame dye",
+  "price": 6,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "dye_frost",
+  "slot": "dye",
+  "ko": "얼음 염색",
+  "en": "frost dye",
+  "price": 6,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "dye_forest",
+  "slot": "dye",
+  "ko": "숲 염색",
+  "en": "forest dye",
+  "price": 6,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "dye_gold",
+  "slot": "dye",
+  "ko": "황금 염색",
+  "en": "gold dye",
+  "price": 10,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "title_wordhunter",
+  "slot": "title",
+  "ko": "단어 사냥꾼",
+  "en": "Word Hunter",
+  "price": 3,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "title_bookknight",
+  "slot": "title",
+  "ko": "책의 기사",
+  "en": "Book Knight",
+  "price": 3,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "title_nightowl",
+  "slot": "title",
+  "ko": "밤의 부엉이",
+  "en": "Night Owl",
+  "price": 3,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "title_brave",
+  "slot": "title",
+  "ko": "용감한 학습자",
+  "en": "Brave Learner",
+  "price": 3,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "title_spelling",
+  "slot": "title",
+  "ko": "철자 마법사",
+  "en": "Spelling Wizard",
+  "price": 4,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "title_story",
+  "slot": "title",
+  "ko": "이야기의 달인",
+  "en": "Story Master",
+  "price": 5,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "title_grammar",
+  "slot": "title",
+  "ko": "문법 수호자",
+  "en": "Grammar Guardian",
+  "price": 5,
+  "unlock": null,
+  "unlockKo": null
+ },
+ {
+  "id": "title_legend",
+  "slot": "title",
+  "ko": "전설",
+  "en": "Legend",
+  "price": null,
+  "unlock": "lv50",
+  "unlockKo": "레벨 50 달성 보상"
+ }
+]
