@@ -115,6 +115,43 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .chart .bar { flex: 1; min-width: 0; border-radius: 6px 6px 0 0; background: var(--bar-soft); }
 .chart .bar.met { background: var(--accent); }
 .chart .bar.today { outline: 2px solid var(--marker); outline-offset: 2px; }
+.chart button.bar { border: 0; padding: 0; position: relative; cursor: pointer; font: inherit; color: inherit; }
+.chart button.bar::after { content: ''; position: absolute; left: -3px; right: -3px; top: -200px; bottom: 0; } /* 낮은 막대도 누르기 쉽게 */
+.chart .bar.sel { background: var(--accent-ink); }
+.chart .bar .bv { position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 600; color: var(--fg); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.chart .bar.zero .bv { color: var(--muted); font-weight: 500; }
+.chart .bar.zero { min-height: 2px; }
+.chartsel { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.chartsel b { font-variant-numeric: tabular-nums; }
+.chartsel .btn { flex-shrink: 0; }
+.pnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pnav .mid { text-align: center; flex: 1; min-width: 0; }
+.cmp { font-size: 13px; color: var(--muted); }
+.cmp .up { color: var(--accent-ink); font-weight: 700; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal .wd { text-align: center; font-size: 11px; color: var(--muted); padding-bottom: 2px; }
+.cal button { border: 0; border-radius: 10px; min-height: 52px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; background: var(--track); color: var(--fg); font: inherit; cursor: pointer; }
+.cal button .d { font-size: 12px; color: var(--muted); }
+.cal button .t { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.3px; }
+.cal button.part { background: var(--bar-soft); }
+.cal button.met { background: var(--accent); color: var(--on-accent); }
+.cal button.met .d { color: var(--on-accent); opacity: .85; }
+.cal button.today { outline: 2px solid var(--marker); outline-offset: 1px; }
+.cal button:disabled { background: transparent; cursor: default; }
+.cal .blank { min-height: 52px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.facts div { display: flex; flex-direction: column; gap: 2px; }
+.facts .k { font-size: 12px; color: var(--muted); }
+.facts .v { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.facts .s { font-size: 12px; color: var(--muted); }
+.mlist { display: flex; flex-direction: column; }
+.mlist button { display: grid; grid-template-columns: 44px 1fr 96px; align-items: center; gap: 10px; border: 0; border-top: 1px solid var(--line); background: transparent; padding: 10px 2px; font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
+.mlist button:first-child { border-top: 0; }
+.mlist .mt { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.mlist .mt i { display: block; height: 100%; background: var(--bar-soft); border-radius: 4px; }
+.mlist .mt i.met { background: var(--accent); }
+.mlist .r { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; text-align: right; }
+.mlist .r small { display: block; font-weight: 500; color: var(--muted); font-size: 11px; }
 .chart .goal { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--muted); pointer-events: none; }
 .chart .goal span { position: absolute; right: 0; bottom: 3px; font-size: 11px; color: var(--muted); background: var(--surface); padding: 0 4px; }
 .xlabels { display: flex; gap: var(--gap, 8px); }
@@ -871,6 +908,9 @@ const S = {
   timerOpen: true,
   confirmCancel: false,
   statsRange: 'week',
+  statsOff: { week: 0, month: 0, year: 0 }, // 0 = 이번 주/달/해, -1 = 지난
+  statSel: null,       // 그래프에서 누른 막대
+  histFrom: null,      // 지난 기록을 어디까지 불러왔는지
   dayCursor: ymd(new Date()),
   adding: false,
   addError: '',
@@ -1044,8 +1084,9 @@ function timerCheer(today, dailySec) {
 const startKey = () => (S.store && S.store.uid ? 'startedOn_' + S.store.uid : 'startedOn');
 async function loadData() {
   const now = new Date();
-  const from = Math.min(new Date(now.getFullYear(), 0, 1).getTime(), addDays(dayStart(now), -40).getTime());
+  const from = Math.min(new Date(now.getFullYear(), 0, 1).getTime(), addDays(dayStart(now), -40).getTime(), S.histFrom || Infinity);
   const to = new Date(now.getFullYear() + 1, 0, 1).getTime();
+  S.histFrom = from;
   const [profile, goals, sessions] = await Promise.all([S.store.getProfile(), S.store.getGoals(), S.store.listSessions(from, to)]);
   S.profile = profile; S.goals = goals; S.sessions = sessions;
   S.loadedAt = Date.now();
@@ -2612,10 +2653,13 @@ function barsHTML(items, goalSec, opts = {}) {
   const max = Math.max(goalSec || 0, ...items.map((i) => i.sec), 1) * 1.15;
   const gap = opts.gap ?? 8;
   const goalLine = goalSec ? `<div class="goal" style="bottom:${(goalSec / max * 100).toFixed(2)}%"><span>${opts.goalLabel}</span></div>` : '';
-  const bars = items.map((i) => {
+  const bars = items.map((i, n) => {
     const h = i.sec / max * 100;
     const met = i.met ?? (goalSec && i.sec >= goalSec);
-    return `<div class="bar${met ? ' met' : ''}${i.today ? ' today' : ''}" style="height:${h.toFixed(2)}%" title="${esc(i.full)} ${fmtHM(i.sec)}"></div>`;
+    const cls = `bar${met ? ' met' : ''}${i.today ? ' today' : ''}${opts.sel === n ? ' sel' : ''}${i.sec ? '' : ' zero'}`;
+    const v = opts.values && !i.future ? `<span class="bv">${esc(opts.values(i))}</span>` : '';
+    if (!opts.action || i.future) return `<div class="${cls}" style="height:${h.toFixed(2)}%" title="${esc(i.full)} ${fmtHM(i.sec)}">${v}</div>`;
+    return `<button class="${cls}" style="height:${h.toFixed(2)}%" data-action="${opts.action}" data-i="${n}" aria-label="${esc(i.full)} ${fmtKo(i.sec)}" aria-pressed="${opts.sel === n}">${v}</button>`;
   }).join('');
   const labels = items.map((i) => `<span class="${i.today ? 'on' : ''}">${esc(i.label)}</span>`).join('');
   const summary = items.map((i) => `${i.full} ${fmtKo(i.sec)}`).join(', ');
@@ -2654,10 +2698,159 @@ function sessionsOfDay(dayKey) {
   return S.sessions.filter((s) => s.start >= d0 && s.start < d0 + 86400000).sort((a, b) => a.start - b.start);
 }
 
+// ---- 통계 계산 ----
+const pct = (a, b) => (b > 0 ? Math.floor(a / b * 100) : 0);
+// 막대 위 짧은 표시: 45분 → "45분", 1시간 5분 → "1:05"
+function fmtShort(sec) { const m = Math.floor(sec / 60); return m < 60 ? `${m}분` : `${Math.floor(m / 60)}:${pad(m % 60)}`; }
+const dayGoal = (d) => goalFor(ymKey(d)) * 3600 / daysInMonth(d.getFullYear(), d.getMonth());
+// 이전 버튼은 처음 쓰기 시작한 날(모르면 2025년 1월)까지만
+function statMinFrom() {
+  const st = S.startedOn ? new Date(S.startedOn.slice(0, 10) + 'T00:00:00').getTime() : new Date(2025, 0, 1).getTime();
+  return S.sessions.reduce((a, x) => Math.min(a, x.start), st);
+}
+function dayItems(from, n) {
+  const now = new Date(); const t0 = dayStart(now).getTime();
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const d = addDays(from, k); const f = d.getTime();
+    const future = f > t0;
+    const sec = future ? 0 : total(f, f + 86400000);
+    const goal = dayGoal(d);
+    out.push({ key: ymd(d), d, sec, goal, future, today: f === t0, met: sec >= goal, label: WEEKDAYS[d.getDay()], full: `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})` });
+  }
+  return out;
+}
+// 이번 주(월~일)에서 off주 앞/뒤
+function statWeek(off) {
+  const t0 = dayStart(new Date());
+  const mon = addDays(t0, -((t0.getDay() + 6) % 7) + off * 7);
+  const items = dayItems(mon, 7);
+  const sun = addDays(mon, 6);
+  const past = items.filter((i) => !i.future);
+  const sum = past.reduce((a, i) => a + i.sec, 0);
+  // 지난주와 비교: 이번 주라면 같은 요일까지만
+  const pm = addDays(mon, -7);
+  const prev = total(pm.getTime(), addDays(pm, past.length).getTime());
+  return {
+    kind: 'week', items, sum, prev, cur: off === 0, from: mon.getTime(), to: addDays(mon, 7).getTime(),
+    goal: items.reduce((a, i) => a + i.goal, 0), daily: dayGoal(t0 < sun ? t0 : sun),
+    title: off === 0 ? '이번 주' : off === -1 ? '지난주' : `${-off}주 전`,
+    sub: `${mon.getMonth() + 1}/${mon.getDate()} – ${sun.getMonth() + 1}/${sun.getDate()}`,
+    prevLabel: off === 0 ? '지난주 같은 요일까지' : '그 전 주',
+  };
+}
+function statMonth(off) {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth() + off;
+  const first = new Date(y, m, 1); const D = daysInMonth(first.getFullYear(), first.getMonth());
+  const items = dayItems(first, D);
+  const past = items.filter((i) => !i.future);
+  const sum = past.reduce((a, i) => a + i.sec, 0);
+  const pf = new Date(first.getFullYear(), first.getMonth() - 1, 1);
+  const pD = daysInMonth(pf.getFullYear(), pf.getMonth());
+  const prevTo = off === 0 ? new Date(pf.getFullYear(), pf.getMonth(), Math.min(pD, past.length) + 1) : first;
+  const prev = total(pf.getTime(), prevTo.getTime());
+  const mi = off === 0 ? monthInfo(now) : null;
+  return {
+    kind: 'month', items, sum, prev, cur: off === 0, mi, y: first.getFullYear(), m: first.getMonth(), from: first.getTime(), to: new Date(first.getFullYear(), first.getMonth() + 1, 1).getTime(),
+    goal: mi ? mi.goalSec : goalFor(ymKey(first)) * 3600, daily: dayGoal(first),
+    title: `${first.getFullYear() !== now.getFullYear() ? first.getFullYear() + '년 ' : ''}${first.getMonth() + 1}월`,
+    sub: off === 0 ? '이번 달' : off === -1 ? '지난달' : '',
+    prevLabel: off === 0 ? '지난달 같은 날짜까지' : '그 전 달',
+  };
+}
+function statYear(off) {
+  const now = new Date(); const y = now.getFullYear() + off;
+  const items = [];
+  let sum = 0, goal = 0;
+  for (let m = 0; m < 12; m++) {
+    const f = new Date(y, m, 1).getTime(), to = new Date(y, m + 1, 1).getTime();
+    const future = f > now.getTime();
+    const g = goalFor(`${y}-${pad(m + 1)}`) * 3600;
+    const sec = future ? 0 : total(f, to); sum += sec; goal += g;
+    items.push({ label: `${m + 1}`, full: `${m + 1}월`, sec, goal: g, future, today: off === 0 && m === now.getMonth(), met: sec >= g, m });
+  }
+  const prev = total(new Date(y - 1, 0, 1).getTime(), off === 0 ? new Date(y - 1, now.getMonth(), now.getDate() + 1).getTime() : new Date(y, 0, 1).getTime());
+  return { kind: 'year', items, sum, goal, prev, y, cur: off === 0, from: new Date(y, 0, 1).getTime(), to: new Date(y + 1, 0, 1).getTime(), title: `${y}년`, prevLabel: off === 0 ? '작년 같은 날짜까지' : '그 전 해' };
+}
+function periodNav(kind, title, sub, canNext, canPrev) {
+  return `<div class="pnav">
+    <button class="iconbtn" data-action="statMove" data-k="${kind}" data-d="-1" aria-label="이전" ${canPrev ? '' : 'disabled'}>${ICON.left}</button>
+    <div class="mid"><div style="font-weight:700">${esc(title)}</div>${sub ? `<div class="eyebrow">${esc(sub)}</div>` : ''}</div>
+    <button class="iconbtn" data-action="statMove" data-k="${kind}" data-d="1" aria-label="다음" ${canNext ? '' : 'disabled'}>${ICON.right}</button>
+  </div>`;
+}
+function cmpLine(sum, prev, label) {
+  if (!prev && !sum) return '';
+  if (!prev) return `<div class="cmp">${esc(label)}: 기록 없음</div>`;
+  const d = sum - prev;
+  if (Math.abs(d) < 60) return `<div class="cmp">${esc(label)}과 같아요</div>`;
+  return `<div class="cmp">${esc(label)}보다 ${d > 0 ? `<span class="up">▲ ${fmtHM(d)} 더</span>` : `▼ ${fmtHM(-d)} 덜`}</div>`;
+}
+function selLine(it, btn) {
+  const goalTxt = it.goal ? (it.met ? ' · 목표 달성 ✓' : ` · 목표까지 ${fmtHM(it.goal - it.sec)}`) : '';
+  return `<div class="chartsel" role="status"><span>${esc(it.full)} <b>${fmtHM(it.sec)}</b><span class="muted" style="font-size:13px">${goalTxt}</span></span>${btn}</div>`;
+}
+function calHTML(P) {
+  const lead = (P.items[0].d.getDay() + 6) % 7; // 월요일 시작
+  const cells = [];
+  for (let k = 0; k < lead; k++) cells.push('<span class="blank"></span>');
+  P.items.forEach((i) => {
+    const cls = i.future ? '' : i.met ? 'met' : i.sec >= 60 ? 'part' : '';
+    cells.push(`<button class="${cls}${i.today ? ' today' : ''}" ${i.future ? 'disabled' : `data-action="statDay" data-key="${i.key}"`} aria-label="${esc(i.full)} ${i.future ? '' : fmtKo(i.sec)}"><span class="d">${i.d.getDate()}</span>${!i.future && i.sec >= 60 ? `<span class="t">${fmtShort(i.sec)}</span>` : ''}</button>`);
+  });
+  return `<div class="cal">${['월', '화', '수', '목', '금', '토', '일'].map((w) => `<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>`;
+}
+function factsCard(P) {
+  const past = P.items.filter((i) => !i.future);
+  if (!past.length) return '';
+  const studied = past.filter((i) => i.sec >= 60);
+  const met = past.filter((i) => i.met).length;
+  const best = past.reduce((a, i) => (i.sec > a.sec ? i : a), past[0]);
+  // 가장 긴 연속 공부 일수 (이 기간 안)
+  let run = 0, longest = 0; past.forEach((i) => { run = i.sec >= 60 ? run + 1 : 0; longest = Math.max(longest, run); });
+  const avg = P.sum / past.length;
+  return `<div class="card">
+    <div class="between"><span style="font-weight:600">한눈에 보기</span><span class="eyebrow">${esc(P.title)}</span></div>
+    <div class="facts">
+      <div><span class="k">공부한 날</span><span class="v">${studied.length}일</span><span class="s">${past.length}일 중</span></div>
+      <div><span class="k">하루 목표 달성</span><span class="v">${met}일</span><span class="s">달성률 ${pct(met, past.length)}%</span></div>
+      <div><span class="k">하루 평균</span><span class="v">${fmtHM(avg)}</span><span class="s">공부한 날만 ${fmtHM(studied.length ? P.sum / studied.length : 0)}</span></div>
+      <div><span class="k">가장 많이 한 날</span><span class="v">${best.sec >= 60 ? fmtHM(best.sec) : '-'}</span><span class="s">${best.sec >= 60 ? esc(best.full) : '기록 없음'}</span></div>
+      <div><span class="k">최장 연속</span><span class="v">${longest}일</span><span class="s">이 기간 안에서</span></div>
+      <div><span class="k">지금 연속</span><span class="v">${streak()}일</span><span class="s">오늘까지</span></div>
+    </div>
+  </div>`;
+}
+function paceCard(P) {
+  const mi = P.mi; const remain = mi.goalSec - mi.done;
+  const perDay = remain / mi.daysLeft;
+  const proj = mi.done / Math.max(1, mi.day - mi.sd + 1) * (mi.D - mi.sd + 1); // 지금 속도로 가면 이번 달 예상
+  return `<div class="card">
+    <div class="between"><span style="font-weight:600">이번 달 목표까지</span><span class="eyebrow">오늘 포함 ${mi.daysLeft}일 남음</span></div>
+    ${remain <= 0
+      ? `<div style="font-size:15px">🎉 이번 달 목표를 이미 달성했어요! 지금까지 ${fmtHM(mi.done)}.</div>`
+      : `<div style="font-size:15px">남은 시간 <b class="num">${fmtHM(remain)}</b> · 하루 <b class="num">${fmtHM(perDay)}</b>씩 하면 달성해요.</div>`}
+    <div class="eyebrow">지금 속도라면 이번 달 약 ${fmtHM(proj)} (${pct(proj, mi.goalSec)}%) · 계획보다 ${mi.diff >= 0 ? `${fmtHM(mi.diff)} 앞서 있어요` : `${fmtHM(-mi.diff)} 뒤처져 있어요`}</div>
+  </div>`;
+}
+// 지난 기간으로 가면 그때 기록을 더 불러옴
+async function ensureHistory(fromMs) {
+  if (!S.store || !S.histFrom || fromMs >= S.histFrom) return;
+  const to = S.histFrom;
+  try {
+    const more = await S.store.listSessions(fromMs, to);
+    const ids = new Set(S.sessions.map((x) => x.id));
+    S.sessions = S.sessions.concat(more.filter((x) => !ids.has(x.id)));
+    S.histFrom = fromMs; render();
+  } catch (e) { toast('지난 기록을 불러오지 못했어요.'); }
+}
+
 function viewStats() {
   const now = new Date(); const t0 = dayStart(now);
   const mi = monthInfo(now);
   let body = '';
+  let tagsFrom = 0, tagsTo = 0, tagsTitle = '';
   if (S.statsRange === 'day') {
     const key = S.dayCursor; const list = sessionsOfDay(key);
     const d = new Date(key + 'T00:00:00');
@@ -2679,62 +2872,59 @@ function viewStats() {
       ${list.length ? list.map(sessionRow).join('') : `<div class="empty">이 날은 기록이 없어요.<br>타이머를 깜빡했다면 직접 추가할 수 있어요.</div>`}
     </div>`;
   } else if (S.statsRange === 'week') {
-    const items = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = addDays(t0, -i); const f = d.getTime();
-      const dd = goalFor(ymKey(d)) * 3600 / daysInMonth(d.getFullYear(), d.getMonth());
-      const sec = total(f, f + 86400000);
-      items.push({ label: i === 0 ? '오늘' : WEEKDAYS[d.getDay()], full: `${d.getMonth() + 1}월 ${d.getDate()}일`, sec, today: i === 0, met: sec >= dd });
-    }
-    const sum = items.reduce((a, i) => a + i.sec, 0);
-    const weekGoal = mi.dailySec * 7;
-    const first = addDays(t0, -6);
+    const P = statWeek(S.statsOff.week);
+    const sel = S.statSel ?? P.items.findIndex((i) => i.today);
+    const it = P.items[sel];
     body = `<div class="card">
+      ${periodNav('week', P.title, P.sub, S.statsOff.week < 0, P.from > statMinFrom())}
       <div class="between" style="align-items:flex-end">
-        <div><div class="eyebrow">최근 7일 · ${first.getMonth() + 1}/${first.getDate()} – ${now.getMonth() + 1}/${now.getDate()}</div><div class="num" style="font-size:28px;font-weight:700">${fmtHM(sum)}</div></div>
-        <span class="badge">주 목표의 ${Math.floor(sum / weekGoal * 100)}%</span>
+        <div><div class="num" style="font-size:28px;font-weight:700">${fmtHM(P.sum)}</div>${cmpLine(P.sum, P.prev, P.prevLabel)}</div>
+        <span class="badge">주 목표의 ${pct(P.sum, P.goal)}%</span>
       </div>
-      ${barsHTML(items, mi.dailySec, { goalLabel: `하루 목표 ${fmtHM(mi.dailySec)}` })}
-      <div class="legend"><span><i style="background:var(--accent)"></i>하루 목표 달성</span><span><i style="background:var(--bar-soft)"></i>미달성</span></div>
-    </div>`;
+      <div style="padding-top:14px">${barsHTML(P.items, P.daily, { goalLabel: `하루 목표 ${fmtHM(P.daily)}`, action: 'statBar', sel, values: (i) => (i.sec ? fmtShort(i.sec) : '0') })}</div>
+      ${it ? selLine(it, `<button class="btn small" data-action="statDay" data-key="${it.key}">기록 보기</button>`) : ''}
+      <div class="legend"><span><i style="background:var(--accent)"></i>하루 목표 달성</span><span><i style="background:var(--bar-soft)"></i>미달성</span><span>막대 위 숫자 = 시간:분</span></div>
+    </div>
+    ${factsCard(P)}`;
+    tagsFrom = P.from; tagsTo = P.to; tagsTitle = P.title;
   } else if (S.statsRange === 'month') {
-    const items = [];
-    for (let day = 1; day <= mi.D; day++) {
-      const d = new Date(mi.y, mi.m, day); const f = d.getTime();
-      const sec = day <= mi.day ? total(f, f + 86400000) : 0;
-      items.push({ label: day === 1 || day % 5 === 0 ? String(day) : '', full: `${mi.m + 1}월 ${day}일`, sec, today: day === mi.day });
-    }
-    const active = items.filter((i) => i.sec >= 60).length;
+    const P = statMonth(S.statsOff.month);
     body = `<div class="card">
+      ${periodNav('month', P.title, P.sub, S.statsOff.month < 0, P.from > statMinFrom())}
       <div class="between" style="align-items:flex-end">
-        <div><div class="eyebrow">${mi.m + 1}월 누적</div><div class="num" style="font-size:28px;font-weight:700">${fmtHM(mi.done)}</div></div>
-        <span class="badge">목표의 ${Math.floor(mi.done / mi.goalSec * 100)}%</span>
+        <div><div class="num" style="font-size:28px;font-weight:700">${fmtHM(P.sum)}</div>${cmpLine(P.sum, P.prev, P.prevLabel)}</div>
+        <span class="badge">목표의 ${pct(P.sum, P.goal)}%</span>
       </div>
-      ${barsHTML(items, mi.dailySec, { gap: 3, goalLabel: `하루 ${fmtHM(mi.dailySec)}` })}
-      <div class="eyebrow">공부한 날 ${active}일 · 하루 평균 ${fmtHM(mi.done / mi.day)}</div>
-    </div>`;
+      <div class="track thin"><div class="fill" style="width:${Math.min(100, P.sum / P.goal * 100)}%"></div></div>
+      <div class="eyebrow" style="font-size:12px">목표 ${fmtHM(P.goal)} · 하루 목표 ${fmtHM(P.daily)}</div>
+      ${calHTML(P)}
+      <div class="legend"><span><i style="background:var(--accent)"></i>하루 목표 달성</span><span><i style="background:var(--bar-soft)"></i>조금 했어요</span><span>날짜를 누르면 그날 기록</span></div>
+    </div>
+    ${P.cur ? paceCard(P) : ''}
+    ${factsCard(P)}`;
+    tagsFrom = P.from; tagsTo = P.to; tagsTitle = P.title;
   } else {
-    const items = [];
-    let sum = 0;
-    for (let m = 0; m < 12; m++) {
-      const f = new Date(mi.y, m, 1).getTime(), to = new Date(mi.y, m + 1, 1).getTime();
-      const sec = m <= mi.m ? total(f, to) : 0; sum += sec;
-      items.push({ label: `${m + 1}`, full: `${m + 1}월`, sec, today: m === mi.m, met: sec >= goalFor(`${mi.y}-${pad(m + 1)}`) * 3600 });
-    }
+    const P = statYear(S.statsOff.year);
+    const sel = S.statSel ?? (P.cur ? new Date().getMonth() : 11);
+    const it = P.items[sel];
     body = `<div class="card">
+      ${periodNav('year', P.title, '', S.statsOff.year < 0, P.from > statMinFrom())}
       <div class="between" style="align-items:flex-end">
-        <div><div class="eyebrow">${mi.y}년 누적</div><div class="num" style="font-size:28px;font-weight:700">${fmtBig(sum)}</div></div>
-        <span class="badge">${fmtHours(mi.G * 12)}시간의 ${Math.floor(sum / (mi.goalSec * 12) * 100)}%</span>
+        <div><div class="num" style="font-size:28px;font-weight:700">${fmtBig(P.sum)}</div>${cmpLine(P.sum, P.prev, P.prevLabel)}</div>
+        <span class="badge">${fmtHM(P.goal)}의 ${pct(P.sum, P.goal)}%</span>
       </div>
-      ${barsHTML(items, mi.goalSec, { gap: 6, goalLabel: `월 ${fmtHours(mi.G)}시간` })}
-      <div class="legend"><span><i style="background:var(--accent)"></i>그달 목표 달성</span><span><i style="background:var(--bar-soft)"></i>미달성</span></div>
+      <div style="padding-top:14px">${barsHTML(P.items, 0, { gap: 6, action: 'statBar', sel, values: (i) => (i.sec ? String(Math.floor(i.sec / 3600)) : '') })}</div>
+      ${it ? selLine(it, `<button class="btn small" data-action="statMonth" data-i="${sel}">자세히</button>`) : ''}
+      <div class="legend"><span><i style="background:var(--accent)"></i>그달 목표 달성</span><span><i style="background:var(--bar-soft)"></i>미달성</span><span>막대 위 숫자 = 시간</span></div>
+    </div>
+    <div class="card" style="gap:6px">
+      <div class="between"><span style="font-weight:600">달별 기록</span><span class="eyebrow">${P.y}년</span></div>
+      <div class="mlist">${P.items.map((i, n) => (i.future || (i.sec < 60 && n < P.items.findIndex((x) => x.sec >= 60)) ? '' : `<button data-action="statMonth" data-i="${n}"><span style="font-weight:600">${i.full}</span><span class="mt"><i class="${i.met ? 'met' : ''}" style="width:${Math.min(100, i.sec / i.goal * 100)}%"></i></span><span class="r">${fmtHM(i.sec)}<small>목표 ${pct(i.sec, i.goal)}%</small></span></button>`)).join('')}</div>
     </div>`;
+    tagsFrom = P.from; tagsTo = P.to; tagsTitle = P.title;
   }
 
-  let tags = '';
-  if (S.statsRange === 'week') tags = tagCard(addDays(t0, -6).getTime(), t0.getTime() + 86400000, '최근 7일');
-  else if (S.statsRange === 'month') tags = tagCard(new Date(mi.y, mi.m, 1).getTime(), new Date(mi.y, mi.m + 1, 1).getTime(), `${mi.m + 1}월`);
-  else if (S.statsRange === 'year') tags = tagCard(new Date(mi.y, 0, 1).getTime(), new Date(mi.y + 1, 0, 1).getTime(), `${mi.y}년`);
+  const tags = tagsFrom ? tagCard(tagsFrom, tagsTo, tagsTitle) : '';
   let yearSec = 0;
   { const f = new Date(mi.y, 0, 1).getTime(), to = new Date(mi.y + 1, 0, 1).getTime(); yearSec = total(f, to); }
   const summary = S.statsRange === 'day' ? '' : `<div class="grid2">
@@ -3688,7 +3878,18 @@ document.addEventListener('click', async (e) => {
     case 'cancelAsk': S.confirmCancel = true; render(); break;
     case 'cancelNo': S.confirmCancel = false; render(); break;
     case 'cancelYes': cancelTimer(); break;
-    case 'range': S.statsRange = el.dataset.range; S.adding = false; S.confirmDelete = null; render(); break;
+    case 'range': S.statsRange = el.dataset.range; S.statSel = null; S.adding = false; S.confirmDelete = null; render(); break;
+    case 'statBar': { const i = Number(el.dataset.i); S.statSel = i; render(); break; }
+    case 'statMove': {
+      const k = el.dataset.k; const o = S.statsOff[k] + Number(el.dataset.d); if (o > 0) break;
+      S.statsOff[k] = o; S.statSel = null; render();
+      const now = new Date();
+      const from = k === 'week' ? addDays(dayStart(now), -((now.getDay() + 6) % 7) + o * 7 - 7) : k === 'month' ? new Date(now.getFullYear(), now.getMonth() + o - 1, 1) : new Date(now.getFullYear() + o - 1, 0, 1);
+      ensureHistory(from.getTime());
+      break;
+    }
+    case 'statDay': S.dayCursor = el.dataset.key; S.statsRange = 'day'; S.statSel = null; S.adding = false; render(); window.scrollTo(0, 0); break;
+    case 'statMonth': { const now = new Date(); const y = now.getFullYear() + S.statsOff.year; S.statsOff.month = (y - now.getFullYear()) * 12 + Number(el.dataset.i) - now.getMonth(); S.statsRange = 'month'; S.statSel = null; render(); window.scrollTo(0, 0); break; }
     case 'dayMove': { const d = addDays(new Date(S.dayCursor + 'T00:00:00'), Number(el.dataset.d)); if (d <= new Date()) { S.dayCursor = ymd(d); S.adding = false; render(); } break; }
     case 'addOpen': S.adding = true; S.addError = ''; render(); document.getElementById('addStart')?.focus(); break;
     case 'addClose': S.adding = false; render(); break;
