@@ -1685,10 +1685,10 @@ function viewMemberPuzzle(m) {
    보상 아이템: 레벨 20·50, 누적 100시간, 한 달 목표 달성 때 자동으로 받음.
    서버 모드는 서버 함수(avatar_state 등)가 계산하고, 체험 모드는 localAvatar 가 같은 규칙으로 계산. */
 const AV_CLASSES = [
-  { id: 'knight', ko: '용사', en: 'Knight', desc: '무거운 갑옷과 검으로 앞장서는 전사', weapons: ['나무 검', '강철 검', '황금 검', '전설의 검'] },
-  { id: 'wizard', ko: '마법사', en: 'Wizard', desc: '지팡이와 수정 구슬로 마법을 쓰는 현자', weapons: ['나무 지팡이', '수정 지팡이', '황금 지팡이', '전설의 지팡이'] },
-  { id: 'monster', ko: '몬스터', en: 'Monster', desc: '뿔과 도끼를 가진 힘센 괴수', weapons: ['돌도끼', '강철 도끼', '황금 도끼', '전설의 도끼'] },
-  { id: 'archer', ko: '궁수', en: 'Archer', desc: '두건을 쓰고 먼 곳을 노리는 사냥꾼', weapons: ['나무 활', '강철 활', '황금 활', '전설의 활'] },
+  { id: 'knight', ko: '용사', en: 'Knight', desc: '무거운 갑옷과 검으로 앞장서는 전사', weapons: ['나무 검', '강철 검과 방패', '황금 대검과 문장 방패', '전설의 대검'] },
+  { id: 'wizard', ko: '마법사', en: 'Wizard', desc: '지팡이와 수정 구슬로 마법을 쓰는 현자', weapons: ['나무 지팡이', '수정 지팡이와 마법서', '황금 지팡이와 펼친 마법서', '전설의 지팡이'] },
+  { id: 'monster', ko: '몬스터', en: 'Monster', desc: '뿔과 도끼를 가진 힘센 괴수', weapons: ['돌도끼', '강철 도끼', '황금 도끼와 큰 방패', '전설의 도끼'] },
+  { id: 'archer', ko: '궁수', en: 'Archer', desc: '두건을 쓰고 먼 곳을 노리는 사냥꾼', weapons: ['나무 석궁', '강철 큰 석궁', '황금 석궁과 단검', '전설의 석궁'] },
 ];
 const AV_SLOTS = [['head', '머리'], ['weapon', '무기'], ['cape', '망토'], ['pet', '펫'], ['bg', '배경'], ['fx', '효과'], ['dye', '염색'], ['title', '칭호']];
 // 받침에 따라 을/를 고르기

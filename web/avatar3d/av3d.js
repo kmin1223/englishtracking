@@ -12,22 +12,26 @@ const load = (cls) => (models[cls] = models[cls] || loader.loadAsync(BASE + cls 
 // 캐릭터별 부품 이름
 const PARTS = {
   knight: { weapons: ['1H_Sword', '2H_Sword', '1H_Sword_Offhand', 'Round_Shield', 'Badge_Shield', 'Rectangle_Shield', 'Spike_Shield'],
-    tiers: [['1H_Sword'], ['1H_Sword', 'Round_Shield'], ['1H_Sword', 'Badge_Shield'], ['2H_Sword']], main: ['1H_Sword', '2H_Sword'],
+    tiers: [['1H_Sword'], ['1H_Sword', 'Round_Shield'], ['2H_Sword', 'Badge_Shield'], ['2H_Sword', 'Spike_Shield']], main: ['1H_Sword', '2H_Sword'], idle: '2H_Melee_Idle',
+    scale: { '1H_Sword': 1.7, '2H_Sword': 1.45, Round_Shield: 1.35, Badge_Shield: 1.35, Spike_Shield: 1.35 },
     cape: 'Knight_Cape', capeDefault: false, head: 'Knight_Head', gear: 'Knight_Helmet', dye: ['Knight_Body', 'Knight_ArmLeft', 'Knight_ArmRight', 'Knight_LegLeft', 'Knight_LegRight', 'Knight_Helmet'] },
   wizard: { weapons: ['1H_Wand', '2H_Staff', 'Spellbook', 'Spellbook_open'],
-    tiers: [['1H_Wand'], ['2H_Staff'], ['2H_Staff', 'Spellbook'], ['2H_Staff', 'Spellbook_open']], main: ['1H_Wand', '2H_Staff'],
+    tiers: [['2H_Staff'], ['2H_Staff', 'Spellbook'], ['2H_Staff', 'Spellbook_open'], ['2H_Staff', 'Spellbook_open']], main: ['2H_Staff'], orb: '2H_Staff', idle: '2H_Melee_Idle',
+    scale: { '2H_Staff': 1.4, Spellbook: 1.5, Spellbook_open: 1.5 },
     cape: 'Mage_Cape', capeDefault: false, head: 'Mage_Head', gear: 'Mage_Hat', dye: ['Mage_Body', 'Mage_ArmLeft', 'Mage_ArmRight', 'Mage_LegLeft', 'Mage_LegRight'] },
   archer: { weapons: ['Knife', 'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Throwable'],
-    tiers: [['Knife'], ['1H_Crossbow'], ['2H_Crossbow'], ['2H_Crossbow', 'Knife_Offhand']], main: ['Knife', '1H_Crossbow', '2H_Crossbow'],
+    tiers: [['1H_Crossbow'], ['2H_Crossbow'], ['2H_Crossbow', 'Knife_Offhand'], ['2H_Crossbow', 'Knife_Offhand']], main: ['1H_Crossbow', '2H_Crossbow'],
+    scale: { '1H_Crossbow': 1.8, '2H_Crossbow': 1.6, Knife_Offhand: 1.7 },
     cape: 'Rogue_Cape', capeDefault: false, head: 'Rogue_Head_Hooded', gear: null, dye: ['Rogue_Body', 'Rogue_ArmLeft', 'Rogue_ArmRight', 'Rogue_LegLeft', 'Rogue_LegRight'] },
-  monster: { weapons: ['Skeleton_Axe'], tiers: [['Skeleton_Axe'], ['Skeleton_Axe'], ['Skeleton_Axe'], ['Skeleton_Axe']], main: ['Skeleton_Axe'],
+  monster: { weapons: ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], tiers: [['Skeleton_Axe'], ['Skeleton_Axe'], ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], ['Skeleton_Axe', 'Skeleton_Shield_Large_A']], main: ['Skeleton_Axe'], idle: '2H_Melee_Idle',
+    scale: { Skeleton_Axe: 1.5, Skeleton_Shield_Large_A: 1.2 },
     cape: 'Skeleton_Warrior_Cloak', capeDefault: true, head: 'Skeleton_Warrior_Head', gear: 'Skeleton_Warrior_Helmet', dye: ['Skeleton_Warrior_Body', 'Skeleton_Warrior_LegLeft', 'Skeleton_Warrior_LegRight', 'Skeleton_Warrior_Helmet'] },
   enemy_minion: { weapons: ['Skeleton_Blade'], tiers: [['Skeleton_Blade'], ['Skeleton_Blade'], ['Skeleton_Blade'], ['Skeleton_Blade']], main: [], cape: null, head: 'Skeleton_Minion_Head', gear: null, dye: [], idle: 'Idle_Combat' },
   enemy_rogue: { weapons: ['Skeleton_Crossbow'], tiers: [['Skeleton_Crossbow'], ['Skeleton_Crossbow'], ['Skeleton_Crossbow'], ['Skeleton_Crossbow']], main: [], cape: null, head: 'Skeleton_Rogue_Head', gear: null, dye: [], idle: 'Idle_Combat' },
   enemy_mage: { weapons: ['Skeleton_Staff'], tiers: [['Skeleton_Staff'], ['Skeleton_Staff'], ['Skeleton_Staff'], ['Skeleton_Staff']], main: [], cape: null, head: 'Skeleton_Mage_Hat', gear: null, dye: [], idle: 'Idle_Combat' },
 };
-const TIER = [{ c: 0xb07a4a }, { c: 0xffffff }, { c: 0xffc94a, e: 0x6a4200, ei: 0.35 }, { c: 0xffd76a, e: 0xffa000, ei: 0.9 }];
-const SKIN = { weapon_flame: { c: 0xff7a5a, e: 0xff3300, ei: 0.9 }, weapon_frost: { c: 0xb8dcff, e: 0x3a8cff, ei: 0.8 }, weapon_shadow: { c: 0x8a78ff, e: 0x3b1fb8, ei: 0.9 }, weapon_star: { c: 0xffffff, e: 0xffe08a, ei: 1.1 } };
+const TIER = [{ c: 0xb07a4a }, { c: 0xffffff }, { c: 0xffc94a, e: 0x6a4200, ei: 0.35, glow: 0xffc94a, gi: 0.25 }, { c: 0xffd76a, e: 0xffa000, ei: 0.9, glow: 0xffb000, gi: 0.55, light: true }];
+const SKIN = { weapon_flame: { c: 0xff7a5a, e: 0xff3300, ei: 0.9, glow: 0xff5a20, gi: 0.5, light: true }, weapon_frost: { c: 0xb8dcff, e: 0x3a8cff, ei: 0.8, glow: 0x6fb4ff, gi: 0.5, light: true }, weapon_shadow: { c: 0x8a78ff, e: 0x3b1fb8, ei: 0.9, glow: 0x7a5cff, gi: 0.5, light: true }, weapon_star: { c: 0xffffff, e: 0xffe08a, ei: 1.1, glow: 0xfff2b0, gi: 0.6, light: true } };
 const DYE = { dye_shadow: 0x6e6e7e, dye_flame: 0xff9a8a, dye_frost: 0x9cc4ff, dye_forest: 0xa6e094, dye_gold: 0xffd98a };
 const CAPE = { cape_crimson: 0xd24a4a, cape_royal: 0x3d7be0, cape_emerald: 0x2fb08a, cape_violet: 0x7f6be8, cape_shadow: 0x4a4a55, cape_gold: 0xffc23a };
 const HAT = { head_w_hat: 0x3a3a8c, head_w_starhat: 0x3d78e0 };
@@ -97,7 +101,33 @@ async function build(look) {
   const show = new Set(P.tiers[tier]);
   P.weapons.forEach((w) => { if (byName[w]) byName[w].visible = show.has(w); });
   const skin = SKIN[look.weapon]; const T = skin || TIER[tier];
-  P.main.forEach((w) => { if (byName[w] && byName[w].visible) byName[w].traverse((o) => { if (o.isMesh) tint(o, T.c, T.e, T.ei); }); });
+  // 무기를 크게 (손잡이 기준으로 키움)
+  Object.entries(P.scale || {}).forEach(([n, k]) => { if (byName[n]) byName[n].scale.multiplyScalar(k); });
+  P.main.forEach((w) => {
+    const node = byName[w]; if (!node || !node.visible) return;
+    node.traverse((o) => { if (o.isMesh) tint(o, T.c, T.e, T.ei); });
+    if (T.glow) { // 빛나는 테두리
+      const meshes = []; node.traverse((o) => { if (o.isMesh && !o.userData.glow) meshes.push(o); });
+      meshes.forEach((o) => {
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        const c = o.geometry.boundingSphere.center; const k = 1.12;
+        const shell = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: T.glow, transparent: true, opacity: T.gi, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false }));
+        shell.userData.glow = true; shell.scale.setScalar(k); shell.position.copy(c).multiplyScalar(1 - k); o.add(shell);
+      });
+    }
+  });
+  root.updateMatrixWorld(true);
+  // 지팡이 끝 수정 구슬, 높은 단계는 빛을 냄
+  if (P.orb && byName[P.orb] && byName[P.orb].visible) {
+    const st = byName[P.orb]; const bb = new THREE.Box3().setFromObject(st); const top = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.max.y, (bb.min.z + bb.max.z) / 2);
+    const sz = (bb.max.y - bb.min.y) * 0.09;
+    const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(sz, 1), new THREE.MeshStandardMaterial({ color: T.glow || 0x7fc8ff, emissive: T.glow || 0x3a8cff, emissiveIntensity: tier >= 2 || skin ? 1.2 : 0.6, roughness: 0.2 }));
+    orb.position.copy(top); root.add(orb); orb.updateMatrixWorld(true); st.attach(orb);
+  }
+  if (T.light) {
+    const w = P.main.map((n) => byName[n]).find((n) => n && n.visible);
+    if (w) { const L = new THREE.PointLight(T.glow, 3, 2.5); w.add(L); }
+  }
   if (byName[P.cape]) {
     const c = CAPE[look.cape];
     byName[P.cape].visible = P.capeDefault || !!c;
@@ -108,7 +138,7 @@ async function build(look) {
   // 애니메이션 자세
   const mixer = new THREE.AnimationMixer(root);
   const pick = (n) => gltf.animations.find((a) => a.name === n);
-  const clip = pick(look.anim || P.idle || (tier >= 3 && look.cls === 'knight' ? '2H_Melee_Idle' : 'Idle')) || pick(P.idle || 'Idle');
+  const clip = pick(look.anim || P.idle || 'Idle') || pick(P.idle || 'Idle') || pick('Idle');
   const action = clip ? mixer.clipAction(clip) : null;
   if (action) { action.play(); mixer.update(look.t ?? 0.5); }
   root.updateMatrixWorld(true);

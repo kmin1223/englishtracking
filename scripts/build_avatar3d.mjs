@@ -15,7 +15,7 @@ const HERO = ['Idle', 'Cheer', '2H_Melee_Idle'];
 const ENEMY = ['Idle_Combat', 'Hit_A', 'Death_A'];
 const jobs = [
   ['knight', A + 'Knight.glb', null, HERO], ['wizard', A + 'Mage.glb', null, HERO], ['archer', A + 'Rogue_Hooded.glb', null, HERO],
-  ['monster', S + 'Characters/gltf/Skeleton_Warrior.glb', 'Skeleton_Axe', HERO],
+  ['monster', S + 'Characters/gltf/Skeleton_Warrior.glb', ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], HERO],
   ['enemy_minion', S + 'Characters/gltf/Skeleton_Minion.glb', 'Skeleton_Blade', ENEMY],
   ['enemy_rogue', S + 'Characters/gltf/Skeleton_Rogue.glb', 'Skeleton_Crossbow', ENEMY],
   ['enemy_mage', S + 'Characters/gltf/Skeleton_Mage.glb', 'Skeleton_Staff', ENEMY],
@@ -24,12 +24,13 @@ const clean = (root) => { for (const a of root.listAccessors()) if (a.listParent
 for (const [id, f, weapon, keep] of jobs) {
   const doc = await io.read(f); const root = doc.getRoot();
   root.listAnimations().forEach((a) => { if (!keep.includes(a.getName())) a.dispose(); });
-  if (weapon) {
-    const w = await io.read(S + 'Assets/gltf/' + weapon + '.gltf');
+  // 무기: 첫째는 오른손, 둘째(방패)는 왼손
+  for (const [k, wname] of (Array.isArray(weapon) ? weapon : weapon ? [weapon] : []).entries()) {
+    const w = await io.read(S + 'Assets/gltf/' + wname + '.gltf');
     mergeDocuments(doc, w);
     const scenes = root.listScenes(); const main = scenes[0];
-    const hand = root.listNodes().find((n) => n.getName() === 'handslot.r');
-    for (const sc of scenes.slice(1)) { for (const n of sc.listChildren()) { n.setName(weapon); sc.removeChild(n); hand.addChild(n); } sc.dispose(); }
+    const hand = root.listNodes().find((n) => n.getName() === (k === 0 ? 'handslot.r' : 'handslot.l'));
+    for (const sc of scenes.slice(1)) { for (const n of sc.listChildren()) { n.setName(wname); sc.removeChild(n); hand.addChild(n); } sc.dispose(); }
     root.setDefaultScene(main);
   }
   await doc.transform(resample(), dedup());
