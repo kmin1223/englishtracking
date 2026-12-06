@@ -396,6 +396,7 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .av-classcard.on { border: 2px solid var(--accent); padding: 7px 7px 11px; }
 .av-fx .av-fx-pic svg { border-radius: 16px; }
 .av-mini { width: 40px; height: 40px; border-radius: 12px; overflow: hidden; flex-shrink: 0; border: 0; padding: 0; cursor: pointer; background: transparent; }
+.tstar { margin-top: 8px; font-size: 14px; font-weight: 600; color: #FAC775; }
 .av-lv { font-size: 12px; font-weight: 700; color: var(--accent-ink); background: var(--accent-soft); border-radius: 8px; padding: 2px 7px; white-space: nowrap; }
 /* tablet: wider layout */
 @media (min-width: 720px) {
@@ -464,7 +465,7 @@ const bonusFor = (tag, sec) => (isBonusTag(tag) ? Math.floor(sec / BONUS_EVERY_S
 const DAILY_LIMIT = { '듀오링고': 30 * 60, '그레이프시드': 45 * 60 };
 const limitMin = (tag) => fmtKo(DAILY_LIMIT[tag] || 0);
 const isLimitTag = (tag) => tag in DAILY_LIMIT;
-const LIMIT_ERR = /read_limit|duo_limit|daily_limit/;
+const LIMIT_ERR = /read_limit|duo_limit|daily_limit|not_allowed|bad_time/;
 const limitText = (m) => (/duo_limit|daily_limit/.test(String(m)) ? '하루 제한을 넘었어요. 듀오링고는 30분, 그레이프시드는 45분까지 기록할 수 있어요.' : '기록하지 못했어요.');
 const TAG_NOTE = { '소리내어 읽기': '20분마다 보너스 +10분', '아빠랑 공부': '20분마다 보너스 +10분' };
 // 오늘 이 종류를 몇 초 더 할 수 있는지 (진행 중 타이머 제외)
@@ -1206,6 +1207,7 @@ function tick() {
     const bar = document.getElementById('tTodayBar'); if (bar) bar.style.width = Math.min(100, today / mi.dailySec * 100) + '%';
     set('tCheer', timerCheer(today, mi.dailySec));
     if (S.timer && (S.timer.cap || isBonusTag(S.timer.tag))) set('tBonus', bonusLine());
+    if (S.avatar) set('tStar', timerStarLine());
   }
 }
 setInterval(tick, 1000);
@@ -1608,7 +1610,7 @@ function viewMemberPuzzle(m) {
   const p = m.puzzle; if (!p) return '';
   return `<div class="card" style="gap:10px">
     <div class="between"><span style="font-weight:600">아바타 별</span>${memberAv(m.id) && memberAv(m.id).cls ? `<span class="eyebrow">Lv. ${memberAv(m.id).level} ${esc(avClass(memberAv(m.id).cls).ko)}</span>` : ''}</div>
-    <div class="eyebrow">별 기준 시간 (이만큼 공부할 때마다 별 1개, 하루 최대 3개)</div>
+    <div class="eyebrow">별 기준 시간 (이만큼 공부할 때마다 별 1개, 하루 최대 3개). 바꾸면 오늘부터 적용돼요.</div>
     <div class="pz-chips">${PIECE_CHOICES.map((x) => `<button class="chip" data-action="mPieceMin" data-m="${x}" aria-pressed="${x === p.pieceMinutes}">${fmtKo(x * 60)}</button>`).join('')}</div>
   </div>`;
 }
@@ -1624,7 +1626,7 @@ const AV_CLASSES = [
   { id: 'monster', ko: '몬스터', en: 'Monster', desc: '뿔과 도끼를 가진 힘센 괴수', weapons: ['돌도끼', '강철 도끼', '황금 도끼', '전설의 도끼'] },
   { id: 'archer', ko: '궁수', en: 'Archer', desc: '두건을 쓰고 먼 곳을 노리는 사냥꾼', weapons: ['나무 활', '강철 활', '황금 활', '전설의 활'] },
 ];
-const AV_SLOTS = [['bg', '배경'], ['cape', '망토'], ['pet', '펫'], ['fx', '효과'], ['dye', '염색'], ['title', '칭호']];
+const AV_SLOTS = [['head', '머리'], ['weapon', '무기'], ['cape', '망토'], ['pet', '펫'], ['bg', '배경'], ['fx', '효과'], ['dye', '염색'], ['title', '칭호']];
 // 받침에 따라 을/를 고르기
 const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); };
 const avClass = (id) => AV_CLASSES.find((c) => c.id === id) || AV_CLASSES[0];
@@ -1633,6 +1635,21 @@ const AV_METAL = ['#A0703C', '#D3D1C7', '#FAC775', '#FAC775'];
 const AV_BASE = { knight: ['#888780', '#B4B2A9', '#5F5E5A'], wizard: ['#3C3489', '#AFA9EC', '#26215C'], monster: ['#534AB7', '#7F77DD', '#3C3489'], archer: ['#27500A', '#3B6D11', '#173404'] };
 const AV_DYES = { dye_shadow: ['#444441', '#888780', '#2C2C2A'], dye_flame: ['#A32D2D', '#F09595', '#791F1F'], dye_frost: ['#185FA5', '#B5D4F4', '#0C447C'], dye_forest: ['#3B6D11', '#C0DD97', '#27500A'], dye_gold: ['#BA7517', '#FAC775', '#854F0B'] };
 const AV_CAPES = { cape_crimson: ['#A32D2D', '#791F1F'], cape_royal: ['#185FA5', '#0C447C'], cape_emerald: ['#0F6E56', '#085041'], cape_violet: ['#534AB7', '#3C3489'], cape_shadow: ['#2C2C2A', '#444441'], cape_gold: ['#EF9F27', '#BA7517'] };
+const AV_WEAPON = { weapon_flame: ['#E24B4A', '#EF9F27'], weapon_frost: ['#B5D4F4', '#85B7EB'], weapon_shadow: ['#3C3489', '#7F77DD'], weapon_star: ['#F1EFE8', '#FAC775'] };
+const AV_HEAD = {
+  head_k_horns: () => `<path d="M84 52 Q66 48 62 28 Q72 40 86 44 Z" fill="#F1EFE8"/><path d="M116 52 Q134 48 138 28 Q128 40 114 44 Z" fill="#F1EFE8"/>`,
+  head_k_wings: () => `<g fill="#fff"><path d="M83 58 Q62 50 56 26 Q68 38 72 36 Q74 46 84 48 Z"/><path d="M117 58 Q138 50 144 26 Q132 38 128 36 Q126 46 116 48 Z"/></g><g stroke="#D3D1C7" stroke-width="1" fill="none"><path d="M64 36 L80 50 M70 34 L82 46"/><path d="M136 36 L120 50 M130 34 L118 46"/></g>`,
+  head_k_crown: () => `<path d="M83 44 L86 26 L93 36 L100 20 L107 36 L114 26 L117 44 Z" fill="#FAC775"/><rect x="83" y="41" width="34" height="5" rx="1" fill="#EF9F27"/><circle cx="100" cy="32" r="2.6" fill="#E24B4A"/><circle cx="90" cy="38" r="1.6" fill="#378ADD"/><circle cx="110" cy="38" r="1.6" fill="#378ADD"/>`,
+  head_w_hat: () => `<path d="M70 44 L130 44 L112 36 L100 2 L92 34 Z" fill="#26215C"/><ellipse cx="100" cy="44" rx="33" ry="5.5" fill="#3C3489"/><path d="M91 34 L111 34 L113 39 L89 39 Z" fill="#EF9F27"/>`,
+  head_w_starhat: () => `<path d="M70 44 L130 44 L112 36 L100 2 L92 34 Z" fill="#185FA5"/><ellipse cx="100" cy="44" rx="33" ry="5.5" fill="#0C447C"/><g fill="#FAC775"><path d="M100 14 L102 19 L107 19 L103 22 L104.5 27 L100 24 L95.5 27 L97 22 L93 19 L98 19 Z"/><circle cx="106" cy="33" r="1.6"/><circle cx="94" cy="29" r="1.3"/></g>`,
+  head_w_halo: () => `<ellipse cx="100" cy="20" rx="22" ry="5.5" fill="none" stroke="#FAC775" stroke-width="3.5"/><ellipse cx="100" cy="20" rx="28" ry="8" fill="none" stroke="#FAC775" stroke-width="1" opacity=".5"/>`,
+  head_m_bighorns: () => `<path d="M84 48 Q48 40 54 0 Q64 30 92 40 Z" fill="#F1EFE8"/><path d="M116 48 Q152 40 146 0 Q136 30 108 40 Z" fill="#F1EFE8"/><path d="M60 14 Q66 26 78 34" stroke="#B4B2A9" stroke-width="1.5" fill="none"/><path d="M140 14 Q134 26 122 34" stroke="#B4B2A9" stroke-width="1.5" fill="none"/>`,
+  head_m_crown: () => `<path d="M86 42 L89 26 L95 34 L100 22 L105 34 L111 26 L114 42 Z" fill="#FAC775"/><circle cx="100" cy="32" r="2.4" fill="#E24B4A"/>`,
+  head_m_flame: () => `<path d="M82 46 Q80 22 92 30 Q92 8 104 24 Q112 10 116 30 Q124 24 118 46 Z" fill="#E24B4A"/><path d="M88 44 Q88 30 96 34 Q98 20 106 32 Q112 26 112 44 Z" fill="#EF9F27"/><path d="M94 44 Q96 36 100 38 Q104 32 106 44 Z" fill="#FAC775"/>`,
+  head_a_feather: () => `<path d="M112 38 Q130 14 144 4 Q136 26 116 42 Z" fill="#E24B4A"/><path d="M114 40 Q128 22 142 6" stroke="#791F1F" stroke-width="1.2" fill="none"/>`,
+  head_a_leaves: () => `<g fill="#97C459"><ellipse cx="84" cy="44" rx="6" ry="3.5" transform="rotate(-40 84 44)"/><ellipse cx="92" cy="37" rx="6" ry="3.5" transform="rotate(-20 92 37)"/><ellipse cx="100" cy="34" rx="6" ry="3.5"/><ellipse cx="108" cy="37" rx="6" ry="3.5" transform="rotate(20 108 37)"/><ellipse cx="116" cy="44" rx="6" ry="3.5" transform="rotate(40 116 44)"/></g><g fill="#E24B4A"><circle cx="96" cy="35" r="1.6"/><circle cx="105" cy="35" r="1.6"/></g>`,
+  head_a_circlet: () => `<path d="M86 52 Q100 45 114 52" stroke="#FAC775" stroke-width="3" fill="none"/><path d="M100 45 L104 49 L100 53 L96 49 Z" fill="#5DCAA5" stroke="#FAC775" stroke-width="1"/>`,
+};
 const AV_LEVEL_SEC = (lv) => Math.ceil(0.4 * (lv - 1) * (lv - 1) * 3600);
 const avLevelOf = (secs) => Math.min(99, Math.floor(Math.sqrt(Math.max(0, secs) / 3600 / 0.4)) + 1);
 
@@ -1644,6 +1661,7 @@ const AV_BG = {
   bg_ocean: () => `<rect width="200" height="240" rx="16" fill="#185FA5"/><path d="M0 60 Q40 40 80 56 Q120 40 160 54 Q190 44 200 52 L200 0 L0 0 Z" fill="#0C447C" opacity=".6"/><path d="M140 20 L132 44 L142 42 L134 66" stroke="#FAC775" stroke-width="2.5" fill="none"/><path d="M0 160 L200 160 L200 224 Q200 240 184 240 L16 240 Q0 240 0 224 Z" fill="#0C447C"/><g stroke="#85B7EB" stroke-width="2" fill="none"><path d="M10 176 Q24 168 38 176 T66 176"/><path d="M130 184 Q144 176 158 184 T186 184"/><path d="M60 200 Q74 192 88 200 T116 200"/></g><ellipse cx="100" cy="222" rx="70" ry="10" fill="#042C53"/>`,
   bg_snow: () => `<rect width="200" height="240" rx="16" fill="#B5D4F4"/><path d="M-10 180 L50 70 L110 180 Z" fill="#F1EFE8"/><path d="M70 180 L140 50 L210 180 Z" fill="#D3D1C7"/><path d="M140 50 L124 80 L134 76 L140 88 L148 74 L156 80 Z" fill="#fff"/><path d="M50 70 L38 92 L48 88 L56 96 L62 90 Z" fill="#fff"/><g fill="#fff"><circle cx="30" cy="30" r="2"/><circle cx="90" cy="20" r="1.6"/><circle cx="170" cy="30" r="2"/><circle cx="20" cy="120" r="1.6"/><circle cx="184" cy="110" r="1.8"/></g><path d="M0 200 Q100 184 200 200 L200 224 Q200 240 184 240 L16 240 Q0 240 0 224 Z" fill="#F1EFE8"/>`,
   bg_volcano: () => `<rect width="200" height="240" rx="16" fill="#4A1B0C"/><path d="M40 200 L90 70 L110 70 L160 200 Z" fill="#712B13"/><path d="M90 70 L110 70 L104 96 L112 120 L100 110 L94 130 L92 100 Z" fill="#EF9F27"/><path d="M92 70 Q100 40 108 70 Z" fill="#E24B4A" opacity=".8"/><g fill="#FAC775"><circle cx="70" cy="50" r="1.6"/><circle cx="130" cy="40" r="1.4"/><circle cx="150" cy="80" r="1.6"/><circle cx="50" cy="90" r="1.2"/></g><ellipse cx="100" cy="222" rx="90" ry="12" fill="#712B13"/>`,
+  bg_throne: () => `<rect width="200" height="240" rx="16" fill="#4A1B0C"/><rect x="14" y="20" width="18" height="200" fill="#854F0B"/><rect x="168" y="20" width="18" height="200" fill="#854F0B"/><rect x="10" y="16" width="26" height="8" fill="#BA7517"/><rect x="164" y="16" width="26" height="8" fill="#BA7517"/><path d="M62 200 L62 60 Q62 34 100 30 Q138 34 138 60 L138 200 Z" fill="#BA7517"/><path d="M72 196 L72 66 Q74 46 100 42 Q126 46 128 66 L128 196 Z" fill="#A32D2D"/><g fill="#FAC775"><circle cx="100" cy="36" r="5"/><circle cx="64" cy="64" r="4"/><circle cx="136" cy="64" r="4"/></g><path d="M80 240 L86 200 L114 200 L120 240 Z" fill="#A32D2D"/><ellipse cx="100" cy="222" rx="86" ry="12" fill="#712B13"/>`,
   bg_space: () => `<rect width="200" height="240" rx="16" fill="#26215C"/><g fill="#fff"><circle cx="20" cy="30" r="1.4"/><circle cx="60" cy="16" r="1"/><circle cx="100" cy="40" r="1.2"/><circle cx="180" cy="20" r="1.4"/><circle cx="30" cy="100" r="1"/><circle cx="186" cy="96" r="1.2"/><circle cx="12" cy="160" r="1"/><circle cx="190" cy="170" r="1.2"/><circle cx="140" cy="12" r="1"/></g><circle cx="156" cy="52" r="18" fill="#D85A30"/><ellipse cx="156" cy="52" rx="30" ry="7" fill="none" stroke="#FAC775" stroke-width="2.5"/><circle cx="34" cy="60" r="6" fill="#5DCAA5"/><ellipse cx="100" cy="222" rx="80" ry="12" fill="#888780"/><g fill="#5F5E5A"><ellipse cx="70" cy="222" rx="8" ry="3"/><ellipse cx="128" cy="226" rx="6" ry="2"/></g>`,
 };
 
@@ -1658,6 +1676,7 @@ const AV_PET = {
   pet_phoenix: () => `<path d="M14 216 Q24 200 18 186 Q30 196 34 208 Z" fill="#EF9F27"/><path d="M8 210 Q20 204 16 192 Q26 202 28 212 Z" fill="#E24B4A"/><path d="M26 208 Q22 188 38 184 Q52 184 54 198 Q52 212 36 214 Z" fill="#E24B4A"/><path d="M34 192 L20 172 L44 186 Z" fill="#EF9F27"/><circle cx="50" cy="184" r="7.5" fill="#E24B4A"/><path d="M48 177 Q50 168 56 170 Q52 174 52 178 Z" fill="#FAC775"/><path d="M56 184 L63 186 L56 188 Z" fill="#FAC775"/><circle cx="51" cy="182" r="1.6" fill="#412402"/>`,
 };
 
+AV_PET.pet_stardragon = () => `<path d="M24 210 Q18 190 34 186 Q48 184 52 196 Q56 210 40 214 Z" fill="#534AB7"/><path d="M33 190 L16 166 L46 180 Z" fill="#7F77DD"/><circle cx="48" cy="188" r="8.5" fill="#534AB7"/><path d="M44 181 L42 173 L49 179 Z" fill="#FAC775"/><path d="M48 186 L53 187 L48 189 Z" fill="#FAC775"/><path d="M26 210 Q14 214 12 202" stroke="#534AB7" stroke-width="3.5" fill="none" stroke-linecap="round"/><g fill="#FAC775"><path d="M28 176 L29 179 L32 180 L29 181 L28 184 L27 181 L24 180 L27 179 Z"/><circle cx="38" cy="200" r="1.4"/><circle cx="30" cy="196" r="1.1"/></g>`;
 const AV_FX_BACK = {
   fx_aura: () => `<circle cx="100" cy="122" r="80" fill="none" stroke="#FAC775" stroke-width="2.5" opacity=".9"/><circle cx="100" cy="122" r="71" fill="none" stroke="#FAC775" stroke-width="1" stroke-dasharray="4 6" opacity=".7"/><circle cx="100" cy="122" r="88" fill="none" stroke="#FAC775" stroke-width="1" opacity=".35"/>`,
   fx_frost: () => `<circle cx="100" cy="124" r="76" fill="none" stroke="#B5D4F4" stroke-width="2" opacity=".8"/><g fill="#E6F1FB" opacity=".9"><path d="M30 80 L36 92 L30 104 L24 92 Z"/><path d="M170 70 L176 82 L170 94 L164 82 Z"/><path d="M178 160 L183 170 L178 180 L173 170 Z"/><path d="M22 160 L27 170 L22 180 L17 170 Z"/></g>`,
@@ -1666,8 +1685,8 @@ const AV_FX_BACK = {
 };
 const AV_SPARK = `<g fill="#FAC775"><path d="M176 92 L178 98 L184 100 L178 102 L176 108 L174 102 L168 100 L174 98 Z"/><path d="M28 74 L29.5 78 L34 79.5 L29.5 81 L28 85 L26.5 81 L22 79.5 L26.5 78 Z"/><path d="M160 150 L161 153 L164 154 L161 155 L160 158 L159 155 L156 154 L159 153 Z"/><path d="M40 140 L41 143 L44 144 L41 145 L40 148 L39 145 L36 144 L39 143 Z"/></g>`;
 
-function avBody(cls, [a1, a2, a3], M, tier) {
-  const legend = tier >= 3 ? `<circle cx="0" cy="-60" r="16" fill="#FAC775" opacity=".25"/>` : '';
+function avBody(cls, [a1, a2, a3], M, tier, glow) {
+  const legend = glow || tier >= 3 ? `<circle cx="0" cy="-60" r="16" fill="${glow || '#FAC775'}" opacity=".3"/>` : '';
   if (cls === 'wizard') return `
 <path d="M76 84 Q100 78 124 84 L138 214 L62 214 Z" fill="${a1}"/>
 <path d="M92 86 L108 86 L114 214 L86 214 Z" fill="${a3}"/><path d="M92 86 L86 214" stroke="${a2}" stroke-width="2"/><path d="M108 86 L114 214" stroke="${a2}" stroke-width="2"/>
@@ -1739,7 +1758,8 @@ function avBody(cls, [a1, a2, a3], M, tier) {
 // 아바타 그림 (crop: 그룹 목록용 얼굴·어깨만)
 function avatarSVG(a, { width = 220, crop = false, label = '아바타' } = {}) {
   const cls = (a && a.cls) || 'knight'; const eq = (a && a.equip) || {}; const lv = (a && a.level) || 1;
-  const tier = avTier(lv); const M = AV_METAL[tier];
+  const tier = avTier(lv); const skin = AV_WEAPON[eq.weapon]; const M = skin ? skin[0] : AV_METAL[tier];
+  const head = AV_HEAD[eq.head] && (avItem(eq.head) || {}).cls === cls ? AV_HEAD[eq.head]() : '';
   const colors = AV_DYES[eq.dye] || AV_BASE[cls] || AV_BASE.knight;
   const cape = AV_CAPES[eq.cape];
   const vb = crop ? '50 18 100 100' : '0 0 200 240';
@@ -1748,7 +1768,8 @@ function avatarSVG(a, { width = 220, crop = false, label = '아바타' } = {}) {
     ${(AV_BG[eq.bg] || AV_BG.bg_night)()}
     ${AV_FX_BACK[eq.fx] ? AV_FX_BACK[eq.fx]() : ''}
     ${cape ? `<path d="M74 86 L126 86 L144 212 Q100 204 56 212 Z" fill="${cape[0]}"/><path d="M100 92 L100 206 M84 92 L74 206 M116 92 L126 206" stroke="${cape[1]}" stroke-width="1.6"/>` : ''}
-    ${avBody(cls, colors, M, tier)}
+    ${avBody(cls, colors, M, tier, skin && skin[1])}
+    ${head}
     ${tier >= 3 || eq.fx === 'fx_sparkle' ? AV_SPARK : ''}
     ${!crop && AV_PET[eq.pet] ? AV_PET[eq.pet]() : ''}
   </svg>`;
@@ -1777,9 +1798,14 @@ function localAvatar(op, args = {}) {
     total += s.sec; const mk = ymd(new Date(s.start)).slice(0, 7); months[mk] = (months[mk] || 0) + s.sec;
     if (s.start >= launch) { const k = ymd(new Date(s.start)); if (k <= todayKey) days[k] = (days[k] || 0) + s.sec; }
   });
-  const piecesOf = (k) => Math.min(3, Math.floor((days[k] || 0) / (pm * 60)));
-  const earned = Object.keys(days).reduce((a, k) => a + piecesOf(k), 0);
-  const lv = avLevelOf(total);
+  // 이틀 지난 날은 그날 기준으로 확정, 줄지 않음
+  const ledger = LS.get('avStarDays', {});
+  const yday = ymd(addDays(new Date(), -1));
+  Object.keys(days).forEach((k) => { if (k < yday && !ledger[k]) ledger[k] = { pm, stars: Math.min(3, Math.floor(days[k] / (pm * 60))) }; });
+  LS.set('avStarDays', ledger);
+  const piecesOf = (k) => ledger[k] ? Math.max(ledger[k].stars, Math.min(3, Math.floor((days[k] || 0) / (ledger[k].pm * 60)))) : Math.min(3, Math.floor((days[k] || 0) / (pm * 60)));
+  const earned = [...new Set([...Object.keys(days), ...Object.keys(ledger)])].reduce((a, k) => a + piecesOf(k), 0);
+  const lv = Math.max(LS.get('avMaxLevel', 1), avLevelOf(total)); LS.set('avMaxLevel', lv);
   const goalFor = (mk) => { let g = null; (S.goals || []).forEach((x) => { if (x.month <= mk) g = x; }); return (g || (S.goals || [])[0] || { hours: 100 }).hours; };
   const monthMet = Object.keys(months).some((mk) => months[mk] >= goalFor(mk) * 3600);
   const owned = LS.get('avItems', []);
@@ -1794,6 +1820,7 @@ function localAvatar(op, args = {}) {
   if (op === 'buy') {
     const c = items.find((x) => x.id === args.item);
     if (!c || !c.price) throw new Error('not_for_sale');
+    if (c.cls && c.cls !== LS.get('avClass', null)) throw new Error('other_class');
     if (owned.some((o) => o.item === c.id)) throw new Error('already_owned');
     if (earned - spent() < c.price) throw new Error('not_enough_stars');
     owned.push({ item: c.id, source: 'shop' }); equip[c.slot] = c.id;
@@ -1802,7 +1829,7 @@ function localAvatar(op, args = {}) {
     if (!args.item) delete equip[args.slot];
     else {
       const c = items.find((x) => x.id === args.item);
-      if (!c || c.slot !== args.slot || !(c.price === 0 || owned.some((o) => o.item === c.id))) throw new Error('not_owned');
+      if (!c || c.slot !== args.slot || (c.cls && c.cls !== LS.get('avClass', null)) || !(c.price === 0 || owned.some((o) => o.item === c.id))) throw new Error('not_owned');
       equip[args.slot] = c.id;
     }
   }
@@ -1810,16 +1837,22 @@ function localAvatar(op, args = {}) {
   return {
     cls: LS.get('avClass', null), equip, owned: owned.map((o) => o.item), level: lv, totalSec: total,
     levelSec: AV_LEVEL_SEC(lv), nextSec: AV_LEVEL_SEC(lv + 1), starsEarned: earned, starsSpent: spent(), stars: Math.max(0, earned - spent()),
-    todaySec: days[todayKey] || 0, todayStars: piecesOf(todayKey), dailyMax: 3, pieceMinutes: pm, canSetMinutes: true, newRewards: got, announced: [],
+    todaySec: days[todayKey] || 0, todayStars: piecesOf(todayKey), dailyMax: 3, pieceMinutes: pm, canSetMinutes: true, manualCounts: true, newRewards: got, announced: [],
   };
 }
 
 async function loadAvatar(opts = {}) {
   if (!S.store || !S.store.avatarState) return null;
   const before = S.avatar;
-  try { await loadAvItems(); S.avatar = await S.store.avatarState(); S.avatarError = ''; }
-  catch (e) { S.avatarError = '아바타를 불러오지 못했어요. 연결되면 다시 보여 드릴게요.'; if (!opts.quiet && S.screen === 'app' && !typing()) render(); return null; }
-  avCelebrate(before, S.avatar);
+  const cacheKey = 'avCache_' + (S.store.uid || 'local');
+  try { await loadAvItems(); S.avatar = await S.store.avatarState(); S.avatarError = ''; LS.set(cacheKey, { ...S.avatar, newRewards: [], announced: [] }); }
+  catch (e) {
+    // 연결이 끊겼으면 마지막으로 불러온 모습을 보여 줌
+    if (!S.avatar) S.avatar = LS.get(cacheKey, null);
+    S.avatarError = '아바타를 불러오지 못했어요. 연결되면 다시 보여 드릴게요.';
+    if (!opts.quiet && S.screen === 'app' && !typing()) render(); return null;
+  }
+  avCelebrate(before, S.avatar, { quietStars: !!opts.quietStars });
   if (!opts.quiet && S.screen === 'app' && !typing()) render();
   return { before, after: S.avatar };
 }
@@ -1830,7 +1863,7 @@ async function avAct(fn, okMsg) {
   try { S.avatar = await fn(); avCelebrate(before, S.avatar, { quietStars: true }); if (okMsg) toast(okMsg); }
   catch (e) {
     const m = String((e && e.message) || e);
-    toast(/not_enough/.test(m) ? '별이 모자라요. 공부해서 별을 더 모아요!' : /already/.test(m) ? '이미 가지고 있어요.' : /not_owned/.test(m) ? '아직 없는 아이템이에요.' : '잠시 후 다시 해 주세요.');
+    toast(/other_class/.test(m) ? '다른 캐릭터 전용 아이템이에요.' : /not_enough/.test(m) ? '별이 모자라요. 공부해서 별을 더 모아요!' : /already/.test(m) ? '이미 가지고 있어요.' : /not_owned/.test(m) ? '아직 없는 아이템이에요.' : '잠시 후 다시 해 주세요.');
     await loadAvatar({ quiet: true });
   }
   S.avBusy = false; render();
@@ -1839,6 +1872,9 @@ async function avAct(fn, okMsg) {
 // 별·레벨·보상을 새로 받았으면 축하 (처음 불러올 때는 조용히)
 function avCelebrate(b, a, { quietStars = false } = {}) {
   if (!a) return;
+  // 캐릭터를 고르기 전에 받은 보상은 고른 다음에 축하
+  if (!a.cls) { S.avPending = [...(S.avPending || []), ...(a.newRewards || [])]; return; }
+  if (S.avPending && S.avPending.length) { a = { ...a, newRewards: [...S.avPending, ...(a.newRewards || [])] }; S.avPending = []; }
   const q = [];
   (a.newRewards || []).forEach((id) => { const it = avItem(id); if (it) q.push({ cheer: 'Reward!', title: `🎁 ${it.ko} 획득!`, sub: `${it.unlockKo} · 옷장에서 입어 보세요`, power: 2, preview: { ...a, equip: { ...a.equip, [it.slot]: id } } }); });
   if (b && a.cls) {
@@ -1934,11 +1970,11 @@ function viewHero() {
   if (!A || !S.avItems) return `<div class="screen"><h1 class="title">아바타</h1><div class="card"><div class="empty">${S.avatarError ? esc(S.avatarError) : '불러오는 중…'}</div></div></div>`;
   if (!A.cls) return `<div class="screen"><h1 class="title">아바타</h1>${viewClassPick(false)}</div>`;
   const c = avClass(A.cls); const t = avTitle(A); const tier = avTier(A.level);
-  const slot = S.avSlot || 'bg';
-  const items = S.avItems.filter((x) => x.slot === slot);
+  const slot = S.avSlot || 'head';
+  const items = S.avItems.filter((x) => x.slot === slot && (!x.cls || x.cls === A.cls));
   const name = (S.profile && S.profile.name) || '';
   const minutes = A.canSetMinutes
-    ? `<div class="card" style="gap:10px"><div style="font-weight:600">별 기준 시간</div><div class="pz-chips">${PIECE_CHOICES.map((m) => `<button class="chip" data-action="pzMinutes" data-m="${m}" aria-pressed="${m === A.pieceMinutes}">${fmtKo(m * 60)}</button>`).join('')}</div><p class="eyebrow" style="margin:0">이 시간만큼 공부할 때마다 별 1개를 받아요. 그룹에서는 방장이 멤버별로 정해요.</p></div>` : '';
+    ? `<div class="card" style="gap:10px"><div style="font-weight:600">별 기준 시간</div><div class="pz-chips">${PIECE_CHOICES.map((m) => `<button class="chip" data-action="pzMinutes" data-m="${m}" aria-pressed="${m === A.pieceMinutes}">${fmtKo(m * 60)}</button>`).join('')}</div><p class="eyebrow" style="margin:0">이 시간만큼 공부할 때마다 별 1개를 받아요. 바꾸면 오늘부터 적용되고, 지난날 받은 별은 그대로예요. 그룹에서는 방장이 멤버별로 정해요.</p></div>` : '';
   const gallery = S.avGallery && S.avGallery.length ? `<button class="btn" data-action="avGalleryOpen">🖼️ 지난 그림 퍼즐 ${S.avGallery.length}점 보기</button>` : '';
   return `<div class="screen">
     <div class="between"><h1 class="title">아바타</h1><span class="av-stars big">⭐ ${A.stars}</span></div>
@@ -1959,7 +1995,7 @@ function viewHero() {
     </div>
     ${minutes}
     ${gallery}
-    <p class="notice">${ICON.info}<span>레벨은 지금까지 공부한 시간으로 올라가요(Lv. 10 강철, Lv. 30 황금, Lv. 50 전설 무기). 공부 ${fmtKo(A.pieceMinutes * 60)}마다 별 1개(하루 최대 ${A.dailyMax}개)를 받아 상점에서 써요. 🔒 아이템은 목표를 이루면 저절로 받아요.${A.canSetMinutes ? '' : ' 별 기준 시간은 방장이 정해요.'}</span></p>
+    <p class="notice">${ICON.info}<span>레벨은 지금까지 공부한 시간으로 올라가고 내려가지 않아요(Lv. 10 강철, Lv. 30 황금, Lv. 50 전설 무기).${A.manualCounts === false ? ' 직접 추가한 기록은 별·레벨에 들어가지 않아요(방장이 넣은 기록은 인정).' : ''} 공부 ${fmtKo(A.pieceMinutes * 60)}마다 별 1개(하루 최대 ${A.dailyMax}개)를 받아 상점에서 써요. 🔒 아이템은 목표를 이루면 저절로 받아요.${A.canSetMinutes ? '' : ' 별 기준 시간은 방장이 정해요.'}</span></p>
   </div>`;
 }
 
@@ -2165,6 +2201,17 @@ function bonusLine() {
   if (t.cap) return `⏱ ${esc(t.tag || '')}는 하루 ${limitMin(t.tag)}까지예요. 앞으로 ${mins(t.cap - sec)} 뒤에 자동으로 끝나요.`;
   return '';
 }
+// 타이머: 다음 별까지 남은 시간 (마지막으로 불러온 오늘 시간 + 지금 타이머)
+function timerStarLine() {
+  const A = S.avatar; const t = S.timer; if (!A || !t) return '';
+  const unit = A.pieceMinutes * 60;
+  const run = liveSec(); const sec = A.todaySec + run + (isBonusTag(t.tag) ? bonusFor(t.tag, run) : 0);
+  const have = Math.min(A.dailyMax, Math.floor(sec / unit));
+  if (have >= A.dailyMax) return `⭐ 오늘 별 ${A.dailyMax}개를 다 모았어요!`;
+  const left = unit - (sec % unit);
+  const mins = Math.ceil(left / 60);
+  return `⭐ 다음 별까지 ${mins}분${have > A.todayStars ? ` · 이번에 별 ${have - A.todayStars}개 받는 중` : ''}`;
+}
 function viewTimer() {
   const t = S.timer;
   const mi = monthInfo(); const today = todaySec();
@@ -2185,6 +2232,7 @@ function viewTimer() {
       <div class="ttrack"><div class="tfill" id="tTodayBar" style="width:${Math.min(100, today / mi.dailySec * 100)}%"></div></div>
       <div class="tcheer" id="tCheer">${timerCheer(today, mi.dailySec)}</div>
       ${t.cap || isBonusTag(t.tag) ? `<div class="tbonus" id="tBonus">${bonusLine()}</div>` : ''}
+      ${S.avatar ? `<div class="tstar" id="tStar">${esc(timerStarLine())}</div>` : ''}
     </div>
     <div class="actions">
       ${running
@@ -2358,6 +2406,7 @@ function sessionRow(s) {
 
 function addForm() {
   return `<form id="addForm" class="card" style="background:var(--bg);margin-bottom:8px" novalidate>
+    ${S.avatar && S.avatar.manualCounts === false ? '<p class="eyebrow" style="margin:0 0 4px">직접 추가한 기록은 통계에는 들어가지만 아바타 별·레벨에는 들어가지 않아요. 방장이 추가하면 인정돼요.</p>' : ''}
     <label class="f" for="addDate">날짜<input class="input" type="date" id="addDate" value="${S.dayCursor}" max="${ymd(new Date())}" required></label>
     <div class="grid2">
       <label class="f" for="addStart">시작<input class="input" type="time" id="addStart" required></label>
@@ -3324,13 +3373,13 @@ document.addEventListener('click', async (e) => {
     case 'artClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.artView = null; S.puzzleWeek = null; render(); break;
     case 'pzMinutes': {
       const m = Number(el.dataset.m);
-      try { await S.store.setPieceMinutes(S.store.uid, m); toast(`이제 ${fmtKo(m * 60)}마다 별을 받아요.`); await loadAvatar({ quiet: true }); render(); }
+      try { await S.store.setPieceMinutes(S.store.uid, m); toast(`오늘부터 ${fmtKo(m * 60)}마다 별을 받아요.`); await loadAvatar({ quiet: true, quietStars: true }); render(); }
       catch (err) { toast(/not_owner/.test(String(err && err.message)) ? '별 기준 시간은 방장이 정해요.' : '바꾸지 못했어요. 잠시 후 다시 해 주세요.'); }
       break;
     }
     case 'mPieceMin': {
       const m = S.member; const v = Number(el.dataset.m); if (!m || !m.puzzle) break;
-      try { await S.store.setPieceMinutes(m.id, v); m.puzzle.pieceMinutes = v; render(); toast(`${m.name}님은 이제 ${fmtKo(v * 60)}마다 별을 받아요.`); if (m.me) loadAvatar({ quiet: true }); }
+      try { await S.store.setPieceMinutes(m.id, v); m.puzzle.pieceMinutes = v; render(); toast(`${m.name}님은 오늘부터 ${fmtKo(v * 60)}마다 별을 받아요.`); if (m.me) loadAvatar({ quiet: true, quietStars: true }); }
       catch (err) { toast('바꾸지 못했어요. 잠시 후 다시 해 주세요.'); }
       break;
     }

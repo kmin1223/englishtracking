@@ -6,7 +6,8 @@
   "en": "a starry night",
   "price": 0,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "bg_forest",
@@ -15,7 +16,8 @@
   "en": "a dark forest",
   "price": 4,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "bg_desert",
@@ -24,7 +26,8 @@
   "en": "a golden desert",
   "price": 5,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "bg_castle",
@@ -33,7 +36,8 @@
   "en": "a dark castle",
   "price": 6,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "bg_ocean",
@@ -42,7 +46,8 @@
   "en": "a stormy ocean",
   "price": 6,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "bg_snow",
@@ -51,7 +56,8 @@
   "en": "icy mountains",
   "price": 6,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "bg_volcano",
@@ -60,7 +66,8 @@
   "en": "a fire volcano",
   "price": 8,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "bg_space",
@@ -69,7 +76,8 @@
   "en": "outer space",
   "price": 12,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "cape_crimson",
@@ -78,7 +86,8 @@
   "en": "a crimson cape",
   "price": 5,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "cape_royal",
@@ -87,7 +96,8 @@
   "en": "a royal blue cape",
   "price": 5,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "cape_emerald",
@@ -96,7 +106,8 @@
   "en": "an emerald cape",
   "price": 5,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "cape_violet",
@@ -105,7 +116,8 @@
   "en": "a violet cape",
   "price": 6,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "cape_shadow",
@@ -114,7 +126,8 @@
   "en": "a shadow cape",
   "price": 7,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "cape_gold",
@@ -123,7 +136,8 @@
   "en": "a golden cape",
   "price": null,
   "unlock": "lv20",
-  "unlockKo": "레벨 20 달성 보상"
+  "unlockKo": "레벨 20 달성 보상",
+  "cls": null
  },
  {
   "id": "pet_slime",
@@ -132,7 +146,8 @@
   "en": "a slime",
   "price": 4,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "pet_owl",
@@ -141,7 +156,8 @@
   "en": "a wise owl",
   "price": 6,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "pet_ghost",
@@ -150,7 +166,8 @@
   "en": "a little ghost",
   "price": 6,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "pet_wolf",
@@ -159,7 +176,8 @@
   "en": "a wolf pup",
   "price": 7,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "pet_firedragon",
@@ -168,7 +186,8 @@
   "en": "a baby fire dragon",
   "price": 8,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "pet_icedragon",
@@ -177,7 +196,8 @@
   "en": "a baby ice dragon",
   "price": 8,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "pet_golem",
@@ -186,7 +206,8 @@
   "en": "a stone golem",
   "price": 10,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "pet_phoenix",
@@ -195,7 +216,8 @@
   "en": "a phoenix",
   "price": null,
   "unlock": "h100",
-  "unlockKo": "누적 100시간 공부 보상"
+  "unlockKo": "누적 100시간 공부 보상",
+  "cls": null
  },
  {
   "id": "fx_sparkle",
@@ -204,7 +226,8 @@
   "en": "sparkles",
   "price": 6,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "fx_flame",
@@ -213,7 +236,8 @@
   "en": "flames",
   "price": 9,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "fx_lightning",
@@ -222,7 +246,8 @@
   "en": "lightning",
   "price": 9,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "fx_frost",
@@ -231,7 +256,8 @@
   "en": "frost",
   "price": 9,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "fx_aura",
@@ -240,7 +266,8 @@
   "en": "a legendary aura",
   "price": null,
   "unlock": "month",
-  "unlockKo": "한 달 목표 달성 보상"
+  "unlockKo": "한 달 목표 달성 보상",
+  "cls": null
  },
  {
   "id": "dye_default",
@@ -249,7 +276,8 @@
   "en": "the default color",
   "price": 0,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "dye_shadow",
@@ -258,7 +286,8 @@
   "en": "shadow dye",
   "price": 6,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "dye_flame",
@@ -267,7 +296,8 @@
   "en": "flame dye",
   "price": 6,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "dye_frost",
@@ -276,7 +306,8 @@
   "en": "frost dye",
   "price": 6,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "dye_forest",
@@ -285,7 +316,8 @@
   "en": "forest dye",
   "price": 6,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "dye_gold",
@@ -294,7 +326,8 @@
   "en": "gold dye",
   "price": 10,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "title_wordhunter",
@@ -303,7 +336,8 @@
   "en": "Word Hunter",
   "price": 3,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "title_bookknight",
@@ -312,7 +346,8 @@
   "en": "Book Knight",
   "price": 3,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "title_nightowl",
@@ -321,7 +356,8 @@
   "en": "Night Owl",
   "price": 3,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "title_brave",
@@ -330,7 +366,8 @@
   "en": "Brave Learner",
   "price": 3,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "title_spelling",
@@ -339,7 +376,8 @@
   "en": "Spelling Wizard",
   "price": 4,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "title_story",
@@ -348,7 +386,8 @@
   "en": "Story Master",
   "price": 5,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "title_grammar",
@@ -357,7 +396,8 @@
   "en": "Grammar Guardian",
   "price": 5,
   "unlock": null,
-  "unlockKo": null
+  "unlockKo": null,
+  "cls": null
  },
  {
   "id": "title_legend",
@@ -366,6 +406,187 @@
   "en": "Legend",
   "price": null,
   "unlock": "lv50",
-  "unlockKo": "레벨 50 달성 보상"
+  "unlockKo": "레벨 50 달성 보상",
+  "cls": null
+ },
+ {
+  "id": "bg_throne",
+  "slot": "bg",
+  "ko": "황금 왕좌의 방",
+  "en": "the golden throne room",
+  "price": 40,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": null
+ },
+ {
+  "id": "pet_stardragon",
+  "slot": "pet",
+  "ko": "별빛 용",
+  "en": "a starlight dragon",
+  "price": 40,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": null
+ },
+ {
+  "id": "weapon_flame",
+  "slot": "weapon",
+  "ko": "불꽃의 무기",
+  "en": "a flame weapon",
+  "price": 30,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": null
+ },
+ {
+  "id": "weapon_frost",
+  "slot": "weapon",
+  "ko": "얼음의 무기",
+  "en": "a frost weapon",
+  "price": 30,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": null
+ },
+ {
+  "id": "weapon_shadow",
+  "slot": "weapon",
+  "ko": "그림자의 무기",
+  "en": "a shadow weapon",
+  "price": 30,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": null
+ },
+ {
+  "id": "weapon_star",
+  "slot": "weapon",
+  "ko": "별빛의 무기",
+  "en": "a starlight weapon",
+  "price": 50,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": null
+ },
+ {
+  "id": "head_k_horns",
+  "slot": "head",
+  "ko": "뿔 투구",
+  "en": "a horned helmet",
+  "price": 8,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "knight"
+ },
+ {
+  "id": "head_k_wings",
+  "slot": "head",
+  "ko": "날개 투구",
+  "en": "a winged helmet",
+  "price": 12,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "knight"
+ },
+ {
+  "id": "head_k_crown",
+  "slot": "head",
+  "ko": "왕관 투구",
+  "en": "a crowned helmet",
+  "price": 15,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "knight"
+ },
+ {
+  "id": "head_w_hat",
+  "slot": "head",
+  "ko": "뾰족 모자",
+  "en": "a pointed hat",
+  "price": 8,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "wizard"
+ },
+ {
+  "id": "head_w_starhat",
+  "slot": "head",
+  "ko": "별 모자",
+  "en": "a starry hat",
+  "price": 12,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "wizard"
+ },
+ {
+  "id": "head_w_halo",
+  "slot": "head",
+  "ko": "빛의 고리",
+  "en": "a halo of light",
+  "price": 15,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "wizard"
+ },
+ {
+  "id": "head_m_bighorns",
+  "slot": "head",
+  "ko": "거대한 뿔",
+  "en": "giant horns",
+  "price": 8,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "monster"
+ },
+ {
+  "id": "head_m_crown",
+  "slot": "head",
+  "ko": "괴물 왕관",
+  "en": "a monster crown",
+  "price": 12,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "monster"
+ },
+ {
+  "id": "head_m_flame",
+  "slot": "head",
+  "ko": "불꽃 머리",
+  "en": "a flaming head",
+  "price": 15,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "monster"
+ },
+ {
+  "id": "head_a_feather",
+  "slot": "head",
+  "ko": "깃털 장식",
+  "en": "a feather",
+  "price": 8,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "archer"
+ },
+ {
+  "id": "head_a_leaves",
+  "slot": "head",
+  "ko": "나뭇잎 관",
+  "en": "a leaf crown",
+  "price": 10,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "archer"
+ },
+ {
+  "id": "head_a_circlet",
+  "slot": "head",
+  "ko": "황금 머리띠",
+  "en": "a golden circlet",
+  "price": 15,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "archer"
  }
 ]

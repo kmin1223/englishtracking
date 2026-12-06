@@ -2,7 +2,7 @@
 가격을 바꾸면 이 파일을 고치고 `python scripts/avatar_items.py` 를 실행한 뒤, 출력된 SQL을 새 마이그레이션으로 넣어요."""
 import json, os, sys
 
-# (id, 슬롯, 한국어, 영어, 가격(None=보상 전용), 보상 조건)
+# (id, 슬롯, 한국어, 영어, 가격(None=보상 전용), 보상 조건[, 전용 캐릭터])
 ITEMS = [
     # 배경
     ("bg_night", "bg", "별밤", "a starry night", 0, None),
@@ -51,11 +51,34 @@ ITEMS = [
     ("title_story", "title", "이야기의 달인", "Story Master", 5, None),
     ("title_grammar", "title", "문법 수호자", "Grammar Guardian", 5, None),
     ("title_legend", "title", "전설", "Legend", None, "lv50"),
+    # 전설 아이템 (오래 모아야 하는 목표)
+    ("bg_throne", "bg", "황금 왕좌의 방", "the golden throne room", 40, None),
+    ("pet_stardragon", "pet", "별빛 용", "a starlight dragon", 40, None),
+    # 무기 장식 (모든 캐릭터, 레벨에 따른 무기 모양은 그대로)
+    ("weapon_flame", "weapon", "불꽃의 무기", "a flame weapon", 30, None),
+    ("weapon_frost", "weapon", "얼음의 무기", "a frost weapon", 30, None),
+    ("weapon_shadow", "weapon", "그림자의 무기", "a shadow weapon", 30, None),
+    ("weapon_star", "weapon", "별빛의 무기", "a starlight weapon", 50, None),
+    # 캐릭터 전용 머리 장식
+    ("head_k_horns", "head", "뿔 투구", "a horned helmet", 8, None, "knight"),
+    ("head_k_wings", "head", "날개 투구", "a winged helmet", 12, None, "knight"),
+    ("head_k_crown", "head", "왕관 투구", "a crowned helmet", 15, None, "knight"),
+    ("head_w_hat", "head", "뾰족 모자", "a pointed hat", 8, None, "wizard"),
+    ("head_w_starhat", "head", "별 모자", "a starry hat", 12, None, "wizard"),
+    ("head_w_halo", "head", "빛의 고리", "a halo of light", 15, None, "wizard"),
+    ("head_m_bighorns", "head", "거대한 뿔", "giant horns", 8, None, "monster"),
+    ("head_m_crown", "head", "괴물 왕관", "a monster crown", 12, None, "monster"),
+    ("head_m_flame", "head", "불꽃 머리", "a flaming head", 15, None, "monster"),
+    ("head_a_feather", "head", "깃털 장식", "a feather", 8, None, "archer"),
+    ("head_a_leaves", "head", "나뭇잎 관", "a leaf crown", 10, None, "archer"),
+    ("head_a_circlet", "head", "황금 머리띠", "a golden circlet", 15, None, "archer"),
 ]
 UNLOCK_KO = {"lv20": "레벨 20 달성 보상", "lv50": "레벨 50 달성 보상", "h100": "누적 100시간 공부 보상", "month": "한 달 목표 달성 보상"}
 
 root = os.path.join(os.path.dirname(__file__), "..")
-out = [{"id": i, "slot": s, "ko": ko, "en": en, "price": p, "unlock": u, "unlockKo": UNLOCK_KO.get(u)} for i, s, ko, en, p, u in ITEMS]
+ITEMS = [t if len(t) == 7 else t + (None,) for t in ITEMS]
+out = [{"id": i, "slot": s, "ko": ko, "en": en, "price": p, "unlock": u, "unlockKo": UNLOCK_KO.get(u), "cls": c} for i, s, ko, en, p, u, c in ITEMS]
 json.dump(out, open(os.path.join(root, "web", "avatar", "items.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-vals = ",\n  ".join(f"('{i}', '{s}', {('null' if p is None else p)}, {('null' if u is None else repr(u))})" for i, s, ko, en, p, u in ITEMS)
-sys.stdout.write(f"insert into public.avatar_catalog (id, slot, price, unlock) values\n  {vals}\non conflict (id) do update set slot = excluded.slot, price = excluded.price, unlock = excluded.unlock;\n")
+q = lambda v: 'null' if v is None else (str(v) if isinstance(v, int) else "'" + v + "'")
+vals = ",\n  ".join(f"({q(i)}, {q(s)}, {q(p)}, {q(u)}, {q(c)})" for i, s, ko, en, p, u, c in ITEMS)
+sys.stdout.write(f"insert into public.avatar_catalog (id, slot, price, unlock, cls) values\n  {vals}\non conflict (id) do update set slot = excluded.slot, price = excluded.price, unlock = excluded.unlock, cls = excluded.cls;\n")
