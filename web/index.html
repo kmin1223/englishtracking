@@ -397,6 +397,15 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .av-fx .av-fx-pic svg { border-radius: 16px; }
 .av-mini { width: 40px; height: 40px; border-radius: 12px; overflow: hidden; flex-shrink: 0; border: 0; padding: 0; cursor: pointer; background: transparent; }
 .tstar { margin-top: 8px; font-size: 14px; font-weight: 600; color: #FAC775; }
+.av3 { position: relative; overflow: hidden; border-radius: 16px; flex-shrink: 0; }
+.av3.fluid { width: 100%; aspect-ratio: 5 / 6; }
+.av3-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.av3-char { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
+@keyframes av3pulse { 50% { opacity: .5; } }
+.av3-live { display: block; touch-action: pan-y; cursor: grab; }
+.av-mini .av3, .av-home-pic .av3 { border-radius: 12px; }
+.av-item-pic .av3 { border-radius: 10px; }
 .av-lv { font-size: 12px; font-weight: 700; color: var(--accent-ink); background: var(--accent-soft); border-radius: 8px; padding: 2px 7px; white-space: nowrap; }
 /* tablet: wider layout */
 @media (min-width: 720px) {
@@ -428,6 +437,7 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 <div id="app"></div>
 <div id="toast" class="toast" role="status" hidden></div>
 
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 /* ------------------------------------------------------------------
@@ -1755,6 +1765,61 @@ function avBody(cls, [a1, a2, a3], M, tier, glow) {
 <path d="M100 38 Q108 16 128 20 Q113 27 105 40 Z" fill="#A32D2D"/>`;
 }
 
+
+/* 3D 아바타 (KayKit 캐릭터, CC0). 3D가 안 되는 기기에서는 위의 그림(avatarSVG)으로 보여 줌 */
+let AV3 = null; let AV3_FAIL = false; let av3Loading = null;
+const av3Cache = new Map(); const av3Pending = new Set();
+const AV3_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+function av3() {
+  if (AV3 || AV3_FAIL) return Promise.resolve(AV3);
+  if (!av3Loading) av3Loading = import('./avatar3d/av3d.js').then((m) => { if (!m.supported()) throw new Error('no webgl'); AV3 = m; return m; })
+    .catch(() => { AV3_FAIL = true; if (S.screen === 'app' && !typing()) render(); return null; });
+  return av3Loading;
+}
+function avLook(a, extra = {}) {
+  const eq = (a && a.equip) || {}; const cls = (a && a.cls) || 'knight';
+  return { cls, tier: avTier((a && a.level) || 1), weapon: eq.weapon || null, dye: eq.dye || null, cape: eq.cape || null,
+    head: eq.head && (avItem(eq.head) || {}).cls === cls ? eq.head : null, ...extra };
+}
+async function av3Request(key, look, w, h) {
+  if (av3Pending.has(key)) return;
+  av3Pending.add(key);
+  const m = await av3();
+  if (m) {
+    try {
+      const url = await m.snapshot(look, { w, h });
+      av3Cache.set(key, url);
+      document.querySelectorAll('img[data-av3]').forEach((img) => { if (img.dataset.av3 === key) { img.src = url; img.classList.add('ready'); } });
+    } catch (e) {}
+  }
+  av3Pending.delete(key);
+}
+function avatarHTML(a, o = {}) {
+  if (AV3_FAIL) return avatarSVG(a, o);
+  const width = o.width || 220; const crop = !!o.crop; const h = crop ? width : Math.round(width * 1.2);
+  const eq = (a && a.equip) || {}; const lv = (a && a.level) || 1;
+  const vb = crop ? '50 18 100 100' : '0 0 200 240';
+  const back = `<svg class="av3-layer" viewBox="${vb}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${(AV_BG[eq.bg] || AV_BG.bg_night)()}${AV_FX_BACK[eq.fx] ? AV_FX_BACK[eq.fx]() : ''}</svg>`;
+  const front = `<svg class="av3-layer" viewBox="${vb}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${avTier(lv) >= 3 || eq.fx === 'fx_sparkle' ? AV_SPARK : ''}${!crop && AV_PET[eq.pet] ? AV_PET[eq.pet]() : ''}</svg>`;
+  const look = avLook(a, { crop, anim: o.anim, t: o.t });
+  let mid;
+  if (o.live) mid = `<div class="av3-char" id="avLive"></div>`;
+  else {
+    const key = JSON.stringify(look); const url = av3Cache.get(key);
+    if (!url) av3Request(key, look, crop ? 160 : 400, crop ? 160 : 480);
+    mid = `<img class="av3-char${url ? ' ready' : ''}" data-av3="${esc(key)}" src="${url || AV3_BLANK}" alt="">`;
+  }
+  return `<div class="av3${o.fluid ? ' fluid' : ''}" role="img" aria-label="${esc(o.label || '아바타')}" style="${o.fluid ? '' : `width:${width}px;height:${h}px`}"${o.live ? ` data-live="${esc(JSON.stringify(look))}"` : ''}>${back}${mid}${front}</div>`;
+}
+async function av3MountLive() {
+  const host = document.getElementById('avLive'); if (!host) return;
+  const wrap = host.parentElement; const look = JSON.parse(wrap.dataset.live);
+  const m = await av3(); if (!m || !host.isConnected) return;
+  const cv = m.liveCanvas(); if (cv.parentElement !== host) host.appendChild(cv);
+  try { await m.liveShow(look, wrap.clientWidth, wrap.clientHeight); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (AV3 && document.visibilityState === 'visible') AV3.liveWake(); });
+
 // 아바타 그림 (crop: 그룹 목록용 얼굴·어깨만)
 function avatarSVG(a, { width = 220, crop = false, label = '아바타' } = {}) {
   const cls = (a && a.cls) || 'knight'; const eq = (a && a.equip) || {}; const lv = (a && a.level) || 1;
@@ -1860,7 +1925,7 @@ async function avAct(fn, okMsg) {
   if (S.avBusy) return;
   S.avBusy = true;
   const before = S.avatar;
-  try { S.avatar = await fn(); avCelebrate(before, S.avatar, { quietStars: true }); if (okMsg) toast(okMsg); }
+  try { S.avatar = await fn(); avCelebrate(before, S.avatar, { quietStars: true }); if (okMsg) toast(okMsg); if (AV3 && S.tab === 'hero') setTimeout(() => AV3.liveCheer(), 400); }
   catch (e) {
     const m = String((e && e.message) || e);
     toast(/other_class/.test(m) ? '다른 캐릭터 전용 아이템이에요.' : /not_enough/.test(m) ? '별이 모자라요. 공부해서 별을 더 모아요!' : /already/.test(m) ? '이미 가지고 있어요.' : /not_owned/.test(m) ? '아직 없는 아이템이에요.' : '잠시 후 다시 해 주세요.');
@@ -1895,7 +1960,7 @@ function showAvatarFx(f, after) {
   const el = document.createElement('div'); el.className = 'pfx'; el.setAttribute('role', 'status');
   el.innerHTML = `<div class="pfx-card av-fx">
     <div class="pfx-cheer" lang="en">${esc(f.cheer)}</div>
-    <div class="av-fx-pic">${avatarSVG(f.preview, { width: 180 })}</div>
+    <div class="av-fx-pic">${avatarHTML(f.preview, { width: 180, anim: 'Cheer', t: 0.8 })}</div>
     <div class="pfx-title">${esc(f.title)}</div>
     <div class="pfx-sub">${esc(f.sub)}</div>
   </div>`;
@@ -1923,10 +1988,10 @@ function avLevelBar(A) {
 
 function viewHomeAvatar() {
   const A = S.avatar; if (!A || !S.avItems) return '';
-  if (!A.cls) return `<button class="card av-home" data-action="tab" data-tab="hero"><div class="av-home-pic">${avatarSVG({ cls: 'knight', level: 1 }, { width: 64, crop: true })}</div><div style="text-align:left"><div style="font-weight:700">나만의 아바타를 골라 보세요</div><div class="eyebrow">용사·마법사·몬스터·궁수 중에서 골라 공부로 키워요</div></div></button>`;
+  if (!A.cls) return `<button class="card av-home" data-action="tab" data-tab="hero"><div class="av-home-pic">${avatarHTML({ cls: 'knight', level: 1 }, { width: 64, crop: true })}</div><div style="text-align:left"><div style="font-weight:700">나만의 아바타를 골라 보세요</div><div class="eyebrow">용사·마법사·몬스터·궁수 중에서 골라 공부로 키워요</div></div></button>`;
   const c = avClass(A.cls); const t = avTitle(A);
   return `<button class="card av-home" data-action="tab" data-tab="hero" aria-label="내 아바타 보기">
-    <div class="av-home-pic">${avatarSVG(A, { width: 64, crop: true })}</div>
+    <div class="av-home-pic">${avatarHTML(A, { width: 64, crop: true })}</div>
     <div style="display:flex;flex-direction:column;gap:3px;min-width:0;text-align:left;flex:1">
       <div style="font-weight:700">${t ? `<span class="av-titlechip" lang="en">${esc(t.en)}</span> ` : ''}Lv. ${A.level} ${esc(c.ko)}</div>
       <div class="eyebrow" style="line-height:1.45">${esc(avStarLine(A))}</div>
@@ -1938,7 +2003,7 @@ function viewHomeAvatar() {
 function viewClassPick(sheet) {
   const A = S.avatar;
   const cards = AV_CLASSES.map((c) => `<button class="av-classcard${A && A.cls === c.id ? ' on' : ''}" data-action="avClass" data-cls="${c.id}" aria-pressed="${!!(A && A.cls === c.id)}">
-      ${avatarSVG({ cls: c.id, level: A ? A.level : 1, equip: A && A.cls ? A.equip : {} }, { width: 120, label: c.ko })}
+      ${avatarHTML({ cls: c.id, level: A ? A.level : 1, equip: A && A.cls ? A.equip : {} }, { width: 120, fluid: true, label: c.ko })}
       <span style="font-weight:700">${c.ko} <span class="eyebrow" lang="en">${c.en}</span></span>
       <span class="eyebrow" style="font-size:12px;line-height:1.4">${c.desc}</span>
     </button>`).join('');
@@ -1952,7 +2017,7 @@ function avItemCard(it, A) {
   const owned = avOwned(it.id); const on = (A.equip || {})[it.slot] === it.id || (!A.equip[it.slot] && it.price === 0);
   const preview = it.slot === 'title'
     ? `<div class="av-titleprev" lang="en">${esc(it.en)}</div>`
-    : avatarSVG({ ...A, equip: { ...A.equip, [it.slot]: it.id } }, { width: 120, label: it.ko });
+    : avatarHTML({ ...A, equip: { ...A.equip, [it.slot]: it.id } }, { width: 120, fluid: true, label: it.ko });
   let action;
   if (owned) action = on ? `<button class="btn small" data-action="avEquip" data-slot="${it.slot}" data-item="" ${it.price === 0 ? 'disabled' : ''}>${it.price === 0 ? '기본' : '벗기'}</button>` : `<button class="btn small primary" data-action="avEquip" data-slot="${it.slot}" data-item="${it.id}">입기</button>`;
   else if (it.price == null) action = `<span class="av-lock">🔒 ${esc(it.unlockKo || '보상')}</span>`;
@@ -1979,7 +2044,8 @@ function viewHero() {
   return `<div class="screen">
     <div class="between"><h1 class="title">아바타</h1><span class="av-stars big">⭐ ${A.stars}</span></div>
     <div class="card av-hero">
-      <div class="av-hero-pic">${avatarSVG(A, { width: 240, label: `${name} ${c.ko} 레벨 ${A.level}` })}</div>
+      <div class="av-hero-pic">${avatarHTML(A, { width: 240, live: true, label: `${name} ${c.ko} 레벨 ${A.level}` })}</div>
+      <div class="eyebrow" style="font-size:12px;margin-top:-6px">손가락으로 밀면 캐릭터가 돌아가요</div>
       <div style="width:100%;display:flex;flex-direction:column;gap:6px">
         ${t ? `<div class="av-titlechip big" lang="en">${esc(t.en)}</div>` : ''}
         <div class="between"><span style="font-weight:700;font-size:18px">Lv. ${A.level} ${esc(c.ko)}</span><span class="eyebrow">${esc(c.weapons[tier])}</span></div>
@@ -2008,7 +2074,7 @@ function viewMemberAvSheet() {
   const c = avClass(a.cls); const t = avTitle(a);
   return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mavTitle" data-action="memberAvClose"><div class="modal-card ma-card" data-stop="1" style="align-items:center">
     <div class="between" style="width:100%"><h2 id="mavTitle" class="title" style="font-size:19px;text-align:left;min-width:0;overflow-wrap:anywhere">${esc(r ? r.name : '')}${r && r.me ? ' (나)' : ''}</h2><button class="iconbtn" data-action="memberAvClose" aria-label="닫기">${ICON.close}</button></div>
-    ${avatarSVG(a, { width: 220 })}
+    ${avatarHTML(a, { width: 220 })}
     ${t ? `<div class="av-titlechip big" lang="en">${esc(t.en)}</div>` : ''}
     <div style="font-weight:700;font-size:18px">Lv. ${a.level} ${esc(c.ko)}</div>
     <div class="eyebrow">${esc(c.weapons[avTier(a.level)])}</div>
@@ -2056,6 +2122,7 @@ function render() {
     if (S.artView && !(S.timer && (S.timerOpen || S.askStill))) html += viewArtModal();
   }
   app.innerHTML = html;
+  if (document.getElementById('avLive')) av3MountLive();
   document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen ? 'hidden' : '';
 }
 
@@ -2559,7 +2626,7 @@ function viewMember(m, canEdit, first) {
   return `<li><div class="mrow${m.since ? ' studying' : ''}">
     <div class="between">
       <span class="row" style="min-width:0;gap:10px">
-        ${memberAv(m.id) && memberAv(m.id).cls ? `<button class="av-mini" data-action="memberAvOpen" data-id="${m.id}" aria-label="${esc(m.name)}님의 아바타 보기">${avatarSVG(memberAv(m.id), { width: 40, crop: true, label: m.name + '의 아바타' })}</button>` : `<span class="avatar" style="background:${avatarColor(m.id)}" aria-hidden="true">${esc(avatarChar(m.name))}</span>`}
+        ${memberAv(m.id) && memberAv(m.id).cls ? `<button class="av-mini" data-action="memberAvOpen" data-id="${m.id}" aria-label="${esc(m.name)}님의 아바타 보기">${avatarHTML(memberAv(m.id), { width: 40, crop: true, label: m.name + '의 아바타' })}</button>` : `<span class="avatar" style="background:${avatarColor(m.id)}" aria-hidden="true">${esc(avatarChar(m.name))}</span>`}
         <span class="mname">${esc(m.name)}</span>
         ${m.me ? '<span class="tagchip">나</span>' : ''}${m.owner ? '<span class="tagchip">방장</span>' : ''}
       </span>
