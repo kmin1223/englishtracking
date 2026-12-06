@@ -467,6 +467,12 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 /* 아바타 */
 .av-home { flex-direction: row; align-items: center; gap: 12px; width: 100%; cursor: pointer; text-align: left; }
 .av-home-pic { width: 64px; height: 64px; border-radius: 14px; overflow: hidden; flex-shrink: 0; }
+.av-home.slim { padding-top: 10px; padding-bottom: 10px; }
+.av-home.slim .av-home-pic { width: 48px; height: 48px; border-radius: 12px; }
+.hstars { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.hstars .slots { display: flex; gap: 2px; font-size: 20px; line-height: 1; }
+.hstars .slots .off { filter: grayscale(1); opacity: .28; }
+.hstars .txt { font-size: 13px; color: var(--muted); }
 .av-stars { flex-shrink: 0; background: var(--warm-bg); color: var(--warm-fg); border-radius: 999px; padding: 4px 10px; font-weight: 700; font-size: 14px; }
 .av-stars.big { font-size: 16px; padding: 6px 14px; }
 /* 배지 */
@@ -2237,17 +2243,32 @@ function avLevelBar(A) {
     <div class="eyebrow" style="font-size:12px">다음 레벨까지 ${fmtKo(Math.max(60, Math.ceil((A.nextSec - A.totalSec) / 60) * 60))} 공부</div>`;
 }
 
+// 홈: 오늘의 별 (별 3칸 + 다음 별까지). 저금통·레벨·배지는 아바타 화면에서
+function homeStars() {
+  const A = S.avatar; if (!A || !A.cls) return '';
+  const n = Math.min(A.dailyMax, A.todayStars || 0);
+  const slots = Array.from({ length: A.dailyMax }, (_, i) => `<span class="${i < n ? '' : 'off'}">⭐</span>`).join('');
+  let txt;
+  if (n >= A.dailyMax) txt = '오늘 별을 다 모았어요!';
+  else {
+    const unit = A.pieceMinutes * 60;
+    const left = Math.ceil((unit - ((A.todaySec + (A.carryIn || 0)) % unit)) / 60);
+    txt = `${left}분 더 하면 별 하나 더`;
+  }
+  return `<div class="hstars" role="img" aria-label="오늘 받은 별 ${n}개, ${A.dailyMax}개까지. ${txt}"><span class="slots" aria-hidden="true">${slots}</span><span class="txt" aria-hidden="true">${txt}</span></div>`;
+}
+
 function viewHomeAvatar() {
   const A = S.avatar; if (!A || !S.avItems) return '';
   if (!A.cls) return `<button class="card av-home" data-action="tab" data-tab="hero"><div class="av-home-pic">${avatarHTML({ cls: 'knight', level: 1 }, { width: 64, crop: true })}</div><div style="text-align:left"><div style="font-weight:700">나만의 아바타를 골라 보세요</div><div class="eyebrow">용사·마법사·몬스터·궁수 중에서 골라 공부로 키워요</div></div></button>`;
-  const c = avClass(A.cls); const t = avTitle(A);
-  return `<button class="card av-home" data-action="tab" data-tab="hero" aria-label="내 아바타 보기">
-    <div class="av-home-pic">${avatarHTML(A, { width: 64, crop: true })}</div>
-    <div style="display:flex;flex-direction:column;gap:3px;min-width:0;text-align:left;flex:1">
-      <div style="font-weight:700">${t ? `<span class="av-titlechip" lang="en">${esc(t.en)}</span> ` : ''}Lv. ${A.level} ${esc(c.ko)}</div>
-      <div class="eyebrow" style="line-height:1.45">${esc(avStarLine(A))}</div>
+  const c = avClass(A.cls);
+  return `<button class="card av-home slim" data-action="tab" data-tab="hero" aria-label="내 ${esc(c.ko)} 보러 가기">
+    <div class="av-home-pic">${avatarHTML(A, { width: 48, crop: true })}</div>
+    <div style="display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left;flex:1">
+      <div style="font-weight:700">내 ${esc(c.ko)}</div>
+      <div class="eyebrow" style="font-size:12px">모은 별 ${A.stars}개 · 상점, 게임, 배지</div>
     </div>
-    <span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><span class="av-stars">⭐ ${A.stars}</span>${A.tickets ? `<span class="gm-ticket">🎟️ ${A.tickets}</span>` : ''}</span>
+    <span class="eyebrow" aria-hidden="true" style="font-size:18px">›</span>
   </button>`;
 }
 
@@ -2709,6 +2730,7 @@ function viewHome() {
         <div class="eyebrow">오늘 공부한 시간</div>
         <div class="bignum num">${fmtHM(today)}</div>
         <div class="eyebrow">목표 ${fmtHM(mi.dailySec)} · ${leftToday > 0 ? fmtHM(leftToday) + ' 남음' : '달성!'}</div>
+        ${homeStars()}
       </div>
     </div>
 
