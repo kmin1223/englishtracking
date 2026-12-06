@@ -354,6 +354,56 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .mpz-txt { font-size: 12px; font-weight: 700; color: var(--fg); white-space: nowrap; }
 .ma-card { max-width: 420px; max-height: calc(100dvh - 40px); overflow-y: auto; align-items: stretch; }
 .art-who { background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; text-align: center; padding: 10px; font-size: 15px; }
+/* 몬스터 사냥 */
+.game { position: fixed; inset: 0; z-index: 60; background: #0b1a33; color: #F1EFE8; overflow-y: auto; }
+.gm-inner { max-width: 480px; margin: 0 auto; min-height: 100%; padding: calc(10px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+.gm-top { display: flex; align-items: center; gap: 12px; }
+.gm-boss { flex: 1; min-width: 0; }
+.gm-name { font-weight: 700; font-size: 15px; } .gm-name span { font-weight: 400; opacity: .6; font-size: 12px; }
+.gm-hp { display: flex; gap: 3px; font-size: 17px; margin-top: 2px; } .gm-hp span { color: #444441; transition: color .3s; } .gm-hp span.on { color: #E24B4A; }
+.gm-stage { position: relative; display: grid; grid-template-columns: 1fr 1fr; align-items: end; height: 190px; border-radius: 18px; background: radial-gradient(ellipse at 50% 100%, #1d3a66 0%, #0f2547 60%, #0b1a33 100%); overflow: hidden; }
+.gm-side { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.gm-sprite { height: 180px; width: auto; display: block; } img.gm-sprite:not(.ready) { opacity: 0; }
+.gm-sprite.fallback { font-size: 90px; line-height: 180px; }
+.gm-stage.hit .gm-sprite.hero { animation: gmlunge .45s ease-out; }
+.gm-stage.hit .gm-sprite.enemy { animation: gmshake .45s ease-out; filter: drop-shadow(0 0 10px #E24B4A); }
+@keyframes gmlunge { 40% { transform: translateX(26px) scale(1.05); } }
+@keyframes gmshake { 20% { transform: translateX(8px); } 40% { transform: translateX(-8px); } 60% { transform: translateX(5px); } }
+.gm-dmg { position: absolute; top: 18px; right: 30%; font-size: 30px; font-weight: 800; color: #FAC775; animation: gmdmg .7s ease-out forwards; }
+@keyframes gmdmg { from { transform: translateY(10px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(-24px); opacity: 0; } }
+.gm-q { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.gm-prompt { font-size: 15px; opacity: .85; } .gm-prompt span { font-weight: 700; opacity: 1; margin-right: 4px; }
+.gm-pic { font-size: 84px; line-height: 1.1; } .gm-pic.small { font-size: 60px; }
+.gm-ko { font-size: 16px; display: flex; align-items: center; gap: 6px; }
+.gm-speak { font-size: 44px; width: 96px; height: 96px; border-radius: 50%; border: 0; background: #534AB7; color: #fff; cursor: pointer; box-shadow: 0 0 0 6px rgba(127,119,221,.25); }
+.gm-speak.sm { font-size: 18px; width: 36px; height: 36px; box-shadow: none; }
+.gm-opts { display: grid; gap: 10px; }
+.gm-opts.words { grid-template-columns: 1fr; } .gm-opts.pics { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+.gm-opt { border: 2px solid #3C3489; background: #1b2b4d; color: #fff; border-radius: 14px; padding: 14px; font-size: 22px; font-weight: 700; cursor: pointer; }
+.gm-opt.pic { font-size: 52px; padding: 10px; }
+.gm-opt.correct { background: #0F6E56; border-color: #5DCAA5; } .gm-opt.picked { background: #791F1F; border-color: #E24B4A; }
+.gm-opt:disabled { cursor: default; } .gm-opt:disabled:not(.correct):not(.picked) { opacity: .45; }
+.gm-slots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+.gm-slot { width: 38px; height: 46px; border-radius: 10px; border: 2px dashed #7F77DD; background: transparent; color: #fff; font-size: 24px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; text-transform: lowercase; }
+.gm-slot.full { border-style: solid; background: #26215C; } .gm-slot.fixed { border-color: #5DCAA5; color: #9FE1CB; }
+.gm-tiles { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.gm-tile { width: 48px; height: 52px; border-radius: 12px; border: 0; background: #FAC775; color: #412402; font-size: 26px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 0 #BA7517; }
+.gm-tile:disabled { opacity: .2; box-shadow: none; }
+.gm-fb { border-radius: 14px; padding: 12px 14px; font-size: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gm-fb.right { background: #0F6E56; } .gm-fb.wrong { background: #712B13; }
+.gm-quit { background: #26215C; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.gm-result { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.gm-title { font-size: 30px; font-weight: 800; color: #FAC775; } .gm-sub { font-size: 16px; }
+.gm-crowns { font-size: 30px; display: flex; gap: 6px; } .gm-crowns span { filter: grayscale(1) opacity(.3); } .gm-crowns span.on { filter: none; }
+.gm-words { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin-top: 6px; }
+.gm-word { display: flex; align-items: center; gap: 8px; background: #1b2b4d; border: 1px solid #3C3489; color: #fff; border-radius: 12px; padding: 8px 10px; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer; }
+.gm-word .e { font-size: 24px; } .gm-word .ko { font-weight: 400; font-size: 12px; opacity: .7; margin-left: auto; }
+.gm-word.miss { border-color: #E24B4A; }
+.gm-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 6px; }
+.game .eyebrow { color: #B4B2A9; }
+.game .tbtn { background: rgba(255,255,255,.12); color: #fff; border: 0; }
+.game .btn:not(.primary) { background: #26215C; color: #fff; border-color: #534AB7; }
+.gm-ticket { background: var(--accent-soft); color: var(--accent-ink); border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: 13px; }
 /* 조각 축하 효과 */
 .fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 70; }
 .pfx { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(10, 12, 18, .5); transition: opacity .3s; }
@@ -582,6 +632,8 @@ class LocalStore {
   async avatarSetClass(cls) { return localAvatar('class', { cls }); }
   async avatarBuy(item) { return localAvatar('buy', { item }); }
   async avatarEquip(slot, item) { return localAvatar('equip', { slot, item }); }
+  async gameStart(level) { return localAvatar('gstart', { level }); }
+  async gameFinish(id, first, total, won) { return localAvatar('gfinish', { id, won }); }
   async puzzleGallery() {
     const pcs = LS.get('puzzle', []); const weeks = LS.get('pzWeeks', {});
     return Object.keys(weeks).filter((w) => pcs.filter((p) => p.week === w).length >= 7).sort().map((w) => ({ week: w, ...weeks[w] }));
@@ -649,6 +701,8 @@ class SupaStore {
   async avatarSetClass(cls) { return this.avRpc('avatar_set_class', { p_cls: cls }); }
   async avatarBuy(item) { return this.avRpc('avatar_buy', { p_item: item }); }
   async avatarEquip(slot, item) { return this.avRpc('avatar_equip', { p_slot: slot, p_item: item || null }); }
+  async gameStart(level) { const { data, error } = await this.db.rpc('game_start', { p_level: level }); if (error) throw error; return data; }
+  async gameFinish(id, first, total, won) { return this.avRpc('game_finish', { p_id: id, p_first_try: first, p_total: total, p_won: won }); }
   async puzzleGallery() { const { data, error } = await this.db.rpc('puzzle_gallery'); if (error) throw error; return data || []; }
   async groupAvatars(gid) {
     const { data, error } = await this.db.rpc('group_avatars', { p_group: gid }); if (error) throw error;
@@ -1898,8 +1952,17 @@ function localAvatar(op, args = {}) {
       equip[args.slot] = c.id;
     }
   }
+  const games = LS.get('avGames', []);
+  const ticketsNow = () => Math.max(0, Object.keys(days).filter((k) => k >= '2026-12-06').reduce((a, k) => a + piecesOf(k), 0) - games.length);
+  if (op === 'gstart') {
+    if (ticketsNow() < 1) throw new Error('no_ticket');
+    const id = 'g' + Date.now(); games.push({ id, won: false, done: false }); LS.set('avGames', games);
+    return { id, tickets: ticketsNow() };
+  }
+  if (op === 'gfinish') { const gm = games.find((x) => x.id === args.id && !x.done); if (gm) { gm.done = true; gm.won = !!args.won; } LS.set('avGames', games); }
   LS.set('avItems', owned); LS.set('avEquip', equip);
   return {
+    tickets: ticketsNow(), gamesWon: games.filter((x) => x.won).length,
     cls: LS.get('avClass', null), equip, owned: owned.map((o) => o.item), level: lv, totalSec: total,
     levelSec: AV_LEVEL_SEC(lv), nextSec: AV_LEVEL_SEC(lv + 1), starsEarned: earned, starsSpent: spent(), stars: Math.max(0, earned - spent()),
     todaySec: days[todayKey] || 0, todayStars: piecesOf(todayKey), dailyMax: 3, pieceMinutes: pm, canSetMinutes: true, manualCounts: true, newRewards: got, announced: [],
@@ -1996,7 +2059,7 @@ function viewHomeAvatar() {
       <div style="font-weight:700">${t ? `<span class="av-titlechip" lang="en">${esc(t.en)}</span> ` : ''}Lv. ${A.level} ${esc(c.ko)}</div>
       <div class="eyebrow" style="line-height:1.45">${esc(avStarLine(A))}</div>
     </div>
-    <span class="av-stars">⭐ ${A.stars}</span>
+    <span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><span class="av-stars">⭐ ${A.stars}</span>${A.tickets ? `<span class="gm-ticket">🎟️ ${A.tickets}</span>` : ''}</span>
   </button>`;
 }
 
@@ -2054,6 +2117,7 @@ function viewHero() {
       </div>
       <button class="btn small" data-action="avClassOpen">캐릭터 바꾸기</button>
     </div>
+    ${viewGameCard()}
     <div class="card" style="gap:12px">
       <div class="between"><span style="font-weight:700">옷장과 상점</span><span class="eyebrow">별 ${A.stars}개</span></div>
       <div class="pz-chips" role="tablist">${AV_SLOTS.map(([id, ko]) => `<button class="chip" role="tab" data-action="avSlot" data-slot="${id}" aria-pressed="${id === slot}">${ko}</button>`).join('')}</div>
@@ -2093,6 +2157,235 @@ async function loadAvGallery() {
   try { const g = await S.store.puzzleGallery(); if (g && g.length) { await loadArt(); S.avGallery = g; if (!typing()) render(); } } catch (e) {}
 }
 
+
+/* ---------------- 몬스터 사냥 (영어 단어 게임) ----------------
+   별 1개 = 도전권 1장. 한 판 = 몬스터 체력 8, 문제를 맞힐 때마다 1씩 깎음.
+   문제: 그림 보고 고르기(pick), 듣고 고르기(listen), 철자 맞추기(spell). 틀린 단어는 뒤에서 다시 나옴.
+   게임 시간은 공부 시간에 넣지 않음. */
+const GM_LEVELS = [['easy', '쉬움', '1~2학년'], ['mid', '보통', '3~4학년'], ['hard', '어려움', '5~6학년']];
+const GM_ENEMY = { easy: ['enemy_minion', '해골 졸병', 'Skeleton Minion'], mid: ['enemy_rogue', '해골 도적', 'Skeleton Rogue'], hard: ['enemy_mage', '해골 마법사', 'Skeleton Mage'] };
+const GM_HP = 8; const GM_MAXQ = 16;
+const gmLevelKey = () => 'gmLevel_' + ((S.store && S.store.uid) || 'local');
+const gmLevel = () => LS.get(gmLevelKey(), 'easy');
+async function gmWords() {
+  if (S.gmWords) return S.gmWords;
+  try { S.gmWords = await fetch('game/words.json').then((r) => r.json()); LS.set('gmWordsCache', S.gmWords); }
+  catch (e) { S.gmWords = LS.get('gmWordsCache', null); }
+  return S.gmWords;
+}
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// 영어 읽어 주기
+let gmVoice = null;
+function gmFindVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const vs = speechSynthesis.getVoices();
+  gmVoice = vs.find((v) => /en[-_]US/i.test(v.lang) && /google/i.test(v.name)) || vs.find((v) => /en[-_]US/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null;
+  return gmVoice;
+}
+if ('speechSynthesis' in window) { gmFindVoice(); speechSynthesis.onvoiceschanged = gmFindVoice; }
+const gmCanSpeak = () => 'speechSynthesis' in window && (gmVoice || gmFindVoice());
+function say(text) {
+  if (!gmCanSpeak()) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; if (gmVoice) u.voice = gmVoice;
+    u.rate = S.game && S.game.level === 'easy' ? 0.8 : 0.9; speechSynthesis.speak(u);
+  } catch (e) {}
+}
+// 짧은 효과음
+let gmAudio = null;
+function beep(kind) {
+  try {
+    gmAudio = gmAudio || new (window.AudioContext || window.webkitAudioContext)();
+    const notes = { right: [660, 880], wrong: [220, 170], win: [523, 659, 784, 1047] }[kind] || [440];
+    notes.forEach((f, i) => {
+      const o = gmAudio.createOscillator(); const g = gmAudio.createGain(); const t = gmAudio.currentTime + i * 0.11;
+      o.type = kind === 'wrong' ? 'sawtooth' : 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      o.connect(g).connect(gmAudio.destination); o.start(t); o.stop(t + 0.22);
+    });
+  } catch (e) {}
+}
+
+// 문제 만들기
+function gmBuild(level, words) {
+  const pool = level === 'easy' ? words.filter((w) => w.lv === 1) : level === 'mid' ? words.filter((w) => w.lv <= 2) : words.filter((w) => w.lv >= 2);
+  const prefer = level === 'easy' ? pool : pool.filter((w) => w.lv === (level === 'mid' ? 2 : 3));
+  const maxSpell = level === 'easy' ? 4 : level === 'mid' ? 7 : 10;
+  const canListen = !!gmCanSpeak();
+  const nOpt = level === 'easy' ? 3 : 4;
+  const kinds = shuffle(level === 'easy' ? ['listen', 'listen', 'listen', 'pick', 'pick', 'pick', 'spell', 'spell'] : ['listen', 'listen', 'pick', 'pick', 'pick', 'spell', 'spell', 'spell']);
+  // 철자 문제에는 길이가 맞는 단어를 먼저 고름
+  const okSpell = (w) => w.en.length <= maxSpell && !/\s/.test(w.en);
+  const spellWords = shuffle(prefer.filter(okSpell)).slice(0, kinds.filter((k) => k === 'spell').length);
+  const rest = shuffle(prefer.filter((w) => !spellWords.includes(w)));
+  const targets = kinds.map((k) => (k === 'spell' && spellWords.length ? spellWords.shift() : rest.shift())).filter(Boolean);
+  return targets.map((w, i) => {
+    let kind = kinds[i % kinds.length];
+    if (kind === 'listen' && !canListen) kind = 'pick';
+    if (kind === 'spell' && (w.en.length > maxSpell || /\s/.test(w.en))) kind = 'pick';
+    return gmQuestion(w, kind, pool, nOpt, level);
+  });
+}
+function gmQuestion(w, kind, pool, nOpt, level) {
+  const others = shuffle(pool.filter((x) => x.en !== w.en && x.e !== w.e)).slice(0, nOpt - 1);
+  const q = { w, kind, options: shuffle([w, ...others]) };
+  if (kind === 'spell') {
+    const letters = w.en.split('');
+    const extra = level === 'hard' ? shuffle('abcdefghijklmnopqrstuvwxyz'.split('').filter((c) => !letters.includes(c))).slice(0, 2) : [];
+    q.given = level === 'easy' && letters.length >= 3 ? 1 : 0;   // 쉬움: 첫 글자를 알려 줌
+    q.tiles = shuffle([...letters.slice(q.given), ...extra]).map((c, i) => ({ c, i, used: false }));
+    q.slots = letters.map((c, i) => (i < q.given ? { c, fixed: true } : null));
+  }
+  return q;
+}
+
+async function gmStart() {
+  if (S.gmBusy) return;
+  const level = gmLevel();
+  S.gmBusy = true; render();
+  try {
+    const words = await gmWords(); if (!words) throw new Error('words');
+    const r = await S.store.gameStart(level);
+    if (S.avatar) S.avatar.tickets = r.tickets;
+    const queue = gmBuild(level, words);
+    S.game = { id: r.id, level, queue, idx: 0, hp: GM_HP, firstTry: 0, asked: 0, tried: new Set(), missed: [], phase: 'q', hit: false, enemy: GM_ENEMY[level] };
+    // 몬스터 사진 미리 찍어 두기
+    const e = S.game.enemy[0];
+    [['Idle_Combat', 0.3], ['Hit_A', 0.22], ['Death_A', 1.6]].forEach(([anim, t]) => gmSpriteKey({ cls: e, anim, t, ry: -0.55 }));
+    gmSpriteKey({ ...avLook(S.avatar), ry: 0.6 }); gmSpriteKey({ ...avLook(S.avatar), anim: 'Cheer', t: 0.8, ry: 0.4 });
+    gmShow();
+  } catch (err) {
+    toast(/no_ticket/.test(String(err && err.message)) ? '도전권이 없어요. 공부해서 별을 받으면 생겨요!' : '게임을 시작하지 못했어요. 잠시 후 다시 해 주세요.');
+  }
+  S.gmBusy = false; render(); syncGameScroll();
+}
+function syncGameScroll() { document.body.style.overflow = S.game ? 'hidden' : document.body.style.overflow; }
+function gmCur() { const g = S.game; return g && g.queue[g.idx]; }
+function gmShow() { const q = gmCur(); if (q && q.kind === 'listen') setTimeout(() => say(q.w.en), 350); }
+
+function gmAnswer(ok) {
+  const g = S.game; const q = gmCur(); if (!g || g.phase !== 'q') return;
+  g.asked++;
+  const first = !g.tried.has(q.w.en); g.tried.add(q.w.en);
+  if (ok) {
+    if (first) g.firstTry++;
+    g.hp--; g.phase = 'right'; g.hit = true; beep('right'); say(q.w.en);
+    try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) {}
+    render();
+    setTimeout(() => { if (S.game === g) { g.hit = false; render(); } }, 650);
+    setTimeout(() => { if (S.game === g) gmNext(); }, 1300);
+  } else {
+    g.phase = 'wrong'; beep('wrong'); say(q.w.en);
+    if (!g.missed.some((w) => w.en === q.w.en)) g.missed.push(q.w);
+    // 틀린 단어는 뒤에서 '그림 보고 고르기'로 다시
+    const words = S.gmWords || []; const pool = words.filter((w) => w.lv === q.w.lv);
+    g.queue.push(gmQuestion(q.w, q.kind === 'listen' && gmCanSpeak() ? 'listen' : 'pick', pool.length > 3 ? pool : words, g.level === 'easy' ? 3 : 4, g.level));
+    render();
+  }
+}
+function gmNext() {
+  const g = S.game; if (!g) return;
+  if (g.hp <= 0 || g.asked >= GM_MAXQ || g.idx + 1 >= g.queue.length) return gmFinish(g.hp <= 0);
+  g.idx++; g.phase = 'q'; g.pickedIdx = null; render(); gmShow();
+}
+async function gmFinish(won) {
+  const g = S.game; if (!g || g.phase === 'done') return;
+  g.phase = 'done'; g.won = won; render();
+  if (won) { beep('win'); confetti(2); try { if (navigator.vibrate) navigator.vibrate([40, 60, 80]); } catch (e) {} }
+  try { const before = S.avatar; S.avatar = await S.store.gameFinish(g.id, g.firstTry, GM_HP, won); avCelebrate(before, S.avatar, { quietStars: true }); } catch (e) {}
+  render();
+}
+function gmClose() {
+  const g = S.game;
+  if (g && g.phase !== 'done') { S.store.gameFinish(g.id, g.firstTry, GM_HP, false).then((a) => { S.avatar = a; render(); }).catch(() => {}); }
+  S.game = null; S.gmQuit = false; try { speechSynthesis.cancel(); } catch (e) {}
+  render();
+}
+
+// 그림(3D 사진) 한 장: 배경 없이 캐릭터만
+function gmSpriteKey(look) { const key = JSON.stringify(look); if (!av3Cache.get(key)) av3Request(key, look, 300, 360); return key; }
+function gmSprite(look, cls) {
+  if (AV3_FAIL) return `<div class="gm-sprite ${cls} fallback">${look.cls && look.cls.startsWith('enemy') ? '💀' : avatarSVG(S.avatar, { width: 110 })}</div>`;
+  const key = gmSpriteKey(look); const url = av3Cache.get(key);
+  return `<img class="gm-sprite ${cls}${url ? ' ready' : ''}" data-av3="${esc(key)}" src="${url || AV3_BLANK}" alt="">`;
+}
+
+function viewGame() {
+  const g = S.game; if (!g) return '';
+  const q = gmCur(); const e = g.enemy;
+  const hearts = Array.from({ length: GM_HP }, (_, i) => `<span class="${i < g.hp ? 'on' : ''}">❤</span>`).join('');
+  const enemyLook = g.phase === 'done' && g.won ? { cls: e[0], anim: 'Death_A', t: 1.6, ry: -0.55 } : g.hit ? { cls: e[0], anim: 'Hit_A', t: 0.22, ry: -0.55 } : { cls: e[0], anim: 'Idle_Combat', t: 0.3, ry: -0.55 };
+  const heroLook = g.phase === 'done' && g.won ? { ...avLook(S.avatar), anim: 'Cheer', t: 0.8, ry: 0.4 } : { ...avLook(S.avatar), ry: 0.6 };
+  const stage = `<div class="gm-stage${g.hit ? ' hit' : ''}">
+      <div class="gm-side">${gmSprite(heroLook, 'hero')}</div>
+      <div class="gm-side enemy">${gmSprite(enemyLook, 'enemy')}${g.hit ? '<span class="gm-dmg">-1</span>' : ''}</div>
+    </div>`;
+  let body = '';
+  if (g.phase === 'done') {
+    const crowns = g.won ? (g.firstTry >= GM_HP ? 3 : g.firstTry >= GM_HP - 2 ? 2 : 1) : 0;
+    const learned = g.queue.map((x) => x.w).filter((w, i, a) => a.findIndex((y) => y.en === w.en) === i);
+    const tickets = (S.avatar && S.avatar.tickets) || 0;
+    body = `<div class="gm-result">
+      <div class="gm-title" lang="en">${g.won ? 'Victory!' : 'Nice try!'}</div>
+      <div class="gm-sub">${g.won ? `${esc(e[1])}를 물리쳤어요!` : `${esc(e[1])}가 도망갔어요. 다음엔 꼭 잡아요!`}</div>
+      ${g.won ? `<div class="gm-crowns" aria-label="왕관 ${crowns}개">${[0, 1, 2].map((i) => `<span class="${i < crowns ? 'on' : ''}">👑</span>`).join('')}</div>` : ''}
+      <div class="eyebrow">처음에 맞힌 단어 ${g.firstTry} / ${GM_HP}</div>
+      <div class="gm-words">${learned.map((w) => `<button class="gm-word${g.missed.some((m) => m.en === w.en) ? ' miss' : ''}" data-action="gmSay" data-word="${esc(w.en)}"><span class="e">${w.e}</span><span lang="en">${esc(w.en)}</span><span class="ko">${esc(w.ko)}</span></button>`).join('')}</div>
+      ${g.missed.length ? '<div class="eyebrow" style="font-size:12px">빨간 단어는 한 번 틀린 단어예요. 눌러서 소리를 들어 봐요.</div>' : ''}
+      <div class="gm-actions">
+        ${tickets > 0 ? `<button class="btn primary" data-action="gmAgain">한 판 더 (도전권 ${tickets}장)</button>` : ''}
+        <button class="btn" data-action="gmClose">닫기</button>
+      </div>
+    </div>`;
+  } else if (q) {
+    const fb = g.phase === 'right' ? `<div class="gm-fb right"><b lang="en">Great!</b> ${q.w.e} <span lang="en">${esc(q.w.en)}</span> · ${esc(q.w.ko)}</div>`
+      : g.phase === 'wrong' ? `<div class="gm-fb wrong"><span>정답은 ${q.w.e} <b lang="en">${esc(q.w.en)}</b> · ${esc(q.w.ko)}</span><button class="btn small" data-action="gmNext">다음</button></div>` : '';
+    const lock = g.phase !== 'q' ? 'disabled' : '';
+    const optCls = (o) => (g.phase !== 'q' && o.en === q.w.en ? ' correct' : g.phase === 'wrong' && g.pickedIdx === o.en ? ' picked' : '');
+    if (q.kind === 'pick') {
+      body = `<div class="gm-q"><div class="gm-prompt"><span lang="en">What is this?</span> 이건 영어로 뭘까요?</div><div class="gm-pic">${q.w.e}</div></div>
+        <div class="gm-opts words">${q.options.map((o) => `<button class="gm-opt${optCls(o)}" data-action="gmPick" data-word="${esc(o.en)}" lang="en" ${lock}>${esc(o.en)}</button>`).join('')}</div>`;
+    } else if (q.kind === 'listen') {
+      body = `<div class="gm-q"><div class="gm-prompt"><span lang="en">Listen and choose!</span> 듣고 맞는 그림을 골라요</div>
+          <button class="gm-speak" data-action="gmSay" data-word="${esc(q.w.en)}" aria-label="다시 듣기">🔊</button></div>
+        <div class="gm-opts pics">${q.options.map((o) => `<button class="gm-opt pic${optCls(o)}" data-action="gmPick" data-word="${esc(o.en)}" aria-label="${esc(o.ko)}" ${lock}>${o.e}</button>`).join('')}</div>`;
+    } else {
+      const slots = q.slots.map((s2, i) => `<button class="gm-slot${s2 ? ' full' : ''}${s2 && s2.fixed ? ' fixed' : ''}" data-action="gmUnslot" data-i="${i}" ${lock || (s2 && s2.fixed) ? 'disabled' : ''}>${s2 ? esc(s2.c) : ''}</button>`).join('');
+      body = `<div class="gm-q"><div class="gm-prompt"><span lang="en">Spell it!</span> 철자를 맞춰요</div>
+          <div class="gm-pic small">${q.w.e}</div><div class="gm-ko">${esc(q.w.ko)} <button class="gm-speak sm" data-action="gmSay" data-word="${esc(q.w.en)}" aria-label="듣기">🔊</button></div>
+          <div class="gm-slots" lang="en">${g.phase === 'wrong' ? q.w.en.split('').map((c) => `<span class="gm-slot full fixed">${esc(c)}</span>`).join('') : slots}</div></div>
+        <div class="gm-tiles" lang="en">${q.tiles.map((t) => `<button class="gm-tile" data-action="gmTile" data-i="${t.i}" ${t.used || lock ? 'disabled' : ''}>${esc(t.c)}</button>`).join('')}</div>`;
+    }
+    body += fb;
+  }
+  const quit = S.gmQuit ? `<div class="gm-quit"><span>그만할까요? 이번 도전권은 돌아오지 않아요.</span><div class="row" style="gap:8px"><button class="btn small" data-action="gmQuitNo">계속하기</button><button class="btn small" data-action="gmClose">그만하기</button></div></div>` : '';
+  return `<div class="game" role="dialog" aria-modal="true" aria-label="몬스터 사냥"><div class="gm-inner">
+    <div class="gm-top">
+      <button class="tbtn" data-action="${g.phase === 'done' ? 'gmClose' : 'gmQuitAsk'}" aria-label="닫기">${ICON.close}</button>
+      <div class="gm-boss"><div class="gm-name">${esc(e[1])} <span lang="en">${esc(e[2])}</span></div><div class="gm-hp" role="img" aria-label="몬스터 체력 ${g.hp} / ${GM_HP}">${hearts}</div></div>
+    </div>
+    ${stage}
+    ${quit}
+    ${body}
+  </div></div>`;
+}
+
+// 도전 카드 (아바타 화면)
+function viewGameCard() {
+  const A = S.avatar; if (!A || !A.cls) return '';
+  const t = A.tickets || 0; const lv = gmLevel();
+  return `<div class="card gm-card" style="gap:10px">
+    <div class="between"><span style="font-weight:700">⚔️ 몬스터 사냥 <span class="eyebrow" lang="en">Word Battle</span></span><span class="gm-ticket">🎟️ ${t}장</span></div>
+    <p class="eyebrow" style="margin:0">영어 단어를 맞혀 몬스터를 물리쳐요. 별을 하나 받을 때마다 도전권이 1장 생겨요.</p>
+    <div class="pz-chips">${GM_LEVELS.map(([id, ko, grade]) => `<button class="chip" data-action="gmLevel" data-lv="${id}" aria-pressed="${id === lv}">${ko} <span class="eyebrow" style="font-size:11px">${grade}</span></button>`).join('')}</div>
+    ${t > 0 ? `<button class="btn primary" data-action="gmStart" ${S.gmBusy ? 'disabled' : ''}>${S.gmBusy ? '준비 중…' : `도전하기 (도전권 ${t}장)`}</button>`
+      : `<div class="pz-today">${esc(avStarLine(A))} 별을 받으면 도전권이 생겨요.</div>`}
+    ${A.gamesWon ? `<div class="eyebrow" style="font-size:12px">지금까지 물리친 몬스터 ${A.gamesWon}마리</div>` : ''}
+  </div>`;
+}
+
 /* ---------------- 렌더링 ---------------- */
 let toastTimer = null;
 function toast(msg) {
@@ -2120,10 +2413,11 @@ function render() {
     if (S.avClassSheet && S.tab === 'hero') html += viewClassPick(true);
     if (S.avGalleryOpen && S.tab === 'hero') html += viewGalleryAvSheet();
     if (S.artView && !(S.timer && (S.timerOpen || S.askStill))) html += viewArtModal();
+    if (S.game) html += viewGame();
   }
   app.innerHTML = html;
   if (document.getElementById('avLive')) av3MountLive();
-  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen ? 'hidden' : '';
+  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game ? 'hidden' : '';
 }
 
 function viewLogin() {
@@ -3407,6 +3701,28 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'celebrateClose': S.celebrate = null; render(); break;
+    case 'gmStart': gmStart(); break;
+    case 'gmAgain': S.game = null; gmStart(); break;
+    case 'gmLevel': LS.set(gmLevelKey(), el.dataset.lv); render(); break;
+    case 'gmSay': say(el.dataset.word); break;
+    case 'gmPick': { const q = gmCur(); if (!q || S.game.phase !== 'q') break; S.game.pickedIdx = el.dataset.word; gmAnswer(el.dataset.word === q.w.en); break; }
+    case 'gmTile': {
+      const q = gmCur(); if (!q || S.game.phase !== 'q') break;
+      const t = q.tiles.find((x) => x.i === Number(el.dataset.i)); const slot = q.slots.findIndex((x) => !x);
+      if (!t || t.used || slot < 0) break;
+      t.used = true; q.slots[slot] = { c: t.c, tile: t.i };
+      if (q.slots.every(Boolean)) gmAnswer(q.slots.map((x) => x.c).join('') === q.w.en); else render();
+      break;
+    }
+    case 'gmUnslot': {
+      const q = gmCur(); if (!q || S.game.phase !== 'q') break;
+      const i = Number(el.dataset.i); const sl = q.slots[i]; if (!sl || sl.fixed) break;
+      const t = q.tiles.find((x) => x.i === sl.tile); if (t) t.used = false; q.slots[i] = null; render(); break;
+    }
+    case 'gmNext': gmNext(); break;
+    case 'gmQuitAsk': S.gmQuit = true; render(); break;
+    case 'gmQuitNo': S.gmQuit = false; render(); break;
+    case 'gmClose': gmClose(); break;
     case 'avClass': { const cls = el.dataset.cls; const first = !(S.avatar && S.avatar.cls); S.avClassSheet = false; avAct(() => S.store.avatarSetClass(cls), first ? `${avClass(cls).ko}로 모험을 시작해요!` : `${avClass(cls).ko}로 바꿨어요.`); break; }
     case 'avClassOpen': S.avClassSheet = true; render(); break;
     case 'avClassClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.avClassSheet = false; render(); break;

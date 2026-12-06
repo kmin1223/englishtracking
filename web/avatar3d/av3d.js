@@ -22,6 +22,9 @@ const PARTS = {
     cape: 'Rogue_Cape', capeDefault: false, head: 'Rogue_Head_Hooded', gear: null, dye: ['Rogue_Body', 'Rogue_ArmLeft', 'Rogue_ArmRight', 'Rogue_LegLeft', 'Rogue_LegRight'] },
   monster: { weapons: ['Skeleton_Axe'], tiers: [['Skeleton_Axe'], ['Skeleton_Axe'], ['Skeleton_Axe'], ['Skeleton_Axe']], main: ['Skeleton_Axe'],
     cape: 'Skeleton_Warrior_Cloak', capeDefault: true, head: 'Skeleton_Warrior_Head', gear: 'Skeleton_Warrior_Helmet', dye: ['Skeleton_Warrior_Body', 'Skeleton_Warrior_LegLeft', 'Skeleton_Warrior_LegRight', 'Skeleton_Warrior_Helmet'] },
+  enemy_minion: { weapons: ['Skeleton_Blade'], tiers: [['Skeleton_Blade'], ['Skeleton_Blade'], ['Skeleton_Blade'], ['Skeleton_Blade']], main: [], cape: null, head: 'Skeleton_Minion_Head', gear: null, dye: [], idle: 'Idle_Combat' },
+  enemy_rogue: { weapons: ['Skeleton_Crossbow'], tiers: [['Skeleton_Crossbow'], ['Skeleton_Crossbow'], ['Skeleton_Crossbow'], ['Skeleton_Crossbow']], main: [], cape: null, head: 'Skeleton_Rogue_Head', gear: null, dye: [], idle: 'Idle_Combat' },
+  enemy_mage: { weapons: ['Skeleton_Staff'], tiers: [['Skeleton_Staff'], ['Skeleton_Staff'], ['Skeleton_Staff'], ['Skeleton_Staff']], main: [], cape: null, head: 'Skeleton_Mage_Hat', gear: null, dye: [], idle: 'Idle_Combat' },
 };
 const TIER = [{ c: 0xb07a4a }, { c: 0xffffff }, { c: 0xffc94a, e: 0x6a4200, ei: 0.35 }, { c: 0xffd76a, e: 0xffa000, ei: 0.9 }];
 const SKIN = { weapon_flame: { c: 0xff7a5a, e: 0xff3300, ei: 0.9 }, weapon_frost: { c: 0xb8dcff, e: 0x3a8cff, ei: 0.8 }, weapon_shadow: { c: 0x8a78ff, e: 0x3b1fb8, ei: 0.9 }, weapon_star: { c: 0xffffff, e: 0xffe08a, ei: 1.1 } };
@@ -105,7 +108,7 @@ async function build(look) {
   // 애니메이션 자세
   const mixer = new THREE.AnimationMixer(root);
   const pick = (n) => gltf.animations.find((a) => a.name === n);
-  const clip = pick(look.anim || (tier >= 3 && look.cls === 'knight' ? '2H_Melee_Idle' : 'Idle')) || pick('Idle');
+  const clip = pick(look.anim || P.idle || (tier >= 3 && look.cls === 'knight' ? '2H_Melee_Idle' : 'Idle')) || pick(P.idle || 'Idle');
   const action = clip ? mixer.clipAction(clip) : null;
   if (action) { action.play(); mixer.update(look.t ?? 0.5); }
   root.updateMatrixWorld(true);
@@ -162,7 +165,7 @@ export function snapshot(look, { w = 400, h = 480 } = {}) {
     snapR.setPixelRatio(1); snapR.setSize(w, h, false);
     const { scene, cam } = stage(w, h);
     const c = await build(look);
-    c.root.rotation.y = look.crop ? 0.3 : 0.45;
+    c.root.rotation.y = look.ry ?? (look.crop ? 0.3 : 0.45);
     scene.add(c.root); frame(cam, c.root, look.crop);
     snapR.render(scene, cam);
     const url = snapCanvas.toDataURL('image/png');
