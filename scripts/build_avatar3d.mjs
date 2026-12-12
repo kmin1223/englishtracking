@@ -13,9 +13,16 @@ const OUT = process.env.OUT || '/home/claude/englishtracking/web/avatar3d/';
 fs.mkdirSync(OUT, { recursive: true });
 const HERO = ['Idle', 'Cheer', '2H_Melee_Idle'];
 const ENEMY = ['Idle_Combat', 'Hit_A', 'Death_A'];
+// 몬스터 사냥 기술 동작 (캐릭터마다 4개)
+const SKILL = {
+  knight: ['1H_Melee_Attack_Slice_Diagonal', '2H_Melee_Attack_Chop', '2H_Melee_Attack_Spin', 'Spellcast_Raise'],
+  wizard: ['Spellcast_Shoot', 'Spellcast_Long', 'Spellcast_Raise'],
+  archer: ['2H_Ranged_Shoot', '2H_Ranged_Shooting', 'Throw', '2H_Ranged_Aiming'],
+  monster: ['1H_Melee_Attack_Chop', '1H_Melee_Attack_Jump_Chop', '2H_Melee_Attack_Spinning', 'Spellcast_Summon'],
+};
 const jobs = [
-  ['knight', A + 'Knight.glb', null, HERO], ['wizard', A + 'Mage.glb', null, HERO], ['archer', A + 'Rogue_Hooded.glb', null, HERO],
-  ['monster', S + 'Characters/gltf/Skeleton_Warrior.glb', ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], HERO],
+  ['knight', A + 'Knight.glb', null, [...HERO, ...SKILL.knight]], ['wizard', A + 'Mage.glb', null, [...HERO, ...SKILL.wizard]], ['archer', A + 'Rogue_Hooded.glb', null, [...HERO, ...SKILL.archer]],
+  ['monster', S + 'Characters/gltf/Skeleton_Warrior.glb', ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], [...HERO, ...SKILL.monster]],
   ['enemy_minion', S + 'Characters/gltf/Skeleton_Minion.glb', 'Skeleton_Blade', ENEMY],
   ['enemy_rogue', S + 'Characters/gltf/Skeleton_Rogue.glb', 'Skeleton_Crossbow', ENEMY],
   ['enemy_mage', S + 'Characters/gltf/Skeleton_Mage.glb', 'Skeleton_Staff', ENEMY],

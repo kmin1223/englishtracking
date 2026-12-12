@@ -173,12 +173,24 @@ function headExtras(id, s) {
       const a = (i / 9) * Math.PI * 2; const l = new THREE.Mesh(new THREE.SphereGeometry(0.075 * s, 8, 6), M(i % 3 ? 0x7fbf4a : 0xe24b4a));
       l.scale.set(1.2, 0.7, 1.6); l.position.set(Math.sin(a) * 0.5 * s, -0.02 * s, Math.cos(a) * 0.5 * s); g.add(l);
     } break;
+    case 'head_ice': for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2; const h = (i % 2 ? 0.28 : 0.42) * s;
+      const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.08 * s), M(0xd9f2ff, 0x3a8cff, 0.7)); c.scale.set(0.7, h / (0.08 * s) * 0.55, 0.7);
+      c.position.set(Math.sin(a) * 0.3 * s, h * 0.35, Math.cos(a) * 0.3 * s); c.rotation.z = Math.sin(a) * 0.3; c.rotation.x = -Math.cos(a) * 0.3; g.add(c);
+    } break;
     case 'head_a_circlet': { const t = new THREE.Mesh(new THREE.TorusGeometry(0.52 * s, 0.04 * s, 8, 40), gold); t.rotation.x = Math.PI / 2; t.position.y = -0.18 * s; g.add(t);
       const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.08 * s), M(0x5dcaa5, 0x0f6e56, 0.6)); gem.position.set(0, -0.18 * s, 0.53 * s); g.add(gem); break; }
     default: return null;
   }
   return g;
 }
+
+// 몬스터 변종 (도감): 몸 색과 머리 장식
+const VARIANT = {
+  fire: { c: 0xff9a7a, e: 0x7a1800, ei: 0.4, head: 'head_m_flame' },
+  ice: { c: 0xa8d8ff, e: 0x0f3a70, ei: 0.35, head: 'head_ice' },
+  gold: { c: 0xffd56a, e: 0x6a4200, ei: 0.45, head: 'head_m_crown', light: 0xffc94a },
+};
 
 // 망토: 모양마다 다른 큰 망토를 등 뒤 가슴뼈에 붙임
 const CAPE_SHAPE = {
@@ -401,12 +413,17 @@ async function build(look) {
   const action = clip ? mixer.clipAction(clip) : null;
   if (action) { action.play(); mixer.update(look.t ?? 0.5); }
   root.updateMatrixWorld(true);
+  // 몬스터 변종 색
+  const VAR = VARIANT[look.variant];
+  if (VAR) root.traverse((o) => { if (o.isMesh && !o.userData.glow) mat(o).forEach((m) => { m.color.multiply(new THREE.Color(VAR.c)); m.emissive = new THREE.Color(VAR.e); m.emissiveIntensity = VAR.ei; }); });
+  if (VAR && VAR.light) { const L3 = new THREE.PointLight(VAR.light, 2.5, 4); L3.position.set(0, 1.5, 1); root.add(L3); }
+  const headId = look.head || (VAR && VAR.head);
   // 머리 장식: 머리(+투구/모자) 꼭대기에 붙이기
-  if (look.head) {
+  if (headId) {
     const hb = new THREE.Box3();
     [P.head, P.gear].forEach((n) => { if (n && byName[n]) hb.expandByObject(byName[n]); });
     const s = Math.max(0.2, hb.max.y - hb.min.y);
-    const ex = headExtras(look.head, s * 0.75);
+    const ex = headExtras(headId, s * 0.75);
     const bone = byName.head || byName.Head;
     if (ex && bone) {
       ex.position.set((hb.min.x + hb.max.x) / 2, hb.max.y - s * 0.1, (hb.min.z + hb.max.z) / 2);

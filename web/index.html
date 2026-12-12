@@ -412,8 +412,82 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .gm-stage.hit .gm-sprite.enemy { animation: gmshake .45s ease-out; filter: drop-shadow(0 0 10px #E24B4A); }
 @keyframes gmlunge { 40% { transform: translateX(26px) scale(1.05); } }
 @keyframes gmshake { 20% { transform: translateX(8px); } 40% { transform: translateX(-8px); } 60% { transform: translateX(5px); } }
-.gm-dmg { position: absolute; top: 18px; right: 30%; font-size: 30px; font-weight: 800; color: #FAC775; animation: gmdmg .7s ease-out forwards; }
+.gm-dmg { position: absolute; top: 34%; right: 12%; font-size: 30px; font-weight: 800; color: #FAC775; animation: gmdmg .7s ease-out forwards; }
 @keyframes gmdmg { from { transform: translateY(10px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(-24px); opacity: 0; } }
+/* 기술 연출 */
+.gm-stage.atk .gm-sprite.hero { animation: gmlunge .5s ease-out; }
+.gm-stage.atk.k3 { animation: gmquake .5s .45s ease-out; }
+@keyframes gmquake { 20% { transform: translate(3px, -2px); } 40% { transform: translate(-4px, 2px); } 60% { transform: translate(3px, 1px); } }
+.gm-combo { position: absolute; left: 10px; bottom: 6px; font-weight: 800; font-size: 22px; color: #FAC775; text-shadow: 0 2px 0 #7a4a00; animation: gmpop .35s ease-out; }
+.gm-combo small { font-size: 11px; letter-spacing: 1px; }
+@keyframes gmpop { from { transform: scale(1.6); } }
+.gm-skill { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); white-space: nowrap; font-weight: 800; font-size: 18px; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.6); animation: gmskill 1s ease-out forwards; pointer-events: none; }
+.gm-skill small { font-size: 12px; opacity: .85; }
+.gm-skill.k2, .gm-skill.k3 { font-size: 22px; color: #FAC775; }
+@keyframes gmskill { 0% { opacity: 0; transform: translate(-50%, 8px) scale(.8); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+.gm-rare { font-size: 10px; font-weight: 800; background: linear-gradient(90deg, #ffd76a, #ff9f27); color: #4a2a00; border-radius: 6px; padding: 1px 5px; vertical-align: middle; }
+.gm-newdex { background: #FAEEDA; color: #633806; border-radius: 12px; padding: 8px 12px; font-size: 14px; animation: gmpop .4s ease-out; }
+.gm-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.gm-fx > * { position: absolute; }
+/* 위치 기준: 몬스터는 오른쪽 절반 가운데 (75%, 55%) */
+.fx-slash { left: 55%; top: 15%; width: 40%; height: 70%; }
+.fx-slash path { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; filter: drop-shadow(0 0 6px #9fd0ff); stroke-dasharray: 130; stroke-dashoffset: 130; animation: fxdraw .35s .25s ease-out forwards, fxfade .3s .6s forwards; }
+@keyframes fxdraw { to { stroke-dashoffset: 0; } }
+@keyframes fxfade { to { opacity: 0; } }
+.fx-chopline { left: calc(75% - 4px); top: -10%; width: 8px; height: 0; background: linear-gradient(#fff, #ffd76a); box-shadow: 0 0 14px #ffd76a; border-radius: 4px; animation: fxchop .3s .2s ease-in forwards, fxfade .25s .6s forwards; }
+@keyframes fxchop { to { height: 95%; } }
+.fx-ring { left: 75%; top: 88%; width: 10px; height: 10px; margin: -5px; border: 4px solid #fff; border-radius: 50%; opacity: 0; animation: fxring .5s .45s ease-out forwards; }
+.fx-ring.r2 { animation-delay: .55s; }
+.fx-ring.gold { border-color: #FAC775; } .fx-ring.green { border-color: #7fe07a; top: 90%; }
+@keyframes fxring { 0% { opacity: 1; transform: scale(1, .35); } 100% { opacity: 0; transform: scale(14, 4); } }
+.fx-spin { left: calc(75% - 55px); top: calc(55% - 55px); width: 110px; height: 110px; border-radius: 50%; border: 5px solid transparent; border-top-color: #fff; border-right-color: #9fd0ff; opacity: 0; animation: fxspin .7s .2s linear forwards; filter: drop-shadow(0 0 6px #9fd0ff); }
+.fx-spin.s2 { width: 80px; height: 80px; left: calc(75% - 40px); top: calc(55% - 40px); animation-duration: .6s; animation-delay: .3s; }
+@keyframes fxspin { 0% { opacity: 1; transform: rotate(0) scaleY(.5); } 90% { opacity: 1; } 100% { opacity: 0; transform: rotate(900deg) scaleY(.5); } }
+.fx-pillar { left: calc(75% - 30px); top: 0; width: 60px; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,230,140,.95), #fff, rgba(255,230,140,.95), transparent); transform: scaleX(0); animation: fxpillar .8s .25s ease-out forwards; }
+@keyframes fxpillar { 15% { transform: scaleX(1.2); } 70% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(.2); opacity: 0; } }
+.fx-flash { inset: 0; background: #fff; opacity: 0; animation: fxflash .35s .45s ease-out; }
+.fx-flash.gold { background: #ffe9a8; }
+@keyframes fxflash { 0% { opacity: .75; } 100% { opacity: 0; } }
+.fx-proj { left: 25%; top: 50%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; animation: fxfly .35s ease-in forwards, fxfade .1s .35s forwards; }
+.fx-proj.orb { background: radial-gradient(#fff, #6fb4ff 60%, transparent 70%); box-shadow: 0 0 16px #6fb4ff; }
+.fx-proj.fire { width: 38px; height: 38px; margin: -19px; background: radial-gradient(#fff6c0, #ff9f27 45%, #e24b4a 70%, transparent 72%); box-shadow: 0 0 24px #ff7a00, -20px 0 20px rgba(255,120,0,.5); }
+@keyframes fxfly { to { left: 75%; top: 55%; } }
+.fx-burst { left: 75%; top: 55%; width: 20px; height: 20px; margin: -10px; border-radius: 50%; opacity: 0; animation: fxburst .45s .33s ease-out forwards; }
+.fx-burst.blue { background: radial-gradient(#fff, rgba(111,180,255,.8) 50%, transparent 70%); }
+.fx-burst.fire { background: radial-gradient(#fff6c0, rgba(255,140,0,.9) 45%, rgba(226,75,74,.6) 65%, transparent 72%); }
+.fx-burst.fire.b2 { animation-delay: .45s; }
+.fx-burst.ice { background: radial-gradient(#fff, rgba(160,215,255,.8) 50%, transparent 70%); animation-delay: .55s; }
+@keyframes fxburst { 0% { opacity: 1; transform: scale(.5); } 100% { opacity: 0; transform: scale(6); } }
+.fx-shard { left: calc(62% + var(--i) * 5%); top: -12%; width: 12px; height: 28px; background: linear-gradient(#fff, #8fd0ff); clip-path: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); filter: drop-shadow(0 0 4px #6fb4ff); animation: fxfall .4s calc(.15s + var(--i) * .07s) ease-in forwards, fxfade .2s calc(.6s + var(--i) * .07s) forwards; }
+@keyframes fxfall { to { top: 62%; } }
+.fx-bolt { left: calc(75% - 22px); top: -5%; width: 44px; height: 100%; opacity: 0; animation: fxbolt .5s .3s steps(1) forwards; }
+.fx-bolt path { fill: #fff6a0; filter: drop-shadow(0 0 8px #ffd000); }
+@keyframes fxbolt { 0% { opacity: 1; } 25% { opacity: .2; } 45% { opacity: 1; } 100% { opacity: 0; } }
+.fx-arrow { left: 28%; top: calc(48% + var(--i, 0) * 9% - 9%); width: 46px; height: 4px; margin-left: -23px; background: linear-gradient(90deg, #8a5a33 70%, #e8e8e8 70%); border-radius: 2px; animation: fxarrow .3s calc(var(--i, 0) * .09s + .15s) ease-in forwards, fxfade .1s calc(var(--i, 0) * .09s + .45s) forwards; }
+.fx-arrow::after { content: ''; position: absolute; right: -8px; top: -4px; border-left: 10px solid #e8e8e8; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+@keyframes fxarrow { to { left: 73%; } }
+.fx-dagger { left: 28%; top: calc(45% + var(--i) * 15%); font-size: 26px; animation: fxdag .4s calc(var(--i) * .12s + .2s) ease-in forwards, fxfade .1s calc(var(--i) * .12s + .6s) forwards; }
+@keyframes fxdag { to { left: 70%; transform: rotate(1080deg); } }
+.fx-rain { left: calc(58% + var(--i) * 4%); top: -15%; width: 3px; height: 30px; background: linear-gradient(transparent, #ffe9a8, #fff); box-shadow: 0 0 6px #ffd76a; animation: fxfall .35s calc(.1s + var(--i) * .05s) ease-in forwards, fxfade .15s calc(.45s + var(--i) * .05s) forwards; }
+.fx-skull { left: calc(62% + var(--i) * 10%); top: 95%; font-size: 26px; filter: drop-shadow(0 0 6px #7fe07a); opacity: 0; animation: fxrise .6s calc(.2s + var(--i) * .1s) ease-out forwards; }
+@keyframes fxrise { 0% { opacity: 0; top: 95%; } 40% { opacity: 1; } 100% { opacity: 0; top: 35%; } }
+@media (prefers-reduced-motion: reduce) { .gm-fx, .gm-stage.atk.k3 { animation: none; } .gm-fx > * { animation-duration: .01s !important; } }
+/* 도감·기술 카드 */
+.dex-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.dex-cell { position: relative; border: 0; border-radius: 12px; background: #0f2547; aspect-ratio: 3 / 3.6; padding: 0; overflow: hidden; cursor: pointer; }
+.dex-cell img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.dex-cell img:not(.ready) { opacity: 0; }
+.dex-cell.lock img { filter: brightness(0) opacity(.55); }
+.dex-cell .q { position: absolute; inset: 0; display: grid; place-items: center; color: #8fa6c8; font-size: 22px; font-weight: 800; }
+.dex-cell .tag { position: absolute; left: 4px; right: 4px; bottom: 3px; font-size: 10px; color: #fff; text-align: center; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dex-cell.rare { box-shadow: inset 0 0 0 2px #ffc94a; }
+.dex-cell.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
+.dex-cell .n { position: absolute; right: 4px; top: 3px; font-size: 10px; font-weight: 800; background: rgba(0,0,0,.45); color: #fff; border-radius: 6px; padding: 0 4px; }
+.sk-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.sk { border-radius: 12px; background: var(--track); padding: 8px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.sk .i { font-size: 22px; } .sk .nm { font-size: 12px; font-weight: 700; } .sk .lv { font-size: 11px; color: var(--muted); }
+.sk.off { opacity: .55; } .sk.off .i { filter: grayscale(1); }
+.sk.on { background: var(--accent-soft); color: var(--accent-ink); }
 .gm-q { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .gm-prompt { font-size: 15px; opacity: .85; } .gm-prompt span { font-weight: 700; opacity: 1; margin-right: 4px; }
 .gm-pic { font-size: 84px; line-height: 1.1; } .gm-pic.small { font-size: 60px; }
@@ -2063,8 +2137,10 @@ function localAvatar(op, args = {}) {
   const ticketsNow = () => Math.max(0, Object.keys(days).filter((k) => k >= '2026-12-06').reduce((a, k) => a + piecesOf(k), 0) - games.length);
   if (op === 'gstart') {
     if (ticketsNow() < 1) throw new Error('no_ticket');
-    const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: todayKey }); LS.set('avGames', games);
-    return { id, tickets: ticketsNow() };
+    const r = Math.random(); const v = r < 0.06 ? 'gold' : r < 0.23 ? 'fire' : r < 0.4 ? 'ice' : 'normal';
+    const monster = `${({ easy: 'minion', mid: 'rogue', hard: 'mage' })[args.level] || 'minion'}:${v}`;
+    const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: todayKey, monster }); LS.set('avGames', games);
+    return { id, tickets: ticketsNow(), monster };
   }
   if (op === 'gfinish') { const gm = games.find((x) => x.id === args.id && !x.done); if (gm) { gm.done = true; gm.won = !!args.won; gm.perfect = !!args.won && args.first >= args.total; } LS.set('avGames', games); }
   if (op === 'history') {
@@ -2089,9 +2165,11 @@ function localAvatar(op, args = {}) {
     early: Object.values(allDays).filter((d) => d.early).length,
     monthsMet: Object.keys(months).filter((mk) => months[mk] >= goalFor(mk) * 3600).length,
     wins: games.filter((x) => x.won).length, perfectGames: games.filter((x) => x.perfect).length, level: lv,
+    dexCount: new Set(games.filter((x) => x.won && x.monster).map((x) => x.monster)).size,
   };
   const yk = ymd(addDays(new Date(), -1));
   return {
+    dex: games.filter((x) => x.done && x.monster).reduce((o, x) => { const e = o[x.monster] || (o[x.monster] = { seen: 0, won: 0, first: null }); e.seen++; if (x.won) { e.won++; if (!e.first) e.first = x.d; } return o; }, {}),
     carryIn: todayKey >= CARRY_LAUNCH && det[yk] ? det[yk].out : 0, carryOut: det[todayKey] ? det[todayKey].out : 0, carryBonus: det[todayKey] ? det[todayKey].bonus : 0, badgeStats,
     tickets: ticketsNow(), gamesWon: games.filter((x) => x.won).length,
     cls: LS.get('avClass', null), equip, owned: owned.map((o) => o.item), level: lv, totalSec: total,
@@ -2140,6 +2218,7 @@ function avCelebrate(b, a, { quietStars = false } = {}) {
     if (a.level > b.level) {
       const c = avClass(a.cls); const nt = avTier(a.level) > avTier(b.level);
       q.unshift({ cheer: 'Level Up!', title: `Lv. ${a.level} 달성!`, sub: nt ? `${josa(c.weapons[avTier(a.level)], '을', '를')} 얻었어요!` : `${c.ko}가 더 강해졌어요`, power: nt ? 2 : 1, preview: a });
+      skillList(a).filter((x) => x.lv > b.level && x.lv <= a.level).forEach((x) => q.splice(1, 0, { cheer: 'New Skill!', title: `${x.icon} 새 기술: ${x.ko}`, sub: `몬스터 사냥에서 ${x.k + 1}번 연속으로 맞히면 나가요`, power: 2, preview: a }));
     } else if (!quietStars && a.starsEarned > b.starsEarned) {
       const n = a.starsEarned - b.starsEarned;
       q.unshift({ cheer: 'Great job!', title: `⭐ 별 +${n}`, sub: `별 ${a.stars}개 · 상점에서 쓸 수 있어요`, power: 1, preview: a });
@@ -2181,6 +2260,7 @@ const BADGE_KINDS = [
   { id: 'flawless', key: 'perfectGames', tiers: [1, 10], emoji: '💯', name: '실수 없이 승리', unit: '번', title: (n) => (n === 1 ? '완벽한 사냥' : `완벽한 사냥 ${n}번`), desc: '단어 게임을 한 번도 안 틀리고 이긴 판' },
   { id: 'early', key: 'early', tiers: [5, 30], emoji: '🌅', name: '아침 공부', unit: '번', title: (n) => `아침 공부 ${n}번`, desc: '오전 5~8시에 공부를 시작한 날' },
   { id: 'piggy', key: 'piggy', tiers: [1, 10], emoji: '🐷', name: '별 저금통', unit: '번', title: (n) => (n === 1 ? '알뜰살뜰' : `저금통 별 ${n}번`), desc: '전날 남은 시간 덕분에 별을 더 받은 날' },
+  { id: 'dex', key: 'dexCount', tiers: [3, 6, 12], emoji: '📖', name: '몬스터 도감', unit: '종', title: (n) => (n === 12 ? '도감 완성' : `도감 ${n}종`), desc: '몬스터 도감에 등록한 몬스터 종류' },
   { id: 'level', key: 'level', tiers: [10, 30, 50], emoji: '🛡️', name: '레벨', unit: '', title: (n) => `Lv. ${n} 달성`, desc: '아바타 레벨' },
 ];
 const badgeVal = (k, st) => (k.key === 'hours' ? Math.floor((st.totalSec || 0) / 3600) : st[k.key] || 0);
@@ -2391,6 +2471,25 @@ async function loadAvGallery() {
 const GM_LEVELS = [['easy', '쉬움', '1~2학년'], ['mid', '보통', '3~4학년'], ['hard', '어려움', '5~6학년']];
 const GM_ENEMY = { easy: ['enemy_minion', '해골 졸병', 'Skeleton Minion'], mid: ['enemy_rogue', '해골 도적', 'Skeleton Rogue'], hard: ['enemy_mage', '해골 마법사', 'Skeleton Mage'] };
 const GM_HP = 8; const GM_MAXQ = 16;
+// 몬스터 도감: 기본 3종 × 변종 4가지 (서버 game_start가 정함)
+const DEX_BASE = [['minion', 'enemy_minion', '해골 졸병', 'Skeleton Minion', 'easy'], ['rogue', 'enemy_rogue', '해골 도적', 'Skeleton Rogue', 'mid'], ['mage', 'enemy_mage', '해골 마법사', 'Skeleton Mage', 'hard']];
+const DEX_VAR = [['normal', '', '', ''], ['fire', '불꽃 ', 'Fire ', '🔥'], ['ice', '얼음 ', 'Frost ', '❄️'], ['gold', '황금 ', 'Golden ', '👑']];
+function dexInfo(id) {
+  const [b, v] = String(id || 'minion:normal').split(':');
+  const B = DEX_BASE.find((x) => x[0] === b) || DEX_BASE[0]; const V = DEX_VAR.find((x) => x[0] === v) || DEX_VAR[0];
+  return { id: `${B[0]}:${V[0]}`, cls: B[1], variant: V[0] === 'normal' ? null : V[0], ko: V[1] + B[2], en: V[2] + B[3], icon: V[3], rare: V[0] === 'gold' };
+}
+const dexLook = (id, anim = 'Idle_Combat', t = 0.3, ry = -0.55) => { const d = dexInfo(id); return { cls: d.cls, variant: d.variant, anim, t, ry }; };
+// 공격 기술: 레벨이 오르면 배우고, 게임에서 연속으로 맞히면 더 센 기술이 나가요
+const SKILLS = {
+  knight: [[1, '베기', 'Slash', '1H_Melee_Attack_Slice_Diagonal', 0.35, 'slash', '⚔️'], [10, '내려찍기', 'Power Chop', '2H_Melee_Attack_Chop', 0.55, 'chop', '💥'], [20, '회오리 베기', 'Whirlwind', '2H_Melee_Attack_Spin', 0.5, 'spin', '🌀'], [30, '성검 심판', 'Holy Judgment', 'Spellcast_Raise', 0.6, 'pillar', '✨']],
+  wizard: [[1, '마법 화살', 'Magic Missile', 'Spellcast_Shoot', 0.4, 'orb', '🔮'], [10, '화염구', 'Fireball', 'Spellcast_Shoot', 0.45, 'fireball', '🔥'], [20, '얼음 폭풍', 'Frost Storm', 'Spellcast_Long', 0.8, 'ice', '❄️'], [30, '천둥 번개', 'Thunderbolt', 'Spellcast_Raise', 0.6, 'bolt', '⚡']],
+  archer: [[1, '속사', 'Quick Shot', '2H_Ranged_Shoot', 0.3, 'arrow', '🏹'], [10, '삼연발', 'Triple Shot', '2H_Ranged_Shooting', 0.4, 'arrows', '🎯'], [20, '단검 투척', 'Dagger Throw', 'Throw', 0.45, 'daggers', '🗡️'], [30, '별빛 화살비', 'Star Rain', '2H_Ranged_Aiming', 0.5, 'rain', '🌠']],
+  monster: [[1, '뼈 도끼', 'Bone Chop', '1H_Melee_Attack_Chop', 0.45, 'slash', '🪓'], [10, '도약 찍기', 'Jump Chop', '1H_Melee_Attack_Jump_Chop', 0.7, 'chop', '💥'], [20, '죽음의 회전', 'Death Spin', '2H_Melee_Attack_Spinning', 0.5, 'spin', '🌀'], [30, '해골 소환', 'Raise the Dead', 'Spellcast_Summon', 0.8, 'summon', '💀']],
+};
+const skillList = (a) => (SKILLS[(a && a.cls) || 'knight'] || SKILLS.knight).map(([lv, ko, en, anim, t, fx, icon], k) => ({ k, lv, ko, en, anim, t, fx, icon, on: ((a && a.level) || 1) >= lv }));
+// 연속으로 맞힌 수(combo)만큼 강한 기술: 1번째 기본기, 2연속이면 두 번째 기술 …
+const skillFor = (a, combo) => { const L = skillList(a).filter((x) => x.on); return L[Math.max(0, Math.min(L.length, combo) - 1)] || L[0]; };
 const gmLevelKey = () => 'gmLevel_' + ((S.store && S.store.uid) || 'local');
 const gmLevel = () => LS.get(gmLevelKey(), 'easy');
 async function gmWords() {
@@ -2424,7 +2523,7 @@ let gmAudio = null;
 function beep(kind) {
   try {
     gmAudio = gmAudio || new (window.AudioContext || window.webkitAudioContext)();
-    const notes = { right: [660, 880], wrong: [220, 170], win: [523, 659, 784, 1047] }[kind] || [440];
+    const notes = { right: [660, 880], skill: [523, 784, 1047, 1319], wrong: [220, 170], win: [523, 659, 784, 1047] }[kind] || [440];
     notes.forEach((f, i) => {
       const o = gmAudio.createOscillator(); const g = gmAudio.createGain(); const t = gmAudio.currentTime + i * 0.11;
       o.type = kind === 'wrong' ? 'sawtooth' : 'triangle'; o.frequency.value = f;
@@ -2476,11 +2575,14 @@ async function gmStart() {
     const r = await S.store.gameStart(level);
     if (S.avatar) S.avatar.tickets = r.tickets;
     const queue = gmBuild(level, words);
-    S.game = { id: r.id, level, queue, idx: 0, hp: GM_HP, firstTry: 0, asked: 0, tried: new Set(), missed: [], phase: 'q', hit: false, enemy: GM_ENEMY[level] };
-    // 몬스터 사진 미리 찍어 두기
-    const e = S.game.enemy[0];
-    [['Idle_Combat', 0.3], ['Hit_A', 0.22], ['Death_A', 1.6]].forEach(([anim, t]) => gmSpriteKey({ cls: e, anim, t, ry: -0.55 }));
-    gmSpriteKey({ ...avLook(S.avatar), ry: 0.6 }); gmSpriteKey({ ...avLook(S.avatar), anim: 'Cheer', t: 0.8, ry: 0.4 });
+    const monster = r.monster || `${DEX_BASE.find((x) => x[4] === level)[0]}:normal`; const D = dexInfo(monster);
+    const dex = (S.avatar && S.avatar.dex) || {};
+    S.game = { id: r.id, level, queue, idx: 0, hp: GM_HP, firstTry: 0, asked: 0, tried: new Set(), missed: [], phase: 'q', hit: false, combo: 0, best: 0, atk: null,
+      monster, enemy: [D.cls, D.ko, D.en], isNew: !(dex[monster] && dex[monster].won) };
+    // 몬스터와 내 기술 자세 사진 미리 찍어 두기
+    [['Idle_Combat', 0.3], ['Hit_A', 0.22], ['Death_A', 1.6]].forEach(([anim, t]) => gmSpriteKey(dexLook(monster, anim, t)));
+    gmSpriteKey(gmHeroLook()); gmSpriteKey(gmHeroLook({ anim: 'Cheer', t: 0.8, ry: 0.4 }));
+    skillList(S.avatar).filter((x) => x.on).forEach((x) => gmSpriteKey(gmHeroLook({ anim: x.anim, t: x.t })));
     gmShow();
   } catch (err) {
     toast(/no_ticket/.test(String(err && err.message)) ? '도전권이 없어요. 공부해서 별을 받으면 생겨요!' : '게임을 시작하지 못했어요. 잠시 후 다시 해 주세요.');
@@ -2488,6 +2590,16 @@ async function gmStart() {
   S.gmBusy = false; render(); syncGameScroll();
 }
 function syncGameScroll() { document.body.style.overflow = S.game ? 'hidden' : document.body.style.overflow; }
+// 맞는 순간: 화면 전체를 다시 그리면 기술 연출이 처음부터 다시 돌아서, 필요한 부분만 바꿈
+function gmHitDom(g) {
+  const st = document.querySelector('.gm-stage'); if (!st) return render();
+  st.classList.add('hit');
+  const img = st.querySelector('.gm-sprite.enemy'); const key = JSON.stringify(dexLook(g.monster, 'Hit_A', 0.22)); const url = av3Cache.get(key);
+  if (img && url) { img.src = url; img.dataset.av3 = key; }
+  const side = st.querySelector('.gm-side.enemy'); if (side && !side.querySelector('.gm-dmg')) side.insertAdjacentHTML('beforeend', '<span class="gm-dmg">-1</span>');
+}
+// 게임 속 내 아바타 (펫은 빼고 크게)
+function gmHeroLook(extra = {}) { return { ...avLook(S.avatar), pet: null, ry: 0.6, ...extra }; }
 function gmCur() { const g = S.game; return g && g.queue[g.idx]; }
 function gmShow() { const q = gmCur(); if (q && q.kind === 'listen') setTimeout(() => say(q.w.en), 350); }
 
@@ -2497,12 +2609,16 @@ function gmAnswer(ok) {
   const first = !g.tried.has(q.w.en); g.tried.add(q.w.en);
   if (ok) {
     if (first) g.firstTry++;
-    g.hp--; g.phase = 'right'; g.hit = true; beep('right'); say(q.w.en);
-    try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) {}
+    g.combo++; g.best = Math.max(g.best, g.combo);
+    const sk = skillFor(S.avatar, g.combo); const big = sk.k >= 2;
+    g.hp--; g.phase = 'right'; g.atk = sk; g.hit = false; g.fxN = (g.fxN || 0) + 1; beep(big ? 'skill' : 'right'); say(q.w.en);
+    try { if (navigator.vibrate) navigator.vibrate(big ? [30, 40, 60] : 25); } catch (e) {}
     render();
-    setTimeout(() => { if (S.game === g) { g.hit = false; render(); } }, 650);
-    setTimeout(() => { if (S.game === g) gmNext(); }, 1300);
+    setTimeout(() => { if (S.game === g) { g.hit = true; gmHitDom(g); } }, big ? 520 : 380);
+    setTimeout(() => { if (S.game === g) { g.hit = false; g.atk = null; render(); } }, big ? 1250 : 1000);
+    setTimeout(() => { if (S.game === g) gmNext(); }, big ? 1700 : 1450);
   } else {
+    g.combo = 0;
     g.phase = 'wrong'; beep('wrong'); say(q.w.en);
     if (!g.missed.some((w) => w.en === q.w.en)) g.missed.push(q.w);
     // 틀린 단어는 뒤에서 '그림 보고 고르기'로 다시
@@ -2538,15 +2654,40 @@ function gmSprite(look, cls) {
   return `<img class="gm-sprite ${cls}${url ? ' ready' : ''}" data-av3="${esc(key)}" src="${url || AV3_BLANK}" alt="">`;
 }
 
+// 기술 연출 (그림 위에 겹치는 효과). n이 바뀌면 애니메이션이 처음부터 다시 돌아요
+function gmFx(sk, n) {
+  const banner = `<div class="gm-skill k${sk.k}"><span>${sk.icon} ${esc(sk.ko)}!</span> <small lang="en">${esc(sk.en)}</small></div>`;
+  const rep2 = (k, f) => Array.from({ length: k }, (_, i) => f(i)).join('');
+  const body = {
+    slash: `<svg class="fx-slash" viewBox="0 0 100 100"><path d="M15 80 Q55 55 85 12" /></svg>`,
+    chop: `<span class="fx-chopline"></span><span class="fx-ring"></span><span class="fx-ring r2"></span>`,
+    spin: `<span class="fx-spin"></span><span class="fx-spin s2"></span>`,
+    pillar: `<span class="fx-pillar"></span><span class="fx-ring gold"></span><span class="fx-flash gold"></span>`,
+    orb: `<span class="fx-proj orb"></span><span class="fx-burst blue"></span>`,
+    fireball: `<span class="fx-proj fire"></span><span class="fx-burst fire"></span><span class="fx-burst fire b2"></span>`,
+    ice: rep2(6, (i) => `<span class="fx-shard" style="--i:${i}"></span>`) + `<span class="fx-burst ice"></span>`,
+    bolt: `<svg class="fx-bolt" viewBox="0 0 40 100"><path d="M24 0 L10 44 L22 44 L8 100 L34 36 L21 36 L32 0 Z" /></svg><span class="fx-flash"></span>`,
+    arrow: `<span class="fx-arrow"></span>`,
+    arrows: rep2(3, (i) => `<span class="fx-arrow" style="--i:${i}"></span>`),
+    daggers: rep2(2, (i) => `<span class="fx-dagger" style="--i:${i}">🗡️</span>`),
+    rain: rep2(9, (i) => `<span class="fx-rain" style="--i:${i}"></span>`) + `<span class="fx-flash gold"></span>`,
+    summon: rep2(3, (i) => `<span class="fx-skull" style="--i:${i}">💀</span>`) + `<span class="fx-ring green"></span>`,
+  }[sk.fx] || '';
+  return `<div class="gm-fx fx-${sk.fx}" data-n="${n}" aria-hidden="true">${body}</div>${banner}`;
+}
+
 function viewGame() {
   const g = S.game; if (!g) return '';
   const q = gmCur(); const e = g.enemy;
   const hearts = Array.from({ length: GM_HP }, (_, i) => `<span class="${i < g.hp ? 'on' : ''}">❤</span>`).join('');
-  const enemyLook = g.phase === 'done' && g.won ? { cls: e[0], anim: 'Death_A', t: 1.6, ry: -0.55 } : g.hit ? { cls: e[0], anim: 'Hit_A', t: 0.22, ry: -0.55 } : { cls: e[0], anim: 'Idle_Combat', t: 0.3, ry: -0.55 };
-  const heroLook = g.phase === 'done' && g.won ? { ...avLook(S.avatar), anim: 'Cheer', t: 0.8, ry: 0.4 } : { ...avLook(S.avatar), ry: 0.6 };
-  const stage = `<div class="gm-stage${g.hit ? ' hit' : ''}">
+  const enemyLook = g.phase === 'done' && g.won ? dexLook(g.monster, 'Death_A', 1.6) : g.hit ? dexLook(g.monster, 'Hit_A', 0.22) : dexLook(g.monster);
+  const heroLook = g.phase === 'done' && g.won ? gmHeroLook({ anim: 'Cheer', t: 0.8, ry: 0.4 }) : g.atk ? gmHeroLook({ anim: g.atk.anim, t: g.atk.t }) : gmHeroLook();
+  const D = dexInfo(g.monster);
+  const stage = `<div class="gm-stage${g.hit ? ' hit' : ''}${g.atk ? ' atk k' + g.atk.k : ''}">
       <div class="gm-side">${gmSprite(heroLook, 'hero')}</div>
-      <div class="gm-side enemy">${gmSprite(enemyLook, 'enemy')}${g.hit ? '<span class="gm-dmg">-1</span>' : ''}</div>
+      <div class="gm-side enemy">${gmSprite(enemyLook, 'enemy')}${g.hit ? `<span class="gm-dmg">-1</span>` : ''}</div>
+      ${g.atk ? gmFx(g.atk, g.fxN) : ''}
+      ${g.combo >= 2 && g.phase !== 'done' ? `<span class="gm-combo" aria-label="${g.combo}연속">${g.combo} <small lang="en">COMBO</small></span>` : ''}
     </div>`;
   let body = '';
   if (g.phase === 'done') {
@@ -2555,7 +2696,9 @@ function viewGame() {
     const tickets = (S.avatar && S.avatar.tickets) || 0;
     body = `<div class="gm-result">
       <div class="gm-title" lang="en">${g.won ? 'Victory!' : 'Nice try!'}</div>
-      <div class="gm-sub">${g.won ? `${esc(e[1])}를 물리쳤어요!` : `${esc(e[1])}가 도망갔어요. 다음엔 꼭 잡아요!`}</div>
+      <div class="gm-sub">${g.won ? `${esc(josa(e[1], '을', '를'))} 물리쳤어요!` : `${esc(josa(e[1], '이', '가'))} 도망갔어요. 다음엔 꼭 잡아요!`}</div>
+      ${g.won && g.isNew ? `<div class="gm-newdex">📖 도감에 새로 등록! ${D.icon} <b>${esc(D.ko)}</b>${D.rare ? ' · 아주 드문 몬스터예요!' : ''}</div>` : ''}
+      ${g.best >= 3 ? `<div class="eyebrow">최고 ${g.best}연속으로 맞혔어요</div>` : ''}
       ${g.won ? `<div class="gm-crowns" aria-label="왕관 ${crowns}개">${[0, 1, 2].map((i) => `<span class="${i < crowns ? 'on' : ''}">👑</span>`).join('')}</div>` : ''}
       <div class="eyebrow">처음에 맞힌 단어 ${g.firstTry} / ${GM_HP}</div>
       <div class="gm-words">${learned.map((w) => `<button class="gm-word${g.missed.some((m) => m.en === w.en) ? ' miss' : ''}" data-action="gmSay" data-word="${esc(w.en)}"><span class="e">${w.e}</span><span lang="en">${esc(w.en)}</span><span class="ko">${esc(w.ko)}</span></button>`).join('')}</div>
@@ -2590,7 +2733,7 @@ function viewGame() {
   return `<div class="game" role="dialog" aria-modal="true" aria-label="몬스터 사냥"><div class="gm-inner">
     <div class="gm-top">
       <button class="tbtn" data-action="${g.phase === 'done' ? 'gmClose' : 'gmQuitAsk'}" aria-label="닫기">${ICON.close}</button>
-      <div class="gm-boss"><div class="gm-name">${esc(e[1])} <span lang="en">${esc(e[2])}</span></div><div class="gm-hp" role="img" aria-label="몬스터 체력 ${g.hp} / ${GM_HP}">${hearts}</div></div>
+      <div class="gm-boss"><div class="gm-name">${D.icon ? D.icon + ' ' : ''}${esc(e[1])} <span lang="en">${esc(e[2])}</span>${D.rare ? ' <span class="gm-rare">RARE</span>' : ''}</div><div class="gm-hp" role="img" aria-label="몬스터 체력 ${g.hp} / ${GM_HP}">${hearts}</div></div>
     </div>
     ${stage}
     ${quit}
@@ -2609,6 +2752,37 @@ function viewGameCard() {
     ${t > 0 ? `<button class="btn primary" data-action="gmStart" ${S.gmBusy ? 'disabled' : ''}>${S.gmBusy ? '준비 중…' : `도전하기 (도전권 ${t}장)`}</button>`
       : `<div class="pz-today">${esc(avStarLine(A))} 별을 받으면 도전권이 생겨요.</div>`}
     ${A.gamesWon ? `<div class="eyebrow" style="font-size:12px">지금까지 물리친 몬스터 ${A.gamesWon}마리</div>` : ''}
+    <div style="font-weight:600;margin-top:4px">내 기술</div>
+    <div class="sk-row">${skillList(A).map((x) => `<div class="sk ${x.on ? 'on' : 'off'}"><span class="i">${x.icon}</span><span class="nm">${esc(x.ko)}</span><span class="lv">${x.on ? (x.k ? `${x.k + 1}연속` : '기본') : `Lv. ${x.lv}에 배워요`}</span></div>`).join('')}</div>
+    <div class="eyebrow" style="font-size:12px">연속으로 맞힐수록 더 센 기술이 나가요. 틀리면 기본 기술부터 다시!</div>
+  </div>
+  ${viewDex(A)}`;
+}
+
+// 몬스터 도감 (아바타 화면)
+function viewDex(A) {
+  const dex = A.dex; if (!dex) return '';
+  const caught = Object.values(dex).filter((x) => x.won > 0).length;
+  const sel = S.dexSel && dexInfo(S.dexSel);
+  const cells = DEX_BASE.map((b) => DEX_VAR.map((v) => {
+    const id = `${b[0]}:${v[0]}`; const D = dexInfo(id); const r = dex[id] || { seen: 0, won: 0 };
+    const look = dexLook(id, 'Idle_Combat', 0.3, -0.4); const key = JSON.stringify(look);
+    if (r.seen) { if (!av3Cache.get(key)) av3Request(key, look, 180, 216); }
+    const url = av3Cache.get(key);
+    const img = r.seen ? `<img class="${url ? 'ready' : ''}" data-av3="${esc(key)}" src="${url || AV3_BLANK}" alt="">` : '<span class="q">?</span>';
+    return `<button class="dex-cell${r.won ? '' : ' lock'}${D.rare && r.won ? ' rare' : ''}${S.dexSel === id ? ' sel' : ''}" data-action="dexSel" data-id="${id}" aria-label="${r.won ? esc(D.ko) + ' ' + r.won + '번 잡음' : r.seen ? '만났지만 못 잡은 몬스터' : '아직 못 만난 몬스터'}">${img}${r.won ? `<span class="n">×${r.won}</span><span class="tag">${D.icon} ${esc(D.ko)}</span>` : r.seen ? '<span class="tag">놓쳤어요</span>' : ''}</button>`;
+  }).join('')).join('');
+  let detail = '<div class="eyebrow" style="font-size:12px">칸을 누르면 자세히 볼 수 있어요. 👑 황금 몬스터는 아주 드물게 나와요.</div>';
+  if (sel) {
+    const r = dex[sel.id] || { seen: 0, won: 0 };
+    const lvKo = GM_LEVELS.find((x) => x[0] === DEX_BASE.find((b) => b[1] === sel.cls)[4])[1];
+    detail = `<div class="pz-today" style="font-size:13px">${r.won ? `${sel.icon} <b>${esc(sel.ko)}</b> <span lang="en">${esc(sel.en)}</span> · ${r.won}번 잡음 · 처음 잡은 날 ${esc(String(r.first || '').slice(5).replace('-', '/'))}`
+      : r.seen ? `아직 못 잡았어요. '${lvKo}' 난이도에서 다시 만날 수 있어요 (만난 횟수 ${r.seen}번)` : `아직 만나지 못한 몬스터예요. '${lvKo}' 난이도에서 나와요${sel.rare ? ' (아주 드물게)' : ''}`}</div>`;
+  }
+  return `<div class="card" style="gap:10px">
+    <div class="between"><span style="font-weight:700">📖 몬스터 도감</span><span class="eyebrow">${caught} / 12종</span></div>
+    <div class="dex-grid">${cells}</div>
+    ${detail}
   </div>`;
 }
 
@@ -4166,6 +4340,7 @@ document.addEventListener('click', async (e) => {
     case 'avClassOpen': S.avClassSheet = true; render(); break;
     case 'avClassClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.avClassSheet = false; render(); break;
     case 'avSlot': S.avSlot = el.dataset.slot; render(); break;
+    case 'dexSel': S.dexSel = S.dexSel === el.dataset.id ? null : el.dataset.id; render(); break;
     case 'badgeOpen': S.badgeOpen = S.badgeOpen === el.dataset.k ? null : el.dataset.k; render(); break;
     case 'avBuy': {
       const it = avItem(el.dataset.item); if (!it || !S.avatar) break;
