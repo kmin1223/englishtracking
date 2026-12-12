@@ -468,6 +468,8 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .av-home { flex-direction: row; align-items: center; gap: 12px; width: 100%; cursor: pointer; text-align: left; }
 .av-home-pic { width: 64px; height: 64px; border-radius: 14px; overflow: hidden; flex-shrink: 0; }
 .av-home.slim { padding-top: 10px; padding-bottom: 10px; }
+.pace-left { font-size: 14px; background: var(--track); border-radius: 10px; padding: 8px 12px; }
+.pace-left.ok { background: var(--accent-soft); color: var(--accent-ink); }
 .av-home.slim .av-home-pic { width: 48px; height: 48px; border-radius: 12px; }
 .hstars { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
 .hstars .slots { display: flex; gap: 2px; font-size: 20px; line-height: 1; }
@@ -2745,7 +2747,10 @@ function viewHome() {
         <div class="fill" style="width:${Math.min(100, mi.done / mi.goalSec * 100)}%"></div>
         <div class="marker" style="left:calc(${(mi.pacePos * 100).toFixed(2)}% - 1px)"></div>
       </div>
-      <div class="between eyebrow" style="font-size:12px"><span>${Math.floor(mi.done / mi.goalSec * 100)}% 달성</span><span>세로선 = 오늘까지의 목표 페이스</span></div>
+      <div class="between eyebrow" style="font-size:12px"><span>${Math.floor(mi.done / mi.goalSec * 100)}% 달성</span><span>세로선 = 오늘까지 목표 ${fmtHM(mi.expected)}</span></div>
+      <div class="pace-left ${mi.diff >= 0 ? 'ok' : ''}" role="status">${mi.diff >= 0
+        ? `✓ 세로선을 넘었어요 · <b class="num">${fmtHM(mi.diff)}</b> 앞서 있어요`
+        : `세로선까지 <b class="num">${fmtHM(-mi.diff)}</b> 남았어요`}</div>
       <div class="cheer">${ICON.flag}<div>${cheer(mi, today)}${extra ? `<div style="margin-top:4px">${extra}</div>` : ''}</div></div>
     </div>
     ${viewHomeAvatar()}
