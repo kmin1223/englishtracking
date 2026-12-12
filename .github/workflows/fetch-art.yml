@@ -49,8 +49,8 @@ jobs:
           git pull --rebase origin main
           git push origin HEAD:main
           echo "PUSHED=1" >> "$GITHUB_ENV"
-      - name: Netlify 배포 다시 실행
+      - name: 앱 배포 다시 실행
         if: env.PUSHED == '1'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run netlify-deploy.yml --ref main
+        run: gh workflow run pages-deploy.yml --ref main

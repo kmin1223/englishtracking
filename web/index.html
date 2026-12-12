@@ -3295,7 +3295,7 @@ async function shareInvite() {
 }
 
 const AVATAR = ['--tag1', '--tag2', '--tag3', '--tag4', '--tag5', '--tag6'];
-// 가족은 성이 같으니, 한글 세 글자 이름이면 성을 빼고 이름 첫 글자 (이나울 → 나)
+// 가족은 성이 같으니, 한글 세 글자 이름이면 성을 빼고 이름 첫 글자 (홍길동 → 길)
 function avatarChar(name) {
   const n = String(name || '').trim();
   if (/^[가-힣]{3}$/.test(n)) return n[1];

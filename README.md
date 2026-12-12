@@ -158,23 +158,25 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `web/` | 앱 화면 전체. Netlify는 이 폴더만 공개합니다 |
+| `web/` | 앱 화면 전체. GitHub Pages는 이 폴더만 공개합니다 |
 | `web/index.html` | 앱 (화면, 로직, 스타일) |
 | `web/sw.js` | 오프라인 지원, 폰 알림 받기. 캐시 이름은 배포 때 커밋 번호로 자동으로 바뀝니다 |
 | `supabase/migrations/` | DB 변경 SQL. 파일 이름 앞의 날짜 순서대로, 아직 적용 안 된 것만 자동으로 적용됩니다 |
 | `supabase/functions/notify/` | 폰 알림을 보내는 Edge Function (응원, 공부 시작, 채팅, 저녁 알림) |
 | `.github/workflows/supabase-migrate.yml` | main에 올라오면 DB 변경 적용 + 알림 함수 배포 |
-| `.github/workflows/netlify-deploy.yml` | main에 앱 화면이 올라오면 Netlify에 직접 배포 |
+| `.github/workflows/pages-deploy.yml` | main에 앱 화면이 올라오면 GitHub Pages에 배포 |
+| `.github/workflows/netlify-deploy.yml` | 옛 Netlify 주소용, 손으로만 실행 |
 | `netlify.toml` | Netlify 배포 설정 |
 
 ## 자동 배포
 
 ```
-main 브랜치에 올림 ─┬─▶ GitHub Actions: web/ 을 Netlify에 직접 배포
+main 브랜치에 올림 ─┬─▶ GitHub Actions: web/ 을 GitHub Pages에 배포
                    └─▶ GitHub Actions: supabase/migrations 적용 + notify 함수 배포
 ```
 
-- 앱 화면만 바뀌면 Netlify 배포만 다시 돌아갑니다.
+- 앱 화면만 바뀌면 GitHub Pages 배포만 다시 돌아갑니다.
+- 앱 주소: https://kmin1223.github.io/englishtracking/ (2026-12-12에 Netlify에서 옮김. Netlify 무료 크레딧이 배포 20번이면 바닥나서)
 - `supabase/` 아래가 바뀌면 GitHub Actions가 돌아갑니다. 결과는 GitHub 저장소의 **Actions** 탭에서 볼 수 있습니다.
 - DB를 바꿀 때는 **이미 올라간 migration 파일을 고치지 말고**, 날짜가 더 늦은 새 파일을 추가합니다. 자동 배포는 새 파일만 적용합니다.
 

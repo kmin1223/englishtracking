@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
   const pub = Deno.env.get('VAPID_PUBLIC_KEY');
   const priv = Deno.env.get('VAPID_PRIVATE_KEY');
   if (!pub || !priv) return json({ error: 'vapid_missing' }, 500);
-  webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'https://english-study-tracking.netlify.app', pub, priv);
+  webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'https://kmin1223.github.io/englishtracking/', pub, priv);
 
   const db = createClient(url, service, { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
