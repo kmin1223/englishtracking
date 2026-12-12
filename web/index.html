@@ -514,6 +514,10 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .gm-opts.words { grid-template-columns: 1fr; } .gm-opts.pics { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
 .gm-opt { border: 2px solid #3C3489; background: #1b2b4d; color: #fff; border-radius: 14px; padding: 14px; font-size: 22px; font-weight: 700; cursor: pointer; }
 .gm-opt.pic { font-size: 52px; padding: 10px; }
+.gm-optrow { display: flex; gap: 8px; } .gm-optrow .gm-opt { flex: 1; }
+.gm-optsay { flex: 0 0 56px; border: 2px solid #3C3489; background: #24356a; color: #fff; border-radius: 14px; font-size: 22px; cursor: pointer; }
+.gm-review { display: inline-block; font-size: 12px; font-weight: 700; color: #FAC775; background: rgba(250,199,117,.15); border-radius: 999px; padding: 2px 10px; margin-bottom: 4px; }
+.gm-prompt small { font-size: 12px; opacity: .75; font-weight: 500; }
 .gm-opt.correct { background: #0F6E56; border-color: #5DCAA5; } .gm-opt.picked { background: #791F1F; border-color: #E24B4A; }
 .gm-opt:disabled { cursor: default; } .gm-opt:disabled:not(.correct):not(.picked) { opacity: .45; }
 .gm-slots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
@@ -800,7 +804,7 @@ class LocalStore {
   async avatarBuy(item) { return localAvatar('buy', { item }); }
   async avatarEquip(slot, item) { return localAvatar('equip', { slot, item }); }
   async gameStart(level) { return localAvatar('gstart', { level }); }
-  async gameFinish(id, first, total, won) { return localAvatar('gfinish', { id, won, first, total }); }
+  async gameFinish(id, first, total, won, missed = [], cleared = []) { return localAvatar('gfinish', { id, won, first, total, missed, cleared }); }
   async starHistory() { return localAvatar('history'); }
   async puzzleGallery() {
     const pcs = LS.get('puzzle', []); const weeks = LS.get('pzWeeks', {});
@@ -870,7 +874,7 @@ class SupaStore {
   async avatarBuy(item) { return this.avRpc('avatar_buy', { p_item: item }); }
   async avatarEquip(slot, item) { return this.avRpc('avatar_equip', { p_slot: slot, p_item: item || null }); }
   async gameStart(level) { const { data, error } = await this.db.rpc('game_start', { p_level: level }); if (error) throw error; return data; }
-  async gameFinish(id, first, total, won) { return this.avRpc('game_finish', { p_id: id, p_first_try: first, p_total: total, p_won: won }); }
+  async gameFinish(id, first, total, won, missed = [], cleared = []) { return this.avRpc('game_finish', { p_id: id, p_first_try: first, p_total: total, p_won: won, p_missed: missed, p_cleared: cleared }); }
   async starHistory() { const { data, error } = await this.db.rpc('avatar_star_history'); if (error) throw error; return data; }
   async puzzleGallery() { const { data, error } = await this.db.rpc('puzzle_gallery'); if (error) throw error; return data || []; }
   async groupAvatars(gid) {
@@ -2153,12 +2157,22 @@ function localAvatar(op, args = {}) {
   const ticketsNow = () => Math.max(0, Object.keys(days).filter((k) => k >= '2026-12-06').reduce((a, k) => a + piecesOf(k), 0) - games.length);
   if (op === 'gstart') {
     if (ticketsNow() < 1) throw new Error('no_ticket');
+    if (games.filter((x) => x.d === todayKey).length >= 5) throw new Error('daily_game_limit');
     const r = Math.random(); const v = r < 0.06 ? 'gold' : r < 0.23 ? 'fire' : r < 0.4 ? 'ice' : 'normal';
-    const monster = `${({ easy: 'minion', mid: 'rogue', hard: 'mage' })[args.level] || 'minion'}:${v}`;
-    const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: todayKey, monster }); LS.set('avGames', games);
-    return { id, tickets: ticketsNow(), monster };
+    const monster = `${['minion', 'rogue', 'mage'][Math.floor(Math.random() * 3)]}:${v}`;
+    const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: todayKey, monster, at: Date.now() }); LS.set('avGames', games);
+    return { id, tickets: ticketsNow(), monster, gamesToday: games.filter((x) => x.d === todayKey).length };
   }
-  if (op === 'gfinish') { const gm = games.find((x) => x.id === args.id && !x.done); if (gm) { gm.done = true; gm.won = !!args.won; gm.perfect = !!args.won && args.first >= args.total; } LS.set('avGames', games); }
+  if (op === 'gfinish') {
+    const gm = games.find((x) => x.id === args.id && !x.done);
+    if (gm) {
+      gm.done = true; gm.won = !!args.won && (!gm.at || Date.now() - gm.at >= 30000); gm.perfect = gm.won && args.first >= args.total;
+      let rv = LS.get('avReview', []).filter((w) => !(args.cleared || []).includes(w) || (args.missed || []).includes(w));
+      (args.missed || []).slice(0, 10).forEach((w) => { rv = [w, ...rv.filter((x) => x !== w)]; });
+      LS.set('avReview', rv.slice(0, 30));
+    }
+    LS.set('avGames', games);
+  }
   if (op === 'history') {
     return {
       days: Object.keys(det).sort().map((k) => ({ d: k, s: det[k].s, c: det[k].cin, b: det[k].bonus })).filter((x) => x.s > 0),
@@ -2185,6 +2199,7 @@ function localAvatar(op, args = {}) {
   };
   const yk = ymd(addDays(new Date(), -1));
   return {
+    gamesToday: games.filter((x) => x.d === todayKey).length, gameDailyMax: 5, review: LS.get('avReview', []),
     dex: games.filter((x) => x.done && x.monster).reduce((o, x) => { const e = o[x.monster] || (o[x.monster] = { seen: 0, won: 0, first: null }); e.seen++; if (x.won) { e.won++; if (!e.first) e.first = x.d; } return o; }, {}),
     carryIn: todayKey >= CARRY_LAUNCH && det[yk] ? det[yk].out : 0, carryOut: det[todayKey] ? det[todayKey].out : 0, carryBonus: det[todayKey] ? det[todayKey].bonus : 0, badgeStats,
     tickets: ticketsNow(), gamesWon: games.filter((x) => x.won).length,
@@ -2499,10 +2514,10 @@ function dexInfo(id) {
 const dexLook = (id, anim = 'Idle_Combat', t = 0.3, ry = -0.55) => { const d = dexInfo(id); return { cls: d.cls, variant: d.variant, anim, t, ry }; };
 // 공격 기술: 레벨이 오르면 배우고, 게임에서 연속으로 맞히면 더 센 기술이 나가요
 const SKILLS = {
-  knight: [[1, '베기', 'Slash', '1H_Melee_Attack_Slice_Diagonal', 0.35, 'slash', '⚔️'], [10, '내려찍기', 'Power Chop', '2H_Melee_Attack_Chop', 0.55, 'chop', '💥'], [20, '회오리 베기', 'Whirlwind', '2H_Melee_Attack_Spin', 0.5, 'spin', '🌀'], [30, '성검 심판', 'Holy Judgment', 'Spellcast_Raise', 0.6, 'pillar', '✨']],
-  wizard: [[1, '마법 화살', 'Magic Missile', 'Spellcast_Shoot', 0.4, 'orb', '🔮'], [10, '화염구', 'Fireball', 'Spellcast_Shoot', 0.45, 'fireball', '🔥'], [20, '얼음 폭풍', 'Frost Storm', 'Spellcast_Long', 0.8, 'ice', '❄️'], [30, '천둥 번개', 'Thunderbolt', 'Spellcast_Raise', 0.6, 'bolt', '⚡']],
-  archer: [[1, '속사', 'Quick Shot', '2H_Ranged_Shoot', 0.3, 'arrow', '🏹'], [10, '삼연발', 'Triple Shot', '2H_Ranged_Shooting', 0.4, 'arrows', '🎯'], [20, '단검 투척', 'Dagger Throw', 'Throw', 0.45, 'daggers', '🗡️'], [30, '별빛 화살비', 'Star Rain', '2H_Ranged_Aiming', 0.5, 'rain', '🌠']],
-  monster: [[1, '뼈 도끼', 'Bone Chop', '1H_Melee_Attack_Chop', 0.45, 'slash', '🪓'], [10, '도약 찍기', 'Jump Chop', '1H_Melee_Attack_Jump_Chop', 0.7, 'chop', '💥'], [20, '죽음의 회전', 'Death Spin', '2H_Melee_Attack_Spinning', 0.5, 'spin', '🌀'], [30, '해골 소환', 'Raise the Dead', 'Spellcast_Summon', 0.8, 'summon', '💀']],
+  knight: [[1, '베기', 'Slash', '1H_Melee_Attack_Slice_Diagonal', 0.35, 'slash', '⚔️'], [10, '내려찍기', 'Power Chop', '2H_Melee_Attack_Chop', 0.55, 'chop', '💥'], [20, '회오리 베기', 'Whirlwind', '2H_Melee_Attack_Spin', 0.5, 'spin', '🌀'], [25, '성검 심판', 'Holy Judgment', 'Spellcast_Raise', 0.6, 'pillar', '✨']],
+  wizard: [[1, '마법 화살', 'Magic Missile', 'Spellcast_Shoot', 0.4, 'orb', '🔮'], [10, '화염구', 'Fireball', 'Spellcast_Shoot', 0.45, 'fireball', '🔥'], [20, '얼음 폭풍', 'Frost Storm', 'Spellcast_Long', 0.8, 'ice', '❄️'], [25, '천둥 번개', 'Thunderbolt', 'Spellcast_Raise', 0.6, 'bolt', '⚡']],
+  archer: [[1, '속사', 'Quick Shot', '2H_Ranged_Shoot', 0.3, 'arrow', '🏹'], [10, '삼연발', 'Triple Shot', '2H_Ranged_Shooting', 0.4, 'arrows', '🎯'], [20, '단검 투척', 'Dagger Throw', 'Throw', 0.45, 'daggers', '🗡️'], [25, '별빛 화살비', 'Star Rain', '2H_Ranged_Aiming', 0.5, 'rain', '🌠']],
+  monster: [[1, '뼈 도끼', 'Bone Chop', '1H_Melee_Attack_Chop', 0.45, 'slash', '🪓'], [10, '도약 찍기', 'Jump Chop', '1H_Melee_Attack_Jump_Chop', 0.7, 'chop', '💥'], [20, '죽음의 회전', 'Death Spin', '2H_Melee_Attack_Spinning', 0.5, 'spin', '🌀'], [25, '해골 소환', 'Raise the Dead', 'Spellcast_Summon', 0.8, 'summon', '💀']],
 };
 const skillList = (a) => (SKILLS[(a && a.cls) || 'knight'] || SKILLS.knight).map(([lv, ko, en, anim, t, fx, icon], k) => ({ k, lv, ko, en, anim, t, fx, icon, on: ((a && a.level) || 1) >= lv }));
 // 연속으로 맞힌 수(combo)만큼 강한 기술: 1번째 기본기, 2연속이면 두 번째 기술 …
@@ -2551,24 +2566,27 @@ function beep(kind) {
 }
 
 // 문제 만들기
-function gmBuild(level, words) {
+function gmBuild(level, words, review = []) {
   const pool = level === 'easy' ? words.filter((w) => w.lv === 1) : level === 'mid' ? words.filter((w) => w.lv <= 2) : words.filter((w) => w.lv >= 2);
   const prefer = level === 'easy' ? pool : pool.filter((w) => w.lv === (level === 'mid' ? 2 : 3));
   const maxSpell = level === 'easy' ? 4 : level === 'mid' ? 7 : 10;
   const canListen = !!gmCanSpeak();
   const nOpt = level === 'easy' ? 3 : 4;
-  const kinds = shuffle(level === 'easy' ? ['listen', 'listen', 'listen', 'pick', 'pick', 'pick', 'spell', 'spell'] : ['listen', 'listen', 'pick', 'pick', 'pick', 'spell', 'spell', 'spell']);
+  const kinds = shuffle(level === 'easy' ? ['listen', 'listen', 'listen', 'listen', 'pick', 'pick', 'spell', 'spell'] : ['listen', 'listen', 'pick', 'pick', 'pick', 'spell', 'spell', 'spell']);
   // 철자 문제에는 길이가 맞는 단어를 먼저 고름
   const okSpell = (w) => w.en.length <= maxSpell && !/\s/.test(w.en);
   const spellWords = shuffle(prefer.filter(okSpell)).slice(0, kinds.filter((k) => k === 'spell').length);
   const rest = shuffle(prefer.filter((w) => !spellWords.includes(w)));
   const targets = kinds.map((k) => (k === 'spell' && spellWords.length ? spellWords.shift() : rest.shift())).filter(Boolean);
-  return targets.map((w, i) => {
+  // 복습 단어(지난 게임에서 틀린 단어)를 3개까지 맨 앞에: 듣고 고르기나 그림 보고 고르기로
+  const rv = review.map((en) => words.find((w) => w.en === en)).filter(Boolean).slice(0, 3);
+  const rvQs = rv.map((w) => gmQuestion(w, canListen && Math.random() < 0.5 ? 'listen' : 'pick', words.filter((x) => x.lv === w.lv), nOpt, level)).map((q) => ({ ...q, review: true }));
+  return rvQs.concat(targets.filter((w) => !rv.includes(w)).slice(0, 8 - rvQs.length).map((w, i) => {
     let kind = kinds[i % kinds.length];
     if (kind === 'listen' && !canListen) kind = 'pick';
     if (kind === 'spell' && (w.en.length > maxSpell || /\s/.test(w.en))) kind = 'pick';
     return gmQuestion(w, kind, pool, nOpt, level);
-  });
+  }));
 }
 function gmQuestion(w, kind, pool, nOpt, level) {
   const others = shuffle(pool.filter((x) => x.en !== w.en && x.e !== w.e)).slice(0, nOpt - 1);
@@ -2591,10 +2609,12 @@ async function gmStart() {
     const words = await gmWords(); if (!words) throw new Error('words');
     const r = await S.store.gameStart(level);
     if (S.avatar) S.avatar.tickets = r.tickets;
-    const queue = gmBuild(level, words);
+    const review = ((S.avatar && S.avatar.review) || []).slice();
+    const queue = gmBuild(level, words, review);
+    if (S.avatar && r.gamesToday != null) S.avatar.gamesToday = r.gamesToday;
     const monster = r.monster || `${DEX_BASE.find((x) => x[4] === level)[0]}:normal`; const D = dexInfo(monster);
     const dex = (S.avatar && S.avatar.dex) || {};
-    S.game = { id: r.id, level, queue, idx: 0, hp: GM_HP, lives: GM_LIVES, def: false, firstTry: 0, asked: 0, tried: new Set(), missed: [], phase: 'q', hit: false, combo: 0, best: 0, atk: null,
+    S.game = { id: r.id, level, queue, review: queue.filter((q) => q.review).map((q) => q.w.en), idx: 0, hp: GM_HP, lives: GM_LIVES, def: false, firstTry: 0, asked: 0, tried: new Set(), missed: [], phase: 'q', hit: false, combo: 0, best: 0, atk: null,
       monster, enemy: [D.cls, D.ko, D.en], isNew: !(dex[monster] && dex[monster].won) };
     // 몬스터와 내 기술 자세 사진 미리 찍어 두기
     [['Idle_Combat', 0.3], ['Hit_A', 0.22], ['Death_A', 1.6]].forEach(([anim, t]) => gmSpriteKey(dexLook(monster, anim, t)));
@@ -2603,9 +2623,17 @@ async function gmStart() {
     const EA = GM_EATK[monster.split(':')[0]]; gmSpriteKey(dexLook(monster, EA[0], EA[1])); gmSpriteKey(gmHeroLook({ anim: 'Hit_A', t: 0.22 }));
     gmShow();
   } catch (err) {
-    toast(/no_ticket/.test(String(err && err.message)) ? '도전권이 없어요. 공부해서 별을 받으면 생겨요!' : '게임을 시작하지 못했어요. 잠시 후 다시 해 주세요.');
+    const m = String(err && err.message);
+    toast(/no_ticket/.test(m) ? '도전권이 없어요. 공부해서 별을 받으면 생겨요!' : /daily_game_limit/.test(m) ? '오늘은 5판을 다 했어요. 내일 또 만나요!' : '게임을 시작하지 못했어요. 잠시 후 다시 해 주세요.');
   }
   S.gmBusy = false; render(); syncGameScroll();
+}
+// 복습 단어: 이번에 틀린 단어는 남기고, 복습 단어를 처음에 맞혔으면 지움
+function gmReviewResult(g) {
+  const missed = g.missed.map((w) => w.en);
+  const right = g.rightFirst || new Set();
+  const cleared = (g.review || []).filter((en) => right.has(en) && !missed.includes(en));
+  return [missed, cleared];
 }
 function syncGameScroll() { document.body.style.overflow = S.game ? 'hidden' : document.body.style.overflow; }
 // 맞는 순간: 화면 전체를 다시 그리면 기술 연출이 처음부터 다시 돌아서, 필요한 부분만 바꿈
@@ -2617,6 +2645,7 @@ function gmHitDom(g) {
   const side = st.querySelector('.gm-side.enemy'); if (side && !side.querySelector('.gm-dmg')) side.insertAdjacentHTML('beforeend', '<span class="gm-dmg">-1</span>');
 }
 // 게임 속 내 아바타 (펫은 빼고 크게)
+const gmTodayLeft = () => Math.max(0, ((S.avatar && S.avatar.gameDailyMax) || 5) - ((S.avatar && S.avatar.gamesToday) || 0));
 function gmHeroLook(extra = {}) { return { ...avLook(S.avatar), pet: null, ry: 0.6, ...extra }; }
 function gmCur() { const g = S.game; return g && g.queue[g.idx]; }
 function gmShow() { const q = gmCur(); if (q && q.kind === 'listen') setTimeout(() => say(q.w.en), 350); }
@@ -2626,7 +2655,7 @@ function gmAnswer(ok) {
   g.asked++;
   const first = !g.tried.has(q.w.en); g.tried.add(q.w.en);
   if (ok) {
-    if (first) g.firstTry++;
+    if (first) { g.firstTry++; (g.rightFirst = g.rightFirst || new Set()).add(q.w.en); }
     g.combo++; g.best = Math.max(g.best, g.combo);
     const sk = skillFor(S.avatar, g.combo); const big = sk.k >= 2;
     g.hp--; g.phase = 'right'; g.atk = sk; g.hit = false; g.fxN = (g.fxN || 0) + 1; beep(big ? 'skill' : 'right'); say(q.w.en);
@@ -2657,12 +2686,12 @@ async function gmFinish(won) {
   const g = S.game; if (!g || g.phase === 'done') return;
   g.phase = 'done'; g.won = won; render();
   if (won) { beep('win'); confetti(2); try { if (navigator.vibrate) navigator.vibrate([40, 60, 80]); } catch (e) {} }
-  try { const before = S.avatar; S.avatar = await S.store.gameFinish(g.id, g.firstTry, GM_HP, won); avCelebrate(before, S.avatar, { quietStars: true }); } catch (e) {}
+  try { const before = S.avatar; S.avatar = await S.store.gameFinish(g.id, g.firstTry, GM_HP, won, ...gmReviewResult(g)); avCelebrate(before, S.avatar, { quietStars: true }); } catch (e) {}
   render();
 }
 function gmClose() {
   const g = S.game;
-  if (g && g.phase !== 'done') { S.store.gameFinish(g.id, g.firstTry, GM_HP, false).then((a) => { S.avatar = a; render(); }).catch(() => {}); }
+  if (g && g.phase !== 'done') { S.store.gameFinish(g.id, g.firstTry, GM_HP, false, ...gmReviewResult(g)).then((a) => { S.avatar = a; render(); }).catch(() => {}); }
   S.game = null; S.gmQuit = false; try { speechSynthesis.cancel(); } catch (e) {}
   render();
 }
@@ -2727,9 +2756,10 @@ function viewGame() {
       ${g.won ? `<div class="gm-crowns" aria-label="왕관 ${crowns}개">${[0, 1, 2].map((i) => `<span class="${i < crowns ? 'on' : ''}">👑</span>`).join('')}</div>` : ''}
       <div class="eyebrow">처음에 맞힌 단어 ${g.firstTry} / ${GM_HP}</div>
       <div class="gm-words">${learned.map((w) => `<button class="gm-word${g.missed.some((m) => m.en === w.en) ? ' miss' : ''}" data-action="gmSay" data-word="${esc(w.en)}"><span class="e">${w.e}</span><span lang="en">${esc(w.en)}</span><span class="ko">${esc(w.ko)}</span></button>`).join('')}</div>
-      ${g.missed.length ? '<div class="eyebrow" style="font-size:12px">빨간 단어는 한 번 틀린 단어예요. 눌러서 소리를 들어 봐요.</div>' : ''}
+      ${g.missed.length ? '<div class="eyebrow" style="font-size:12px">빨간 단어는 틀린 단어예요. 눌러서 소리를 들어 봐요. 🔁 다음 게임에 복습 단어로 먼저 나와요.</div>' : ''}
+      ${(() => { const c = gmReviewResult(g)[1].length; return c ? `<div class="eyebrow" style="font-size:12px">✅ 복습 단어 ${c}개를 맞혀서 복습 목록에서 뺐어요</div>` : ''; })()}
       <div class="gm-actions">
-        ${tickets > 0 ? `<button class="btn primary" data-action="gmAgain">한 판 더 (도전권 ${tickets}장)</button>` : ''}
+        ${tickets > 0 && gmTodayLeft() > 0 ? `<button class="btn primary" data-action="gmAgain">한 판 더 (오늘 ${gmTodayLeft()}판 남음)</button>` : gmTodayLeft() <= 0 ? '<div class="eyebrow">오늘은 5판을 다 했어요. 내일 또 만나요!</div>' : ''}
         <button class="btn" data-action="gmClose">닫기</button>
       </div>
     </div>`;
@@ -2738,11 +2768,14 @@ function viewGame() {
       : g.phase === 'wrong' ? `<div class="gm-fb wrong"><span>${g.lives > 0 ? `몬스터의 반격! (내 하트 ${g.lives}개 남음)<br>` : '하트를 모두 잃었어요…<br>'}정답은 ${q.w.e} <b lang="en">${esc(q.w.en)}</b> · ${esc(q.w.ko)}</span>${g.lives > 0 ? '<button class="btn small" data-action="gmNext">다음</button>' : ''}</div>` : '';
     const lock = g.phase !== 'q' ? 'disabled' : '';
     const optCls = (o) => (g.phase !== 'q' && o.en === q.w.en ? ' correct' : g.phase === 'wrong' && g.pickedIdx === o.en ? ' picked' : '');
+    const rvTag = q.review ? '<div class="gm-review">🔁 복습 단어</div>' : '';
     if (q.kind === 'pick') {
-      body = `<div class="gm-q"><div class="gm-prompt"><span lang="en">What is this?</span> 이건 영어로 뭘까요?</div><div class="gm-pic">${q.w.e}</div></div>
-        <div class="gm-opts words">${q.options.map((o) => `<button class="gm-opt${optCls(o)}" data-action="gmPick" data-word="${esc(o.en)}" lang="en" ${lock}>${esc(o.en)}</button>`).join('')}</div>`;
+      // 쉬움: 보기마다 🔊 버튼 (영어를 아직 못 읽어도 들어 보고 고를 수 있게)
+      const sayBtn = (o) => (g.level === 'easy' && gmCanSpeak() ? `<button class="gm-optsay" data-action="gmSay" data-word="${esc(o.en)}" aria-label="${esc(o.en)} 듣기">🔊</button>` : '');
+      body = `<div class="gm-q">${rvTag}<div class="gm-prompt"><span lang="en">What is this?</span> 이건 영어로 뭘까요?${g.level === 'easy' && gmCanSpeak() ? '<br><small>🔊를 누르면 읽어 줘요</small>' : ''}</div><div class="gm-pic">${q.w.e}</div></div>
+        <div class="gm-opts words">${q.options.map((o) => `<div class="gm-optrow"><button class="gm-opt${optCls(o)}" data-action="gmPick" data-word="${esc(o.en)}" lang="en" ${lock}>${esc(o.en)}</button>${sayBtn(o)}</div>`).join('')}</div>`;
     } else if (q.kind === 'listen') {
-      body = `<div class="gm-q"><div class="gm-prompt"><span lang="en">Listen and choose!</span> 듣고 맞는 그림을 골라요</div>
+      body = `<div class="gm-q">${rvTag}<div class="gm-prompt"><span lang="en">Listen and choose!</span> 듣고 맞는 그림을 골라요</div>
           <button class="gm-speak" data-action="gmSay" data-word="${esc(q.w.en)}" aria-label="다시 듣기">🔊</button></div>
         <div class="gm-opts pics">${q.options.map((o) => `<button class="gm-opt pic${optCls(o)}" data-action="gmPick" data-word="${esc(o.en)}" aria-label="${esc(o.ko)}" ${lock}>${o.e}</button>`).join('')}</div>`;
     } else {
@@ -2774,8 +2807,10 @@ function viewGameCard() {
     <div class="between"><span style="font-weight:700">⚔️ 몬스터 사냥 <span class="eyebrow" lang="en">Word Battle</span></span><span class="gm-ticket">🎟️ ${t}장</span></div>
     <p class="eyebrow" style="margin:0">영어 단어를 맞혀 몬스터를 물리쳐요. 별을 하나 받을 때마다 도전권이 1장 생겨요.</p>
     <div class="pz-chips">${GM_LEVELS.map(([id, ko, grade]) => `<button class="chip" data-action="gmLevel" data-lv="${id}" aria-pressed="${id === lv}">${ko} <span class="eyebrow" style="font-size:11px">${grade}</span></button>`).join('')}</div>
-    ${t > 0 ? `<button class="btn primary" data-action="gmStart" ${S.gmBusy ? 'disabled' : ''}>${S.gmBusy ? '준비 중…' : `도전하기 (도전권 ${t}장)`}</button>`
+    ${t > 0 && gmTodayLeft() > 0 ? `<button class="btn primary" data-action="gmStart" ${S.gmBusy ? 'disabled' : ''}>${S.gmBusy ? '준비 중…' : `도전하기 (오늘 ${gmTodayLeft()}판 남음)`}</button>`
+      : t > 0 ? '<div class="pz-today">오늘은 5판을 다 했어요. 도전권은 그대로 남아 있으니 내일 또 만나요!</div>'
       : `<div class="pz-today">${esc(avStarLine(A))} 별을 받으면 도전권이 생겨요.</div>`}
+    <div class="eyebrow" style="font-size:12px">하루에 5판까지 할 수 있어요.${(A.review || []).length ? ` 🔁 복습 단어 ${A.review.length}개가 다음 게임에 먼저 나와요.` : ''}</div>
     ${A.gamesWon ? `<div class="eyebrow" style="font-size:12px">지금까지 물리친 몬스터 ${A.gamesWon}마리</div>` : ''}
     <div style="font-weight:600;margin-top:4px">내 기술</div>
     <div class="sk-row">${skillList(A).map((x) => `<div class="sk ${x.on ? 'on' : 'off'}"><span class="i">${x.icon}</span><span class="nm">${esc(x.ko)}</span><span class="lv">${x.on ? (x.k ? `${x.k + 1}연속` : '기본') : `Lv. ${x.lv}에 배워요`}</span></div>`).join('')}</div>
@@ -2800,9 +2835,8 @@ function viewDex(A) {
   let detail = '<div class="eyebrow" style="font-size:12px">칸을 누르면 자세히 볼 수 있어요. 👑 황금 몬스터는 아주 드물게 나와요.</div>';
   if (sel) {
     const r = dex[sel.id] || { seen: 0, won: 0 };
-    const lvKo = GM_LEVELS.find((x) => x[0] === DEX_BASE.find((b) => b[1] === sel.cls)[4])[1];
     detail = `<div class="pz-today" style="font-size:13px">${r.won ? `${sel.icon} <b>${esc(sel.ko)}</b> <span lang="en">${esc(sel.en)}</span> · ${r.won}번 잡음 · 처음 잡은 날 ${esc(String(r.first || '').slice(5).replace('-', '/'))}`
-      : r.seen ? `아직 못 잡았어요. '${lvKo}' 난이도에서 다시 만날 수 있어요 (만난 횟수 ${r.seen}번)` : `아직 만나지 못한 몬스터예요. '${lvKo}' 난이도에서 나와요${sel.rare ? ' (아주 드물게)' : ''}`}</div>`;
+      : r.seen ? `아직 못 잡았어요. 어느 난이도에서든 다시 만날 수 있어요 (만난 횟수 ${r.seen}번)` : `아직 만나지 못한 몬스터예요. 어느 난이도에서든 나와요${sel.rare ? ' (아주 드물게)' : ''}`}</div>`;
   }
   return `<div class="card" style="gap:10px">
     <div class="between"><span style="font-weight:700">📖 몬스터 도감</span><span class="eyebrow">${caught} / 12종</span></div>
