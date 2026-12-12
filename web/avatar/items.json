@@ -82,7 +82,7 @@
  {
   "id": "cape_crimson",
   "slot": "cape",
-  "ko": "진홍 망토",
+  "ko": "진홍 긴 망토",
   "en": "a crimson cape",
   "price": 5,
   "unlock": null,
@@ -92,7 +92,7 @@
  {
   "id": "cape_royal",
   "slot": "cape",
-  "ko": "왕실 망토",
+  "ko": "왕실 털 망토",
   "en": "a royal blue cape",
   "price": 5,
   "unlock": null,
@@ -102,7 +102,7 @@
  {
   "id": "cape_emerald",
   "slot": "cape",
-  "ko": "에메랄드 망토",
+  "ko": "숲의 잎사귀 망토",
   "en": "an emerald cape",
   "price": 5,
   "unlock": null,
@@ -112,7 +112,7 @@
  {
   "id": "cape_violet",
   "slot": "cape",
-  "ko": "보랏빛 망토",
+  "ko": "별이 박힌 망토",
   "en": "a violet cape",
   "price": 6,
   "unlock": null,
@@ -122,7 +122,7 @@
  {
   "id": "cape_shadow",
   "slot": "cape",
-  "ko": "그림자 망토",
+  "ko": "찢어진 그림자 망토",
   "en": "a shadow cape",
   "price": 7,
   "unlock": null,
@@ -132,7 +132,7 @@
  {
   "id": "cape_gold",
   "slot": "cape",
-  "ko": "황금 망토",
+  "ko": "황금 날개 망토",
   "en": "a golden cape",
   "price": null,
   "unlock": "lv20",
@@ -431,9 +431,9 @@
  },
  {
   "id": "weapon_flame",
-  "slot": "weapon",
-  "ko": "불꽃의 무기",
-  "en": "a flame weapon",
+  "slot": "glow",
+  "ko": "불꽃 무기 빛",
+  "en": "a flame glow",
   "price": 30,
   "unlock": null,
   "unlockKo": null,
@@ -441,9 +441,9 @@
  },
  {
   "id": "weapon_frost",
-  "slot": "weapon",
-  "ko": "얼음의 무기",
-  "en": "a frost weapon",
+  "slot": "glow",
+  "ko": "얼음 무기 빛",
+  "en": "a frost glow",
   "price": 30,
   "unlock": null,
   "unlockKo": null,
@@ -451,9 +451,9 @@
  },
  {
   "id": "weapon_shadow",
-  "slot": "weapon",
-  "ko": "그림자의 무기",
-  "en": "a shadow weapon",
+  "slot": "glow",
+  "ko": "그림자 무기 빛",
+  "en": "a shadow glow",
   "price": 30,
   "unlock": null,
   "unlockKo": null,
@@ -461,13 +461,173 @@
  },
  {
   "id": "weapon_star",
-  "slot": "weapon",
-  "ko": "별빛의 무기",
-  "en": "a starlight weapon",
+  "slot": "glow",
+  "ko": "별빛 무기 빛",
+  "en": "a starlight glow",
   "price": 50,
   "unlock": null,
   "unlockKo": null,
   "cls": null
+ },
+ {
+  "id": "wpn_k_axe",
+  "slot": "weapon",
+  "ko": "전투 도끼와 네모 방패",
+  "en": "a battle axe",
+  "price": 10,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "knight"
+ },
+ {
+  "id": "wpn_k_hammer",
+  "slot": "weapon",
+  "ko": "전쟁 망치",
+  "en": "a war hammer",
+  "price": 14,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "knight"
+ },
+ {
+  "id": "wpn_k_lance",
+  "slot": "weapon",
+  "ko": "기사의 창과 둥근 방패",
+  "en": "a knight's lance",
+  "price": 18,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "knight"
+ },
+ {
+  "id": "wpn_k_greataxe",
+  "slot": "weapon",
+  "ko": "바바리안 큰 도끼",
+  "en": "a great axe",
+  "price": 22,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "knight"
+ },
+ {
+  "id": "wpn_w_wand",
+  "slot": "weapon",
+  "ko": "요정 마법봉과 펼친 책",
+  "en": "a fairy wand",
+  "price": 10,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "wizard"
+ },
+ {
+  "id": "wpn_w_bone",
+  "slot": "weapon",
+  "ko": "해골 지팡이",
+  "en": "a bone staff",
+  "price": 14,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "wizard"
+ },
+ {
+  "id": "wpn_w_orb",
+  "slot": "weapon",
+  "ko": "수정구 지팡이",
+  "en": "a crystal orb staff",
+  "price": 18,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "wizard"
+ },
+ {
+  "id": "wpn_w_moon",
+  "slot": "weapon",
+  "ko": "초승달 지팡이",
+  "en": "a crescent moon staff",
+  "price": 22,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "wizard"
+ },
+ {
+  "id": "wpn_a_bow",
+  "slot": "weapon",
+  "ko": "긴 활",
+  "en": "a longbow",
+  "price": 10,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "archer"
+ },
+ {
+  "id": "wpn_a_daggers",
+  "slot": "weapon",
+  "ko": "쌍단검",
+  "en": "twin daggers",
+  "price": 14,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "archer"
+ },
+ {
+  "id": "wpn_a_axes",
+  "slot": "weapon",
+  "ko": "쌍도끼",
+  "en": "twin axes",
+  "price": 18,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "archer"
+ },
+ {
+  "id": "wpn_a_spear",
+  "slot": "weapon",
+  "ko": "사냥꾼의 창",
+  "en": "a hunter's spear",
+  "price": 22,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "archer"
+ },
+ {
+  "id": "wpn_m_blade",
+  "slot": "weapon",
+  "ko": "해골 칼과 작은 방패",
+  "en": "a bone blade",
+  "price": 10,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "monster"
+ },
+ {
+  "id": "wpn_m_staff",
+  "slot": "weapon",
+  "ko": "해골 마법 지팡이",
+  "en": "a bone wizard staff",
+  "price": 14,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "monster"
+ },
+ {
+  "id": "wpn_m_greataxe",
+  "slot": "weapon",
+  "ko": "큰 양날 도끼",
+  "en": "a double-bladed axe",
+  "price": 18,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "monster"
+ },
+ {
+  "id": "wpn_m_scythe",
+  "slot": "weapon",
+  "ko": "사신의 낫",
+  "en": "a reaper's scythe",
+  "price": 22,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "monster"
  },
  {
   "id": "head_k_horns",
