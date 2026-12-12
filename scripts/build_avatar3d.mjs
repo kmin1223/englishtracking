@@ -2,6 +2,7 @@
 //   npm i @gltf-transform/core@4 @gltf-transform/functions@4 @gltf-transform/extensions@4
 //   ADV=<adventures 폴더> SKEL=<skeletons 폴더> OUT=web/avatar3d/ node scripts/build_avatar3d.mjs
 // 3D 아바타·몬스터 모델 다듬기: 쓰는 동작만 남기고, 해골에게 무기를 쥐여 주고, 파일을 줄임
+// 3D 아바타·몬스터 모델 다듬기: 쓰는 동작만 남기고, 해골에게 무기를 쥐여 주고, 파일을 줄임
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, resample, mergeDocuments, unpartition } from '@gltf-transform/functions';
@@ -11,8 +12,10 @@ const A = (process.env.ADV || '../adv') + '/addons/kaykit_character_pack_adventu
 const S = (process.env.SKEL || '../skel') + '/addons/kaykit_character_pack_skeletons/';
 const OUT = process.env.OUT || '/home/claude/englishtracking/web/avatar3d/';
 fs.mkdirSync(OUT, { recursive: true });
-const HERO = ['Idle', 'Cheer', '2H_Melee_Idle'];
+const HERO = ['Idle', 'Cheer', '2H_Melee_Idle', 'Hit_A'];
 const ENEMY = ['Idle_Combat', 'Hit_A', 'Death_A'];
+// 몬스터 반격 동작
+const EATK = { minion: '1H_Melee_Attack_Chop', rogue: '1H_Ranged_Shoot', mage: 'Spellcast_Shoot' };
 // 몬스터 사냥 기술 동작 (캐릭터마다 4개)
 const SKILL = {
   knight: ['1H_Melee_Attack_Slice_Diagonal', '2H_Melee_Attack_Chop', '2H_Melee_Attack_Spin', 'Spellcast_Raise'],
@@ -23,9 +26,9 @@ const SKILL = {
 const jobs = [
   ['knight', A + 'Knight.glb', null, [...HERO, ...SKILL.knight]], ['wizard', A + 'Mage.glb', null, [...HERO, ...SKILL.wizard]], ['archer', A + 'Rogue_Hooded.glb', null, [...HERO, ...SKILL.archer]],
   ['monster', S + 'Characters/gltf/Skeleton_Warrior.glb', ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], [...HERO, ...SKILL.monster]],
-  ['enemy_minion', S + 'Characters/gltf/Skeleton_Minion.glb', 'Skeleton_Blade', ENEMY],
-  ['enemy_rogue', S + 'Characters/gltf/Skeleton_Rogue.glb', 'Skeleton_Crossbow', ENEMY],
-  ['enemy_mage', S + 'Characters/gltf/Skeleton_Mage.glb', 'Skeleton_Staff', ENEMY],
+  ['enemy_minion', S + 'Characters/gltf/Skeleton_Minion.glb', 'Skeleton_Blade', [...ENEMY, EATK.minion]],
+  ['enemy_rogue', S + 'Characters/gltf/Skeleton_Rogue.glb', 'Skeleton_Crossbow', [...ENEMY, EATK.rogue]],
+  ['enemy_mage', S + 'Characters/gltf/Skeleton_Mage.glb', 'Skeleton_Staff', [...ENEMY, EATK.mage]],
 ];
 const clean = (root) => { for (const a of root.listAccessors()) if (a.listParents().every((x) => x.propertyType === 'Root')) a.dispose(); };
 for (const [id, f, weapon, keep] of jobs) {
