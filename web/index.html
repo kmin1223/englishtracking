@@ -473,6 +473,34 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .fx-skull { left: calc(62% + var(--i) * 10%); top: 95%; font-size: 26px; filter: drop-shadow(0 0 6px #7fe07a); opacity: 0; animation: fxrise .6s calc(.2s + var(--i) * .1s) ease-out forwards; }
 @keyframes fxrise { 0% { opacity: 0; top: 95%; } 40% { opacity: 1; } 100% { opacity: 0; top: 35%; } }
 @media (prefers-reduced-motion: reduce) { .gm-fx, .gm-stage.atk.k3 { animation: none; } .gm-fx > * { animation-duration: .01s !important; } }
+/* 구구단 */
+.gg { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.gg-inner { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px); display: flex; flex-direction: column; gap: 14px; }
+.gg-ico { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font-size: 28px; background: var(--accent-soft); flex-shrink: 0; }
+.gg-board { display: flex; flex-direction: column; gap: 3px; }
+.gg-row { display: grid; grid-template-columns: 40px repeat(9, minmax(0, 1fr)); gap: 3px; align-items: center; }
+.gg-dan { border: 0; background: transparent; color: var(--accent-ink); font: inherit; font-weight: 700; font-size: 13px; padding: 4px 0; cursor: pointer; text-align: left; }
+span.gg-dan { color: var(--muted); cursor: default; }
+.gg-cell { aspect-ratio: 1; border-radius: 6px; background: var(--track); display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gg-cell.l { background: var(--bar-soft); color: var(--fg); } .gg-cell.x { background: #F09595; color: #501313; } .gg-cell.m { background: var(--accent); color: var(--on-accent); }
+.gg-board.small .gg-row { grid-template-columns: 30px repeat(9, minmax(0, 1fr)); gap: 2px; } .gg-board.small .gg-cell { border-radius: 3px; aspect-ratio: 1.6; }
+.gg-tabs { flex-wrap: nowrap; overflow-x: auto; }
+.gg-lines { display: flex; flex-direction: column; gap: 6px; }
+.gg-line { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 14px; padding: 12px 16px; font: inherit; cursor: pointer; }
+.gg-line .eq { font-size: 22px; font-variant-numeric: tabular-nums; } .gg-line .ch { color: var(--muted); font-size: 15px; }
+.gg-line.on { background: var(--accent-soft); border-color: var(--accent); transform: scale(1.02); transition: transform .15s; }
+.gg-line.m .eq::after { content: ' ✓'; color: var(--accent); font-size: 16px; }
+.gg-q { display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center; }
+.gg-eq { font-size: 46px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.gg-eq.gm { color: #fff; font-size: 42px; }
+.gg-eq .qm { color: var(--muted); } .gg-eq .ok { color: #5DCAA5; } .gg-eq .no { color: #E24B4A; }
+.gg-q .gg-eq .ok { color: var(--accent); }
+.gg-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+.gg-opts .gm-opt { font-size: 30px; padding: 18px 6px; }
+.gg .gm-opt { background: var(--surface); color: var(--fg); border-color: var(--line); }
+.gg .gm-opt.correct { background: #0F6E56; border-color: #5DCAA5; color: #fff; } .gg .gm-opt.picked { background: #791F1F; border-color: #E24B4A; color: #fff; }
+.gg .gm-fb { width: 100%; color: #fff; text-align: left; } .gg .gm-title { color: var(--fg); }
+.gg-result { display: flex; flex-direction: column; gap: 12px; align-items: center; text-align: center; padding-top: 20px; }
 /* 내 하트와 몬스터 반격 */
 .gm-lives { position: absolute; left: 10px; bottom: 6px; display: flex; gap: 1px; align-items: center; font-size: 13px; color: #3a4d70; }
 .gm-lives small { color: #c9d6ee; font-size: 11px; margin-right: 4px; font-weight: 700; }
@@ -800,6 +828,10 @@ class LocalStore {
   async placePiece(week, slot) { return localPuzzle('place', { week, slot }); }
   async setPieceMinutes(uid, m) { LS.set('pieceMinutes', m); }
   async setPieceMinutesAll(m) { LS.set('pieceMinutes', m); return 1; }
+  async guguState() { return localGugu('state'); }
+  async guguRecord(results) { return localGugu('record', { results }); }
+  async guguStart() { return localGugu('start'); }
+  async guguMember(uid) { return localGugu('state'); }
   async setPuzzleTheme(theme) { return localPuzzle('theme', { theme }); }
   async avatarState() { return localAvatar('state'); }
   async avatarSetClass(cls) { return localAvatar('class', { cls }); }
@@ -869,6 +901,11 @@ class SupaStore {
   }
   async setPieceMinutes(uid, m) { const { error } = await this.db.rpc('set_piece_minutes', { p_user: uid, p_minutes: m }); if (error) throw error; }
   async setPieceMinutesAll(m) { const { data, error } = await this.db.rpc('set_piece_minutes_all', { p_minutes: m }); if (error) throw error; return data; }
+  // 구구단 (별 없음)
+  async guguState() { const { data, error } = await this.db.rpc('gugu_state'); if (error) throw error; return data; }
+  async guguRecord(results) { const { data, error } = await this.db.rpc('gugu_record', { p_results: results }); if (error) throw error; return data; }
+  async guguStart() { const { data, error } = await this.db.rpc('gugu_start'); if (error) throw error; return data; }
+  async guguMember(uid) { const { data, error } = await this.db.rpc('gugu_member', { p_user: uid }); if (error) throw error; return data; }
   async setPuzzleTheme(theme) { const { data, error } = await this.db.rpc('set_puzzle_theme', { p_theme: theme }); if (error) throw error; return data; }
   // 아바타 (규칙은 서버 함수가 계산)
   async avRpc(fn, args) { const { data, error } = await this.db.rpc(fn, args); if (error) throw error; this.announce(data); return data; }
@@ -1852,6 +1889,16 @@ function viewArtModal() {
   </div>`;
 }
 
+// 멤버의 구구단 정복판 (그룹에서)
+function viewMemberGugu(m) {
+  S.memberGugu = S.memberGugu || {};
+  const d = S.memberGugu[m.id];
+  if (d === undefined) { S.memberGugu[m.id] = null; S.store.guguMember(m.id).then((x) => { S.memberGugu[m.id] = guguFactsMap(x.facts); render(); }).catch(() => { S.memberGugu[m.id] = {}; render(); }); return ''; }
+  if (!d || !Object.keys(d).length) return '';
+  const done = Object.values(d).filter(factMastered).length;
+  const weak = Object.values(d).filter((f) => f.w > f.r).map((f) => `${f.a}×${f.b}`);
+  return `<div class="card" style="gap:8px"><div class="between"><span style="font-weight:600">🔢 구구단</span><span class="eyebrow">외운 칸 ${done} / 72 · ${guguDanCount(d)}개 단 정복</span></div>${viewGuguBoard(d, { small: true, act: false })}${weak.length ? `<div class="eyebrow" style="font-size:12px">자주 틀리는 칸: ${esc(weak.slice(0, 8).join(', '))}</div>` : ''}</div>`;
+}
 // 방장: 멤버의 조각 기준 시간
 function viewMemberPuzzle(m) {
   const p = m.puzzle; if (!p) return '';
@@ -2157,14 +2204,14 @@ function localAvatar(op, args = {}) {
     }
   }
   const games = LS.get('avGames', []);
-  const ticketsNow = () => Math.max(0, Object.keys(days).filter((k) => k >= '2026-12-06').reduce((a, k) => a + piecesOf(k), 0) - games.length);
+  const ticketsNow = () => Math.max(0, Object.keys(days).filter((k) => k >= '2026-12-06').reduce((a, k) => a + piecesOf(k), 0) - games.filter((x) => x.kind !== 'gugu').length);
   if (op === 'gstart') {
     if (ticketsNow() < 1) throw new Error('no_ticket');
-    if (games.filter((x) => x.d === todayKey).length >= 5) throw new Error('daily_game_limit');
+    if (games.filter((x) => x.d === todayKey && x.kind !== 'gugu').length >= 5) throw new Error('daily_game_limit');
     const r = Math.random(); const v = r < 0.06 ? 'gold' : r < 0.23 ? 'fire' : r < 0.4 ? 'ice' : 'normal';
     const monster = `${['minion', 'rogue', 'mage'][Math.floor(Math.random() * 3)]}:${v}`;
     const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: todayKey, monster, at: Date.now() }); LS.set('avGames', games);
-    return { id, tickets: ticketsNow(), monster, gamesToday: games.filter((x) => x.d === todayKey).length };
+    return { id, tickets: ticketsNow(), monster, gamesToday: games.filter((x) => x.d === todayKey && x.kind !== 'gugu').length };
   }
   if (op === 'gfinish') {
     const gm = games.find((x) => x.id === args.id && !x.done);
@@ -2198,11 +2245,11 @@ function localAvatar(op, args = {}) {
     early: Object.values(allDays).filter((d) => d.early).length,
     monthsMet: Object.keys(months).filter((mk) => months[mk] >= goalFor(mk) * 3600).length,
     wins: games.filter((x) => x.won).length, perfectGames: games.filter((x) => x.perfect).length, level: lv,
-    dexCount: new Set(games.filter((x) => x.won && x.monster).map((x) => x.monster)).size,
+    dexCount: new Set(games.filter((x) => x.won && x.monster).map((x) => x.monster)).size, guguDan: guguDanCount(LS.get('guguFacts', {})),
   };
   const yk = ymd(addDays(new Date(), -1));
   return {
-    gamesToday: games.filter((x) => x.d === todayKey).length, gameDailyMax: 5, review: LS.get('avReview', []),
+    gamesToday: games.filter((x) => x.d === todayKey && x.kind !== 'gugu').length, gameDailyMax: 5, review: LS.get('avReview', []),
     dex: games.filter((x) => x.done && x.monster).reduce((o, x) => { const e = o[x.monster] || (o[x.monster] = { seen: 0, won: 0, first: null }); e.seen++; if (x.won) { e.won++; if (!e.first) e.first = x.d; } return o; }, {}),
     carryIn: todayKey >= CARRY_LAUNCH && det[yk] ? det[yk].out : 0, carryOut: det[todayKey] ? det[todayKey].out : 0, carryBonus: det[todayKey] ? det[todayKey].bonus : 0, badgeStats,
     tickets: ticketsNow(), gamesWon: games.filter((x) => x.won).length,
@@ -2295,6 +2342,7 @@ const BADGE_KINDS = [
   { id: 'early', key: 'early', tiers: [5, 30], emoji: '🌅', name: '아침 공부', unit: '번', title: (n) => `아침 공부 ${n}번`, desc: '오전 5~8시에 공부를 시작한 날' },
   { id: 'piggy', key: 'piggy', tiers: [1, 10], emoji: '🐷', name: '별 저금통', unit: '번', title: (n) => (n === 1 ? '알뜰살뜰' : `저금통 별 ${n}번`), desc: '전날 남은 시간 덕분에 별을 더 받은 날' },
   { id: 'dex', key: 'dexCount', tiers: [3, 6, 12], emoji: '📖', name: '몬스터 도감', unit: '종', title: (n) => (n === 12 ? '도감 완성' : `도감 ${n}종`), desc: '몬스터 도감에 등록한 몬스터 종류' },
+  { id: 'gugu', key: 'guguDan', tiers: [1, 4, 8], emoji: '🔢', name: '구구단', unit: '단', title: (n) => (n === 8 ? '구구단 마스터' : n === 1 ? '첫 단 정복' : `구구단 ${n}개 단 정복`), desc: '모든 칸을 외운 단의 수' },
   { id: 'level', key: 'level', tiers: [10, 30, 50], emoji: '🛡️', name: '레벨', unit: '', title: (n) => `Lv. ${n} 달성`, desc: '아바타 레벨' },
 ];
 const badgeVal = (k, st) => (k.key === 'hours' ? Math.floor((st.totalSec || 0) / 3600) : st[k.key] || 0);
@@ -2606,8 +2654,9 @@ function gmQuestion(w, kind, pool, nOpt, level) {
   return q;
 }
 
-async function gmStart() {
+async function gmStart(mode) {
   if (S.gmBusy) return;
+  if (mode === 'gugu') return gmStartGugu();
   const level = gmLevel();
   S.gmBusy = true; render();
   try {
@@ -2633,8 +2682,30 @@ async function gmStart() {
   }
   S.gmBusy = false; render(); syncGameScroll();
 }
+// 구구단 몬스터 사냥: 도전권 없이 하루 5판, 고른 단에서 문제
+async function gmStartGugu() {
+  if (S.gmBusy) return;
+  S.gmBusy = true; render();
+  try {
+    const r = await S.store.guguStart();
+    if (S.guguData) S.guguData.today = r.today;
+    const facts = (S.guguData && S.guguData.facts) || {};
+    const queue = guguPick(guguSel(), facts, 24).map((x) => guguQ(x.a, x.b));
+    const monster = r.monster || 'minion:normal'; const D = dexInfo(monster); const dex = (S.avatar && S.avatar.dex) || {};
+    S.game = { mode: 'gugu', id: r.id, level: 'easy', queue, review: [], results: [], idx: 0, hp: GM_HP, lives: GM_LIVES, def: false, firstTry: 0, asked: 0, tried: new Set(), missed: [], phase: 'q', hit: false, combo: 0, best: 0, atk: null,
+      monster, enemy: [D.cls, D.ko, D.en], isNew: !(dex[monster] && dex[monster].won) };
+    [['Idle_Combat', 0.3], ['Hit_A', 0.22], ['Death_A', 1.6]].forEach(([anim, t]) => gmSpriteKey(dexLook(monster, anim, t)));
+    gmSpriteKey(gmHeroLook()); gmSpriteKey(gmHeroLook({ anim: 'Cheer', t: 0.8, ry: 0.4 }));
+    skillList(S.avatar).filter((x) => x.on).forEach((x) => gmSpriteKey(gmHeroLook({ anim: x.anim, t: x.t })));
+    const EA = GM_EATK[monster.split(':')[0]]; gmSpriteKey(dexLook(monster, EA[0], EA[1])); gmSpriteKey(gmHeroLook({ anim: 'Hit_A', t: 0.22 }));
+  } catch (err) {
+    toast(/gugu_daily_limit/.test(String(err && err.message)) ? '구구단 몬스터 사냥은 오늘 5판을 다 했어요. 내일 또 만나요!' : '게임을 시작하지 못했어요. 잠시 후 다시 해 주세요.');
+  }
+  S.gmBusy = false; render(); syncGameScroll();
+}
 // 복습 단어: 이번에 틀린 단어는 남기고, 복습 단어를 처음에 맞혔으면 지움
 function gmReviewResult(g) {
+  if (g.mode === 'gugu') return [[], []];
   const missed = g.missed.map((w) => w.en);
   const right = g.rightFirst || new Set();
   const cleared = (g.review || []).filter((en) => right.has(en) && !missed.includes(en));
@@ -2659,11 +2730,13 @@ function gmAnswer(ok) {
   const g = S.game; const q = gmCur(); if (!g || g.phase !== 'q') return;
   g.asked++;
   const first = !g.tried.has(q.w.en); g.tried.add(q.w.en);
+  if (g.mode === 'gugu' && first) g.results.push({ a: q.w.a, b: q.w.b, ok });
+  const speak = () => (q.kind === 'math' ? sayKo(q.w.ko) : say(q.w.en));
   if (ok) {
     if (first) { g.firstTry++; (g.rightFirst = g.rightFirst || new Set()).add(q.w.en); }
     g.combo++; g.best = Math.max(g.best, g.combo);
     const sk = skillFor(S.avatar, g.combo); const big = sk.k >= 2;
-    g.hp--; g.phase = 'right'; g.atk = sk; g.hit = false; g.fxN = (g.fxN || 0) + 1; beep(big ? 'skill' : 'right'); say(q.w.en);
+    g.hp--; g.phase = 'right'; g.atk = sk; g.hit = false; g.fxN = (g.fxN || 0) + 1; beep(big ? 'skill' : 'right'); speak();
     try { if (navigator.vibrate) navigator.vibrate(big ? [30, 40, 60] : 25); } catch (e) {}
     render();
     setTimeout(() => { if (S.game === g) { g.hit = true; gmHitDom(g); } }, big ? 520 : 380);
@@ -2674,8 +2747,9 @@ function gmAnswer(ok) {
     try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
     setTimeout(() => { if (S.game === g) { g.def = false; const st = document.querySelector('.gm-stage'); if (st) { st.classList.remove('def'); const h = st.querySelector('.gm-sprite.hero'); const k = JSON.stringify(gmHeroLook()); if (h && av3Cache.get(k)) { h.src = av3Cache.get(k); h.dataset.av3 = k; } const en = st.querySelector('.gm-sprite.enemy'); const k2 = JSON.stringify(dexLook(g.monster)); if (en && av3Cache.get(k2)) { en.src = av3Cache.get(k2); en.dataset.av3 = k2; } } } }, 1100);
     if (g.lives <= 0) setTimeout(() => { if (S.game === g) gmFinish(false); }, 1500);
-    g.phase = 'wrong'; beep('wrong'); say(q.w.en);
+    g.phase = 'wrong'; beep('wrong'); speak();
     if (!g.missed.some((w) => w.en === q.w.en)) g.missed.push(q.w);
+    if (q.kind === 'math') { g.queue.splice(Math.min(g.queue.length, g.idx + 3), 0, guguQ(q.w.a, q.w.b)); render(); return; } // 틀린 칸은 조금 뒤에 다시
     // 틀린 단어는 뒤에서 '그림 보고 고르기'로 다시
     const words = S.gmWords || []; const pool = words.filter((w) => w.lv === q.w.lv);
     g.queue.push(gmQuestion(q.w, q.kind === 'listen' && gmCanSpeak() ? 'listen' : 'pick', pool.length > 3 ? pool : words, g.level === 'easy' ? 3 : 4, g.level));
@@ -2692,11 +2766,16 @@ async function gmFinish(won) {
   g.phase = 'done'; g.won = won; render();
   if (won) { beep('win'); confetti(2); try { if (navigator.vibrate) navigator.vibrate([40, 60, 80]); } catch (e) {} }
   try { const before = S.avatar; S.avatar = await S.store.gameFinish(g.id, g.firstTry, GM_HP, won, ...gmReviewResult(g)); avCelebrate(before, S.avatar, { quietStars: true }); } catch (e) {}
+  if (g.mode === 'gugu') await guguSaveGame(g);
   render();
+}
+async function guguSaveGame(g) {
+  if (!g.results || !g.results.length || g.saved) return; g.saved = true;
+  try { const d = await S.store.guguRecord(g.results); S.guguData = { facts: guguFactsMap(d.facts), today: d.today || 0, max: d.max || GUGU_MAX }; } catch (e) {}
 }
 function gmClose() {
   const g = S.game;
-  if (g && g.phase !== 'done') { S.store.gameFinish(g.id, g.firstTry, GM_HP, false, ...gmReviewResult(g)).then((a) => { S.avatar = a; render(); }).catch(() => {}); }
+  if (g && g.phase !== 'done') { S.store.gameFinish(g.id, g.firstTry, GM_HP, false, ...gmReviewResult(g)).then((a) => { S.avatar = a; render(); }).catch(() => {}); if (g.mode === 'gugu') guguSaveGame(g); }
   S.game = null; S.gmQuit = false; try { speechSynthesis.cancel(); } catch (e) {}
   render();
 }
@@ -2707,6 +2786,164 @@ function gmSprite(look, cls) {
   if (AV3_FAIL) return `<div class="gm-sprite ${cls} fallback">${look.cls && look.cls.startsWith('enemy') ? '💀' : avatarSVG(S.avatar, { width: 110 })}</div>`;
   const key = gmSpriteKey(look); const url = av3Cache.get(key);
   return `<img class="gm-sprite ${cls}${url ? ' ready' : ''}" data-av3="${esc(key)}" src="${url || AV3_BLANK}" alt="">`;
+}
+
+// ===================== 구구단 (별 없음) =====================
+// 칸: a단(2~9) × b(1~9). '외웠다' = 연속 3번 + 서로 다른 이틀 이상 맞힘 (서버 gugu_record와 같은 규칙)
+const GUGU_DANS = [2, 3, 4, 5, 6, 7, 8, 9];
+const GUGU_MAX = 5;
+const KNUM = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+const koNum = (n) => { const t = Math.floor(n / 10), o = n % 10; return (t ? (t > 1 ? KNUM[t] : '') + '십' : '') + (o ? KNUM[o] : ''); };
+// "이 삼은 육" (받침 있으면 은, 없으면 는)
+const guguChant = (a, b) => `${KNUM[a]} ${KNUM[b]}${/[일삼육칠팔]$/.test(KNUM[b]) ? '은' : '는'} ${koNum(a * b)}`;
+const factKey = (a, b) => `${a}-${b}`;
+const factMastered = (f) => !!f && f.s >= 3 && f.d >= 2;
+function guguDanCount(facts) { return GUGU_DANS.filter((a) => [1, 2, 3, 4, 5, 6, 7, 8, 9].every((b) => factMastered(facts[factKey(a, b)]))).length; }
+function localGugu(op, args = {}) {
+  const facts = LS.get('guguFacts', {}); const today = ymd(new Date());
+  const games = LS.get('avGames', []);
+  if (op === 'record') {
+    (args.results || []).slice(0, 60).forEach((x) => {
+      if (!(x.a >= 2 && x.a <= 9 && x.b >= 1 && x.b <= 9)) return;
+      const k = factKey(x.a, x.b); const f = facts[k] || { a: x.a, b: x.b, r: 0, w: 0, s: 0, d: 0, last: null };
+      if (x.ok) { f.r++; f.s++; if (f.last !== today) { f.d++; f.last = today; } } else { f.w++; f.s = 0; }
+      facts[k] = f;
+    });
+    LS.set('guguFacts', facts);
+  }
+  if (op === 'start') {
+    if (games.filter((x) => x.kind === 'gugu' && x.d === today).length >= GUGU_MAX) throw new Error('gugu_daily_limit');
+    const r = Math.random(); const v = r < 0.06 ? 'gold' : r < 0.23 ? 'fire' : r < 0.4 ? 'ice' : 'normal';
+    const monster = `${['minion', 'rogue', 'mage'][Math.floor(Math.random() * 3)]}:${v}`;
+    const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: today, monster, at: Date.now(), kind: 'gugu' }); LS.set('avGames', games);
+    return { id, monster, today: games.filter((x) => x.kind === 'gugu' && x.d === today).length };
+  }
+  return { facts: Object.values(facts), today: games.filter((x) => x.kind === 'gugu' && x.d === today).length, max: GUGU_MAX };
+}
+// 서버 형식(배열)을 칸별 객체로
+const guguFactsMap = (list) => (list || []).reduce((o, f) => { o[factKey(f.a, f.b)] = f; return o; }, {});
+async function loadGugu() {
+  if (!S.store || !S.store.guguState) return;
+  try { const d = await S.store.guguState(); S.guguData = { facts: guguFactsMap(d.facts), today: d.today || 0, max: d.max || GUGU_MAX }; } catch (e) { if (!S.guguData) S.guguData = { facts: {}, today: 0, max: GUGU_MAX }; }
+  render();
+}
+const guguSelKey = () => 'guguSel_' + ((S.store && S.store.uid) || 'local');
+const guguSel = () => { const v = LS.get(guguSelKey(), null); return Array.isArray(v) && v.length ? v : [2, 5]; };
+// 한국어로 읽기
+let koVoice = null;
+function sayKo(text, onend) {
+  try {
+    if (!('speechSynthesis' in window)) { if (onend) setTimeout(onend, 1500); return; }
+    if (!koVoice) koVoice = speechSynthesis.getVoices().find((v) => /^ko/i.test(v.lang)) || null;
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; if (koVoice) u.voice = koVoice; u.rate = 0.9;
+    let done = false; const fin = () => { if (!done) { done = true; if (onend) onend(); } };
+    u.onend = fin; u.onerror = fin; setTimeout(fin, 3500);
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch (e) { if (onend) setTimeout(onend, 1500); }
+}
+// 보기 3개: 정답, 옆 칸(a×(b±1)), 옆 단((a±1)×b), ±1·±2
+function guguOptions(a, b, n = 3) {
+  const p = a * b; const cand = shuffle([a * (b + 1), a * (b - 1), (a + 1) * b, (a - 1) * b, p + 1, p - 1, p + 2, p - 2].filter((x) => x > 0 && x !== p));
+  const out = [p]; for (const c of cand) { if (out.length >= n) break; if (!out.includes(c)) out.push(c); }
+  return shuffle(out);
+}
+// 문제 고르기: 아직 못 외운 칸과 틀린 칸을 더 자주
+function guguPick(dans, facts, n) {
+  const all = []; dans.forEach((a) => { for (let b = 1; b <= 9; b++) { const f = facts[factKey(a, b)]; const w = factMastered(f) ? 1 : f && f.w > f.r ? 5 : f && f.s > 0 ? 2 : 3; all.push({ a, b, w }); } });
+  const out = []; let last = null;
+  for (let i = 0; i < n; i++) {
+    const pool = all.filter((x) => factKey(x.a, x.b) !== last); const sum = pool.reduce((t, x) => t + x.w, 0);
+    let r = Math.random() * sum; let pick = pool[0]; for (const x of pool) { r -= x.w; if (r <= 0) { pick = x; break; } }
+    out.push({ a: pick.a, b: pick.b }); last = factKey(pick.a, pick.b); pick.w = Math.max(0.5, pick.w / 2);
+  }
+  return out;
+}
+const guguQ = (a, b) => ({ kind: 'math', w: { en: `${a}x${b}`, a, b, p: a * b, e: '', ko: guguChant(a, b) }, nums: guguOptions(a, b) });
+
+// ---- 구구단 화면 ----
+function viewGuguBoard(facts, { small = false, act = true } = {}) {
+  return `<div class="gg-board${small ? ' small' : ''}">${GUGU_DANS.map((a) => `<div class="gg-row">${act ? `<button class="gg-dan" data-action="guguLearn" data-a="${a}">${a}단</button>` : `<span class="gg-dan">${a}단</span>`}${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => {
+    const f = facts[factKey(a, b)]; const cls = factMastered(f) ? 'm' : f && f.w > f.r ? 'x' : f && f.r ? 'l' : '';
+    return `<span class="gg-cell ${cls}" title="${a}×${b}=${a * b}">${small ? '' : a * b}</span>`;
+  }).join('')}</div>`).join('')}</div>`;
+}
+function viewGugu() {
+  const G = S.gugu; const D = S.guguData || { facts: {}, today: 0, max: GUGU_MAX }; const F = D.facts;
+  const done = Object.values(F).filter(factMastered).length;
+  let body = '';
+  if (G.view === 'learn') {
+    const a = G.a || 2;
+    body = `<div class="pz-chips gg-tabs">${GUGU_DANS.map((x) => `<button class="chip" data-action="guguLearn" data-a="${x}" aria-pressed="${x === a}">${x}단</button>`).join('')}</div>
+      <div class="gg-lines">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => { const hid = G.hide && !(G.shown || []).includes(b);
+        return `<button class="gg-line${G.playing === b ? ' on' : ''}${factMastered(F[factKey(a, b)]) ? ' m' : ''}" data-action="guguLine" data-b="${b}"><span class="eq">${a} × ${b} = <b>${hid ? '?' : a * b}</b></span><span class="ch">${hid ? '' : esc(guguChant(a, b))}</span></button>`; }).join('')}</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="btn primary" data-action="guguPlay">${G.playing ? '⏹ 그만 읽기' : '▶ 처음부터 읽어 주기'}</button>
+        <button class="btn" data-action="guguHide" aria-pressed="${!!G.hide}">${G.hide ? '👀 답 보이기' : '🙈 답 가리고 외우기'}</button>
+        <button class="btn" data-action="guguPractice" data-a="${a}">✏️ ${a}단 연습</button>
+      </div>
+      <p class="eyebrow" style="margin:0;font-size:12px">줄을 누르면 그 줄만 읽어 줘요. ${G.hide ? '답이 가려진 줄을 누르면 답이 보여요.' : ''}</p>`;
+  } else if (G.view === 'practice' && G.p) {
+    const P = G.p; const q = P.qs[P.i];
+    if (P.done) {
+      const right = P.res.filter((x) => x.first && x.ok).length; const firsts = P.res.filter((x) => x.first).length;
+      body = `<div class="gg-result"><div class="gm-title">${right === firsts ? '완벽해요! 🎉' : right >= firsts * 0.7 ? '잘했어요! 👏' : '조금만 더! 💪'}</div>
+        <div class="gm-sub">${firsts}문제 중 <b>${right}개</b>를 한 번에 맞혔어요</div>
+        ${P.newly.length ? `<div class="gm-newdex">✨ 새로 외운 칸: ${P.newly.map((k) => k.replace('-', ' × ')).join(', ')}</div>` : ''}
+        ${P.miss.length ? `<div class="eyebrow">다시 볼 칸: ${P.miss.map((m) => `${m.a} × ${m.b} = ${m.a * m.b}`).join(' · ')}</div>` : ''}
+        <div class="row" style="gap:8px"><button class="btn primary" data-action="guguPractice" data-a="${P.a || ''}">한 번 더</button><button class="btn" data-action="guguHome">정복판으로</button></div></div>`;
+    } else {
+      const lock = P.ans != null ? 'disabled' : '';
+      body = `<div class="gg-q"><div class="eyebrow">${P.i + 1} / ${P.qs.length}${q.again ? ' · 🔁 다시' : ''}</div>
+        <div class="gg-eq">${q.a} × ${q.b} = <span class="${P.ans == null ? 'qm' : P.ans === q.a * q.b ? 'ok' : 'no'}">${P.ans == null ? '?' : q.a * q.b}</span></div>
+        <div class="gg-opts">${q.opts.map((n) => `<button class="gm-opt${P.ans != null && n === q.a * q.b ? ' correct' : P.ans === n && n !== q.a * q.b ? ' picked' : ''}" data-action="guguAns" data-n="${n}" ${lock}>${n}</button>`).join('')}</div>
+        ${P.ans != null && P.ans !== q.a * q.b ? `<div class="gm-fb wrong"><span>정답은 <b>${q.a * q.b}</b> · ${esc(guguChant(q.a, q.b))}</span><button class="btn small" data-action="guguNext">다음</button></div>` : P.ans != null ? `<div class="gm-fb right"><b>맞았어요!</b> ${esc(guguChant(q.a, q.b))}</div>` : ''}</div>`;
+    }
+  } else {
+    const sel = guguSel(); const left = Math.max(0, (D.max || GUGU_MAX) - (D.today || 0));
+    body = `<div class="card" style="gap:10px">
+        <div class="between"><span style="font-weight:700">구구단 정복판</span><span class="eyebrow">외운 칸 ${done} / 72</span></div>
+        ${viewGuguBoard(F)}
+        <div class="legend"><span><i style="background:var(--accent)"></i>외웠어요</span><span><i style="background:var(--bar-soft)"></i>연습 중</span><span><i style="background:#F09595"></i>자주 틀려요</span></div>
+        <p class="eyebrow" style="margin:0;font-size:12px">'외웠다'는 연속 3번, 서로 다른 이틀 이상 맞힌 칸이에요. 단 이름을 누르면 외우기 화면이 열려요.</p>
+      </div>
+      <div class="card" style="gap:10px">
+        <div style="font-weight:600">연습할 단 고르기</div>
+        <div class="pz-chips">${GUGU_DANS.map((a) => `<button class="chip" data-action="guguSel" data-a="${a}" aria-pressed="${sel.includes(a)}">${a}단</button>`).join('')}</div>
+        <p class="eyebrow" style="margin:0;font-size:12px">추천 순서: 2단·5단 → 3단·4단 → 6단~9단</p>
+        <button class="btn primary" data-action="guguPractice">✏️ 연습하기 (10문제)</button>
+        ${S.avatar && S.avatar.cls ? (left > 0 ? `<button class="btn" data-action="gmStartGugu" ${S.gmBusy ? 'disabled' : ''}>⚔️ 구구단 몬스터 사냥 (오늘 ${left}판 남음)</button>` : '<div class="pz-today">구구단 몬스터 사냥은 오늘 5판을 다 했어요. 내일 또 만나요!</div>')
+          : '<p class="eyebrow" style="margin:0">아바타를 고르면 구구단 몬스터 사냥도 할 수 있어요.</p>'}
+      </div>`;
+  }
+  const title = G.view === 'learn' ? `📖 ${G.a}단 외우기` : G.view === 'practice' ? '✏️ 구구단 연습' : '🔢 구구단';
+  return `<div class="gg" role="dialog" aria-modal="true" aria-label="구구단"><div class="gg-inner">
+    <div class="between"><button class="iconbtn" data-action="${G.view === 'home' ? 'guguClose' : 'guguHome'}" aria-label="${G.view === 'home' ? '닫기' : '뒤로'}">${G.view === 'home' ? ICON.close : ICON.left}</button><h2 class="title" style="font-size:20px;margin:0">${title}</h2><span style="width:40px"></span></div>
+    ${body}
+  </div></div>`;
+}
+function guguStartPractice(a) {
+  const D = S.guguData || { facts: {} }; const dans = a ? [a] : guguSel();
+  const qs = guguPick(dans, D.facts, 10).map((x) => ({ ...x, opts: guguOptions(x.a, x.b) }));
+  const before = new Set(Object.values(D.facts).filter(factMastered).map((f) => factKey(f.a, f.b)));
+  S.gugu = { view: 'practice', p: { a, qs, i: 0, ans: null, res: [], miss: [], again: 0, before, newly: [], done: false } };
+  render();
+}
+async function guguEndPractice() {
+  const P = S.gugu && S.gugu.p; if (!P || P.done) return;
+  P.done = true;
+  try {
+    const d = await S.store.guguRecord(P.res.filter((x) => x.first).map((x) => ({ a: x.a, b: x.b, ok: x.ok })));
+    S.guguData = { facts: guguFactsMap(d.facts), today: d.today || 0, max: d.max || GUGU_MAX };
+    P.newly = Object.values(S.guguData.facts).filter((f) => factMastered(f) && !P.before.has(factKey(f.a, f.b))).map((f) => factKey(f.a, f.b));
+    if (P.newly.length) confetti(1);
+  } catch (e) { toast('기록을 저장하지 못했어요.'); }
+  render();
+}
+let guguPlayTok = 0;
+function guguPlayFrom(b) {
+  const G = S.gugu; if (!G) return; const tok = ++guguPlayTok; const a = G.a || 2;
+  G.playing = b; render();
+  sayKo(guguChant(a, b), () => { if (tok !== guguPlayTok || !S.gugu) return; if (b < 9) setTimeout(() => guguPlayFrom(b + 1), 250); else { S.gugu.playing = null; render(); } });
 }
 
 // 기술 연출 (그림 위에 겹치는 효과). n이 바뀌면 애니메이션이 처음부터 다시 돌아요
@@ -2759,22 +2996,27 @@ function viewGame() {
       ${g.won && g.isNew ? `<div class="gm-newdex">📖 도감에 새로 등록! ${D.icon} <b>${esc(D.ko)}</b>${D.rare ? ' · 아주 드문 몬스터예요!' : ''}</div>` : ''}
       ${g.best >= 3 ? `<div class="eyebrow">최고 ${g.best}연속으로 맞혔어요</div>` : ''}
       ${g.won ? `<div class="gm-crowns" aria-label="왕관 ${crowns}개">${[0, 1, 2].map((i) => `<span class="${i < crowns ? 'on' : ''}">👑</span>`).join('')}</div>` : ''}
-      <div class="eyebrow">처음에 맞힌 단어 ${g.firstTry} / ${GM_HP}</div>
-      <div class="gm-words">${learned.map((w) => `<button class="gm-word${g.missed.some((m) => m.en === w.en) ? ' miss' : ''}" data-action="gmSay" data-word="${esc(w.en)}"><span class="e">${w.e}</span><span lang="en">${esc(w.en)}</span><span class="ko">${esc(w.ko)}</span></button>`).join('')}</div>
-      ${g.missed.length ? '<div class="eyebrow" style="font-size:12px">빨간 단어는 틀린 단어예요. 눌러서 소리를 들어 봐요. 🔁 다음 게임에 복습 단어로 먼저 나와요.</div>' : ''}
+      <div class="eyebrow">처음에 맞힌 ${g.mode === 'gugu' ? '문제' : '단어'} ${g.firstTry} / ${GM_HP}</div>
+      ${g.mode === 'gugu' ? `<div class="gm-words">${learned.map((w) => `<div class="gm-word${g.missed.some((m) => m.en === w.en) ? ' miss' : ''}"><span lang="en">${w.a} × ${w.b} = ${w.p}</span><span class="ko">${esc(w.ko)}</span></div>`).join('')}</div>` : `<div class="gm-words">${learned.map((w) => `<button class="gm-word${g.missed.some((m) => m.en === w.en) ? ' miss' : ''}" data-action="gmSay" data-word="${esc(w.en)}"><span class="e">${w.e}</span><span lang="en">${esc(w.en)}</span><span class="ko">${esc(w.ko)}</span></button>`).join('')}</div>`}
+      ${g.missed.length && g.mode !== 'gugu' ? '<div class="eyebrow" style="font-size:12px">빨간 단어는 틀린 단어예요. 눌러서 소리를 들어 봐요. 🔁 다음 게임에 복습 단어로 먼저 나와요.</div>' : ''}
       ${(() => { const c = gmReviewResult(g)[1].length; return c ? `<div class="eyebrow" style="font-size:12px">✅ 복습 단어 ${c}개를 맞혀서 복습 목록에서 뺐어요</div>` : ''; })()}
       <div class="gm-actions">
-        ${tickets > 0 && gmTodayLeft() > 0 ? `<button class="btn primary" data-action="gmAgain">한 판 더 (오늘 ${gmTodayLeft()}판 남음)</button>` : gmTodayLeft() <= 0 ? '<div class="eyebrow">오늘은 5판을 다 했어요. 내일 또 만나요!</div>' : ''}
+        ${g.mode === 'gugu' ? (() => { const left = Math.max(0, GUGU_MAX - ((S.guguData && S.guguData.today) || 0)); return left > 0 ? `<button class="btn primary" data-action="gmAgain">한 판 더 (오늘 ${left}판 남음)</button>` : '<div class="eyebrow">구구단 사냥은 오늘 5판을 다 했어요.</div>'; })() : ''}
+        ${g.mode === 'gugu' ? '' : tickets > 0 && gmTodayLeft() > 0 ? `<button class="btn primary" data-action="gmAgain">한 판 더 (오늘 ${gmTodayLeft()}판 남음)</button>` : gmTodayLeft() <= 0 ? '<div class="eyebrow">오늘은 5판을 다 했어요. 내일 또 만나요!</div>' : ''}
         <button class="btn" data-action="gmClose">닫기</button>
       </div>
     </div>`;
   } else if (q) {
-    const fb = g.phase === 'right' ? `<div class="gm-fb right"><b lang="en">Great!</b> ${q.w.e} <span lang="en">${esc(q.w.en)}</span> · ${esc(q.w.ko)}</div>`
-      : g.phase === 'wrong' ? `<div class="gm-fb wrong"><span>${g.lives > 0 ? `몬스터의 반격! (내 하트 ${g.lives}개 남음)<br>` : '하트를 모두 잃었어요…<br>'}정답은 ${q.w.e} <b lang="en">${esc(q.w.en)}</b> · ${esc(q.w.ko)}</span>${g.lives > 0 ? '<button class="btn small" data-action="gmNext">다음</button>' : ''}</div>` : '';
+    const ansTxt = q.kind === 'math' ? `${q.w.a} × ${q.w.b} = <b>${q.w.p}</b> · ${esc(q.w.ko)}` : `${q.w.e} <b lang="en">${esc(q.w.en)}</b> · ${esc(q.w.ko)}`;
+    const fb = g.phase === 'right' ? `<div class="gm-fb right"><b lang="en">Great!</b> ${q.kind === 'math' ? `${q.w.a} × ${q.w.b} = ${q.w.p} · ${esc(q.w.ko)}` : `${q.w.e} <span lang="en">${esc(q.w.en)}</span> · ${esc(q.w.ko)}`}</div>`
+      : g.phase === 'wrong' ? `<div class="gm-fb wrong"><span>${g.lives > 0 ? `몬스터의 반격! (내 하트 ${g.lives}개 남음)<br>` : '하트를 모두 잃었어요…<br>'}정답은 ${ansTxt}</span>${g.lives > 0 ? '<button class="btn small" data-action="gmNext">다음</button>' : ''}</div>` : '';
     const lock = g.phase !== 'q' ? 'disabled' : '';
     const optCls = (o) => (g.phase !== 'q' && o.en === q.w.en ? ' correct' : g.phase === 'wrong' && g.pickedIdx === o.en ? ' picked' : '');
     const rvTag = q.review ? '<div class="gm-review">🔁 복습 단어</div>' : '';
-    if (q.kind === 'pick') {
+    if (q.kind === 'math') {
+      body = `<div class="gm-q"><div class="gm-prompt">얼마일까요?</div><div class="gg-eq gm">${q.w.a} × ${q.w.b} = <span class="${g.phase === 'q' ? 'qm' : g.phase === 'right' ? 'ok' : 'no'}">${g.phase === 'q' ? '?' : q.w.p}</span></div></div>
+        <div class="gg-opts">${q.nums.map((n) => `<button class="gm-opt${g.phase !== 'q' && n === q.w.p ? ' correct' : g.phase === 'wrong' && g.pickedIdx === String(n) ? ' picked' : ''}" data-action="gmPickNum" data-n="${n}" ${lock}>${n}</button>`).join('')}</div>`;
+    } else if (q.kind === 'pick') {
       // 쉬움: 보기마다 🔊 버튼 (영어를 아직 못 읽어도 들어 보고 고를 수 있게)
       const sayBtn = (o) => (g.level === 'easy' && gmCanSpeak() ? `<button class="gm-optsay" data-action="gmSay" data-word="${esc(o.en)}" aria-label="${esc(o.en)} 듣기">🔊</button>` : '');
       body = `<div class="gm-q">${rvTag}<div class="gm-prompt"><span lang="en">What is this?</span> 이건 영어로 뭘까요?${g.level === 'easy' && gmCanSpeak() ? '<br><small>🔊를 누르면 읽어 줘요</small>' : ''}</div><div class="gm-pic">${q.w.e}</div></div>
@@ -2792,7 +3034,7 @@ function viewGame() {
     }
     body += fb;
   }
-  const quit = S.gmQuit ? `<div class="gm-quit"><span>그만할까요? 이번 도전권은 돌아오지 않아요.</span><div class="row" style="gap:8px"><button class="btn small" data-action="gmQuitNo">계속하기</button><button class="btn small" data-action="gmClose">그만하기</button></div></div>` : '';
+  const quit = S.gmQuit ? `<div class="gm-quit"><span>그만할까요? ${g.mode === 'gugu' ? '이번 판은 진 것으로 쳐요.' : '이번 도전권은 돌아오지 않아요.'}</span><div class="row" style="gap:8px"><button class="btn small" data-action="gmQuitNo">계속하기</button><button class="btn small" data-action="gmClose">그만하기</button></div></div>` : '';
   return `<div class="game" role="dialog" aria-modal="true" aria-label="몬스터 사냥"><div class="gm-inner">
     <div class="gm-top">
       <button class="tbtn" data-action="${g.phase === 'done' ? 'gmClose' : 'gmQuitAsk'}" aria-label="닫기">${ICON.close}</button>
@@ -2877,11 +3119,12 @@ function render() {
     if (S.avClassSheet && S.tab === 'hero') html += viewClassPick(true);
     if (S.avGalleryOpen && S.tab === 'hero') html += viewGalleryAvSheet();
     if (S.artView && !(S.timer && (S.timerOpen || S.askStill))) html += viewArtModal();
+    if (S.gugu) html += viewGugu();
     if (S.game) html += viewGame();
   }
   app.innerHTML = html;
   if (document.getElementById('avLive')) av3MountLive();
-  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game ? 'hidden' : '';
+  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu ? 'hidden' : '';
 }
 
 function viewLogin() {
@@ -3000,6 +3243,7 @@ function viewHome() {
       <div class="cheer">${ICON.flag}<div>${cheer(mi, today)}${extra ? `<div style="margin-top:4px">${extra}</div>` : ''}</div></div>
     </div>
     ${viewHomeAvatar()}
+    <button class="card av-home slim" data-action="guguOpen" aria-label="구구단 열기"><span class="gg-ico" aria-hidden="true">🔢</span><div style="display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left;flex:1"><div style="font-weight:700">구구단</div><div class="eyebrow" style="font-size:12px">${S.guguData ? `외운 칸 ${Object.values(S.guguData.facts).filter(factMastered).length} / 72 · ` : ''}외우기 · 연습 · 몬스터 사냥</div></div><span class="eyebrow" aria-hidden="true" style="font-size:18px">›</span></button>
     ${modeNotice()}
   </div>`;
 }
@@ -4216,6 +4460,7 @@ function viewMemberRecords() {
       </div>
     </div>
     ${viewMemberPuzzle(m)}
+    ${viewMemberGugu(m)}
     <div class="card" style="gap:4px">
       <div class="between" style="margin-bottom:6px"><span style="font-weight:600">기록</span>${m.adding ? '' : `<button class="btn small" data-action="mAdd">+ 기록 추가</button>`}</div>
       ${m.adding ? memberForm(null) : ''}
@@ -4379,7 +4624,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'celebrateClose': S.celebrate = null; render(); break;
     case 'gmStart': gmStart(); break;
-    case 'gmAgain': S.game = null; gmStart(); break;
+    case 'gmAgain': { const md = S.game && S.game.mode; S.game = null; gmStart(md); break; }
     case 'gmLevel': LS.set(gmLevelKey(), el.dataset.lv); render(); break;
     case 'gmSay': say(el.dataset.word); break;
     case 'gmPick': { const q = gmCur(); if (!q || S.game.phase !== 'q') break; S.game.pickedIdx = el.dataset.word; gmAnswer(el.dataset.word === q.w.en); break; }
@@ -4404,6 +4649,25 @@ document.addEventListener('click', async (e) => {
     case 'avClassOpen': S.avClassSheet = true; render(); break;
     case 'avClassClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.avClassSheet = false; render(); break;
     case 'avSlot': S.avSlot = el.dataset.slot; render(); break;
+    case 'guguOpen': S.gugu = { view: 'home' }; render(); loadGugu(); if (!S.avatar) loadAvatar(); break;
+    case 'guguClose': guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} S.gugu = null; render(); break;
+    case 'guguHome': guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} if (S.gugu && S.gugu.p && !S.gugu.p.done && S.gugu.p.res.length) guguEndPractice(); S.gugu = { view: 'home' }; render(); break;
+    case 'guguLearn': guguPlayTok++; S.gugu = { view: 'learn', a: Number(el.dataset.a), hide: S.gugu && S.gugu.view === 'learn' ? S.gugu.hide : false, shown: [] }; render(); break;
+    case 'guguLine': { const G = S.gugu; const b = Number(el.dataset.b); if (G.hide && !(G.shown || []).includes(b)) { G.shown = [...(G.shown || []), b]; render(); } guguPlayTok++; G.playing = b; render(); sayKo(guguChant(G.a, b), () => { if (S.gugu === G && G.playing === b) { G.playing = null; render(); } }); break; }
+    case 'guguPlay': { const G = S.gugu; if (G.playing) { guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} G.playing = null; render(); } else guguPlayFrom(1); break; }
+    case 'guguHide': S.gugu.hide = !S.gugu.hide; S.gugu.shown = []; render(); break;
+    case 'guguSel': { const a = Number(el.dataset.a); let v = guguSel().slice(); v = v.includes(a) ? v.filter((x) => x !== a) : [...v, a].sort(); if (!v.length) v = [a]; LS.set(guguSelKey(), v); render(); break; }
+    case 'guguPractice': guguStartPractice(Number(el.dataset.a) || null); break;
+    case 'guguAns': {
+      const P = S.gugu && S.gugu.p; if (!P || P.ans != null) break; const q = P.qs[P.i]; const n = Number(el.dataset.n); const ok = n === q.a * q.b;
+      P.ans = n; P.res.push({ a: q.a, b: q.b, ok, first: !q.again });
+      if (ok) { beep('right'); sayKo(guguChant(q.a, q.b)); render(); setTimeout(() => { if (S.gugu && S.gugu.p === P && P.ans === n) { P.i++; P.ans = null; if (P.i >= P.qs.length) guguEndPractice(); else render(); } }, 1100); }
+      else { beep('wrong'); sayKo(guguChant(q.a, q.b)); if (!P.miss.some((x) => x.a === q.a && x.b === q.b)) P.miss.push({ a: q.a, b: q.b }); if (P.again < 3) { P.qs.push({ a: q.a, b: q.b, opts: guguOptions(q.a, q.b), again: true }); P.again++; } render(); }
+      break;
+    }
+    case 'guguNext': { const P = S.gugu && S.gugu.p; if (!P) break; P.i++; P.ans = null; if (P.i >= P.qs.length) guguEndPractice(); else render(); break; }
+    case 'gmStartGugu': gmStartGugu(); break;
+    case 'gmPickNum': { const q = gmCur(); if (!q || S.game.phase !== 'q') break; S.game.pickedIdx = el.dataset.n; gmAnswer(Number(el.dataset.n) === q.w.p); break; }
     case 'dexSel': S.dexSel = S.dexSel === el.dataset.id ? null : el.dataset.id; render(); break;
     case 'badgeOpen': S.badgeOpen = S.badgeOpen === el.dataset.k ? null : el.dataset.k; render(); break;
     case 'avBuy': {
