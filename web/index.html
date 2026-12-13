@@ -799,6 +799,7 @@ class LocalStore {
   async puzzleState() { return localPuzzle('state'); }
   async placePiece(week, slot) { return localPuzzle('place', { week, slot }); }
   async setPieceMinutes(uid, m) { LS.set('pieceMinutes', m); }
+  async setPieceMinutesAll(m) { LS.set('pieceMinutes', m); return 1; }
   async setPuzzleTheme(theme) { return localPuzzle('theme', { theme }); }
   async avatarState() { return localAvatar('state'); }
   async avatarSetClass(cls) { return localAvatar('class', { cls }); }
@@ -867,6 +868,7 @@ class SupaStore {
     return out;
   }
   async setPieceMinutes(uid, m) { const { error } = await this.db.rpc('set_piece_minutes', { p_user: uid, p_minutes: m }); if (error) throw error; }
+  async setPieceMinutesAll(m) { const { data, error } = await this.db.rpc('set_piece_minutes_all', { p_minutes: m }); if (error) throw error; return data; }
   async setPuzzleTheme(theme) { const { data, error } = await this.db.rpc('set_puzzle_theme', { p_theme: theme }); if (error) throw error; return data; }
   // 아바타 (규칙은 서버 함수가 계산)
   async avRpc(fn, args) { const { data, error } = await this.db.rpc(fn, args); if (error) throw error; this.announce(data); return data; }
@@ -2433,7 +2435,7 @@ function viewHero() {
   const items = S.avItems.filter((x) => x.slot === slot && (!x.cls || x.cls === A.cls));
   const name = (S.profile && S.profile.name) || '';
   const minutes = A.canSetMinutes
-    ? `<div class="card" style="gap:10px"><div style="font-weight:600">별 기준 시간</div><div class="pz-chips">${PIECE_CHOICES.map((m) => `<button class="chip" data-action="pzMinutes" data-m="${m}" aria-pressed="${m === A.pieceMinutes}">${fmtKo(m * 60)}</button>`).join('')}</div><p class="eyebrow" style="margin:0">이 시간만큼 공부할 때마다 별 1개를 받아요. 바꾸면 오늘부터 적용되고, 지난날 받은 별은 그대로예요. 그룹에서는 방장이 멤버별로 정해요.</p></div>` : '';
+    ? `<div class="card" style="gap:10px"><div style="font-weight:600">별 기준 시간</div><div class="pz-chips">${PIECE_CHOICES.map((m) => `<button class="chip" data-action="pzMinutes" data-m="${m}" aria-pressed="${m === A.pieceMinutes}">${fmtKo(m * 60)}</button>`).join('')}</div><p class="eyebrow" style="margin:0">이 시간만큼 공부할 때마다 별 1개를 받아요. 바꾸면 오늘부터 적용되고, 지난날 받은 별은 그대로예요.${(S.groups || []).length ? ' 여기서 바꾸면 <b>나에게만</b> 적용돼요.' : ''}</p>${(S.groups || []).length ? `<button class="btn" data-action="pzMinutesAll" data-m="${A.pieceMinutes}">그룹 멤버 모두 ${fmtKo(A.pieceMinutes * 60)}마다 별 받기</button><p class="eyebrow" style="margin:0">멤버마다 다르게 정하려면 그룹 화면에서 멤버 이름을 눌러요.</p>` : ''}</div>` : '';
   const gallery = S.avGallery && S.avGallery.length ? `<button class="btn" data-action="avGalleryOpen">🖼️ 지난 그림 퍼즐 ${S.avGallery.length}점 보기</button>` : '';
   return `<div class="screen">
     <div class="between"><h1 class="title">아바타</h1><span class="av-stars big">⭐ ${A.stars}</span></div>
@@ -4435,6 +4437,16 @@ document.addEventListener('click', async (e) => {
       const m = Number(el.dataset.m);
       try { await S.store.setPieceMinutes(S.store.uid, m); toast(`오늘부터 ${fmtKo(m * 60)}마다 별을 받아요.`); await loadAvatar({ quiet: true, quietStars: true }); render(); }
       catch (err) { toast(/not_owner/.test(String(err && err.message)) ? '별 기준 시간은 방장이 정해요.' : '바꾸지 못했어요. 잠시 후 다시 해 주세요.'); }
+      break;
+    }
+    case 'pzMinutesAll': {
+      const m = Number(el.dataset.m);
+      try {
+        const n = await S.store.setPieceMinutesAll(m);
+        toast(`그룹 멤버 ${n}명 모두 오늘부터 ${fmtKo(m * 60)}마다 별을 받아요.`);
+        if (S.member && S.member.puzzle) S.member.puzzle.pieceMinutes = m;
+        await loadAvatar({ quiet: true, quietStars: true }); render();
+      } catch (err) { toast(/not_owner/.test(String(err && err.message)) ? '그룹 멤버 전체 적용은 방장만 할 수 있어요.' : '바꾸지 못했어요. 잠시 후 다시 해 주세요.'); }
       break;
     }
     case 'mPieceMin': {
