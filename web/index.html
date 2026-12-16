@@ -1503,7 +1503,9 @@ setInterval(() => { if (S.screen === 'app' && S.tab === 'group' && document.visi
    이번 주 그림에는 이번 주 조각만, 지난 그림에는 어떤 조각이든. 다음 주 그림에는 못 놓음.
    서버 모드는 서버 함수(puzzle_state, place_piece)가 같은 규칙으로 계산하고, 체험 모드는 아래 localPuzzle 이 계산. */
 const PUZZLE_LAUNCH = '2026-11-30';
-const CARRY_LAUNCH = '2026-12-07'; // 별 저금통 시작 (12-06에 남은 시간부터 넘어감)
+const CARRY_LAUNCH = '2026-12-07';
+// 하루 최대 별: 2026-12-16부터 5개 (그 전은 3개) — 서버 star_cap과 같음
+const starCap = (k) => (k >= '2026-12-16' ? 5 : 3); // 별 저금통 시작 (12-06에 남은 시간부터 넘어감)
 const PIECE_CHOICES = [30, 40, 50, 60, 90, 120];
 const PIECES_PER_DAY = 3;
 const PZ_DAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -1904,14 +1906,14 @@ function viewMemberPuzzle(m) {
   const p = m.puzzle; if (!p) return '';
   return `<div class="card" style="gap:10px">
     <div class="between"><span style="font-weight:600">아바타 별</span>${memberAv(m.id) && memberAv(m.id).cls ? `<span class="eyebrow">Lv. ${memberAv(m.id).level} ${esc(avClass(memberAv(m.id).cls).ko)}</span>` : ''}</div>
-    <div class="eyebrow">별 기준 시간 (이만큼 공부할 때마다 별 1개, 하루 최대 3개). 바꾸면 오늘부터 적용돼요.</div>
+    <div class="eyebrow">별 기준 시간 (이만큼 공부할 때마다 별 1개, 하루 최대 ${(S.avatar && S.avatar.dailyMax) || 5}개). 바꾸면 오늘부터 적용돼요.</div>
     <div class="pz-chips">${PIECE_CHOICES.map((x) => `<button class="chip" data-action="mPieceMin" data-m="${x}" aria-pressed="${x === p.pieceMinutes}">${fmtKo(x * 60)}</button>`).join('')}</div>
   </div>`;
 }
 
 /* ---------------- 아바타 키우기 ----------------
    레벨: 지금까지 공부한 총 시간으로 오름 (줄지 않음). 무기: Lv.10 강철, Lv.30 황금, Lv.50 전설.
-   별: '별 기준 시간'(기본 1시간)마다 1개, 하루 최대 3개 → 상점에서 아이템을 삼 (가격 고정, 뽑기 없음).
+   별: '별 기준 시간'(기본 1시간)마다 1개, 하루 최대 5개(2026-12-16 전에는 3개) → 상점에서 아이템을 삼 (가격 고정, 뽑기 없음).
    보상 아이템: 레벨 20·50, 누적 100시간, 한 달 목표 달성 때 자동으로 받음.
    서버 모드는 서버 함수(avatar_state 등)가 계산하고, 체험 모드는 localAvatar 가 같은 규칙으로 계산. */
 const AV_CLASSES = [
@@ -2157,7 +2159,7 @@ function localAvatar(op, args = {}) {
     if (k <= todayKey) { const a = allDays[k] || (allDays[k] = { sec: 0, early: false }); a.sec += s.sec; if (h >= 5 && h < 8) a.early = true; }
     if (s.start >= launch && k <= todayKey) days[k] = (days[k] || 0) + s.sec;
   });
-  // 날짜별 별 (서버 avatar_star_detail과 같은 규칙: 저금통은 다음 날 하루만, 하루 최대 3개, 확정한 날은 줄지 않음)
+  // 날짜별 별 (서버 avatar_star_detail과 같은 규칙: 저금통은 다음 날 하루만, 하루 최대 starCap개, 확정한 날은 줄지 않음)
   const ledger = LS.get('avStarDays', {});
   const yday = ymd(addDays(new Date(), -1));
   const det = {};
@@ -2165,9 +2167,9 @@ function localAvatar(op, args = {}) {
     [...new Set([...Object.keys(days), ...Object.keys(ledger)])].sort().forEach((k) => {
       const sec = days[k] || 0; const L = ledger[k]; const unit = (L ? L.pm : pm) * 60;
       const cin = k >= CARRY_LAUNCH && prevK === ymd(addDays(new Date(k + 'T00:00:00'), -1)) ? prevOut : 0;
-      const calc = Math.min(3, Math.floor((sec + cin) / unit)); const base = Math.min(3, Math.floor(sec / unit));
+      const cap = starCap(k); const calc = Math.min(cap, Math.floor((sec + cin) / unit)); const base = Math.min(cap, Math.floor(sec / unit));
       const st = L ? Math.max(L.stars, calc) : calc;
-      const out = sec > 0 && st < 3 ? Math.max(0, sec + cin - st * unit) : 0;
+      const out = sec > 0 && st < cap ? Math.max(0, sec + cin - st * unit) : 0;
       det[k] = { s: st, cin, out, bonus: Math.max(0, calc - base) }; prevK = k; prevOut = out;
     }); }
   Object.keys(det).forEach((k) => { if (k < yday && !ledger[k]) ledger[k] = { pm, stars: det[k].s }; });
@@ -2241,7 +2243,7 @@ function localAvatar(op, args = {}) {
     if (prev && prev >= yday) streakNow = run; }
   const badgeStats = {
     totalSec: total, streakMax, streakNow,
-    perfectDays: Object.values(det).filter((d) => d.s >= 3).length, piggy: Object.values(det).filter((d) => d.bonus > 0).length,
+    perfectDays: Object.entries(det).filter(([k, d]) => d.s >= starCap(k)).length, piggy: Object.values(det).filter((d) => d.bonus > 0).length,
     early: Object.values(allDays).filter((d) => d.early).length,
     monthsMet: Object.keys(months).filter((mk) => months[mk] >= goalFor(mk) * 3600).length,
     wins: games.filter((x) => x.won).length, perfectGames: games.filter((x) => x.perfect).length, level: lv,
@@ -2335,7 +2337,7 @@ function showAvatarFx(f, after) {
 const BADGE_KINDS = [
   { id: 'streak', key: 'streakMax', tiers: [3, 7, 14, 30, 50, 100], emoji: '🔥', name: '연속 공부', unit: '일', title: (n) => `${n}일 연속`, desc: '10분 이상 공부한 날이 이어진 날수' },
   { id: 'hours', key: 'hours', tiers: [10, 50, 100, 300, 600, 1000, 1200], emoji: '📚', name: '누적 공부', unit: '시간', title: (n) => (n === 1200 ? '1년 목표 1200시간' : `${n}시간 공부`), desc: '지금까지 공부한 시간' },
-  { id: 'perfect', key: 'perfectDays', tiers: [1, 7, 30, 100], emoji: '⭐', name: '별 3개 받은 날', unit: '일', title: (n) => (n === 1 ? '첫 별 3개' : `별 3개 ${n}일`), desc: '하루에 별 3개를 다 받은 날' },
+  { id: 'perfect', key: 'perfectDays', tiers: [1, 7, 30, 100], emoji: '⭐', name: '별을 다 받은 날', unit: '일', title: (n) => (n === 1 ? '첫 별 다 모으기' : `별 다 받은 날 ${n}일`), desc: '하루에 받을 수 있는 별을 다 받은 날' },
   { id: 'month', key: 'monthsMet', tiers: [1, 3, 6, 12], emoji: '🏆', name: '한 달 목표 달성', unit: '달', title: (n) => (n === 1 ? '첫 달 목표 달성' : `목표 달성 ${n}달`), desc: '한 달 목표 시간을 채운 달' },
   { id: 'wins', key: 'wins', tiers: [1, 10, 50, 100], emoji: '⚔️', name: '몬스터 사냥', unit: '마리', title: (n) => (n === 1 ? '첫 사냥 성공' : `몬스터 ${n}마리`), desc: '단어 게임에서 이긴 판' },
   { id: 'flawless', key: 'perfectGames', tiers: [1, 10], emoji: '💯', name: '실수 없이 승리', unit: '번', title: (n) => (n === 1 ? '완벽한 사냥' : `완벽한 사냥 ${n}번`), desc: '단어 게임을 한 번도 안 틀리고 이긴 판' },
@@ -3375,9 +3377,9 @@ async function loadStarHist(force) {
   if (!force && S.starHist && Date.now() - S.starHist.at < 60000) return;
   try {
     const h = await S.store.starHistory();
-    const days = {}; const carry = {}; (h.days || []).forEach((x) => { const k = String(x.d).slice(0, 10); days[k] = x.s; if (x.c || x.b) carry[k] = { c: x.c || 0, b: x.b || 0 }; });
+    const days = {}; const carry = {}; const cap = {}; (h.days || []).forEach((x) => { const k = String(x.d).slice(0, 10); days[k] = x.s; if (x.m) cap[k] = x.m; if (x.c || x.b) carry[k] = { c: x.c || 0, b: x.b || 0 }; });
     const norm = (l) => (l || []).map((x) => ({ ...x, d: String(x.d).slice(0, 10) }));
-    S.starHist = { days, carry, spent: norm(h.spent), games: norm(h.games), at: Date.now() };
+    S.starHist = { days, carry, cap, spent: norm(h.spent), games: norm(h.games), at: Date.now() };
     if (S.tab === 'stats' && !typing()) render();
   } catch (e) { /* 별 기능이 아직 서버에 없으면 조용히 넘어감 */ }
 }
@@ -3385,12 +3387,12 @@ const starsOn = (key) => (S.starHist && S.starHist.days[key]) || 0;
 function starsBetween(fromKey, toKey) { // toKey 미포함
   const H = S.starHist; if (!H) return { got: 0, days: 0, full: 0, spent: 0, games: 0, won: 0 };
   let got = 0, days = 0, full = 0, pig = 0;
-  Object.entries(H.days).forEach(([k, n]) => { if (k >= fromKey && k < toKey) { got += n; days++; if (n >= 3) full++; pig += ((H.carry || {})[k] || {}).b || 0; } });
+  Object.entries(H.days).forEach(([k, n]) => { if (k >= fromKey && k < toKey) { got += n; days++; if (n >= ((H.cap || {})[k] || starCap(k))) full++; pig += ((H.carry || {})[k] || {}).b || 0; } });
   const sp = H.spent.filter((x) => x.d >= fromKey && x.d < toKey);
   const gm = H.games.filter((x) => x.d >= fromKey && x.d < toKey);
   return { got, days, full, pig, spent: sp.reduce((a, x) => a + x.price, 0), buys: sp, games: gm.length, won: gm.filter((x) => x.won).length };
 }
-const starIcons = (n) => (n ? '⭐'.repeat(Math.min(3, n)) : '');
+const starIcons = (n) => (n ? '⭐'.repeat(Math.min(5, n)) : '');
 function starCard(P) {
   if (!S.starHist || !S.avatar) return '';
   const fk = ymd(new Date(P.from)), tk = ymd(new Date(P.to));
@@ -3404,7 +3406,7 @@ function starCard(P) {
     <div class="between"><span style="font-weight:600">⭐ 별 기록</span><span class="eyebrow">${esc(P.title)}</span></div>
     <div class="facts">
       <div><span class="k">받은 별</span><span class="v">⭐ ${B.got}개</span><span class="s">${B.days}일 동안${B.pig ? ` · 🐷 저금통 덕분 ${B.pig}개` : ' 받았어요'}</span></div>
-      <div><span class="k">하루 3개 다 받은 날</span><span class="v">${B.full}일</span><span class="s">${maxDays ? `${maxDays}일 중` : '하루 최대 3개'}</span></div>
+      <div><span class="k">별을 다 받은 날</span><span class="v">${B.full}일</span><span class="s">${maxDays ? `${maxDays}일 중` : `하루 최대 ${(S.avatar && S.avatar.dailyMax) || 5}개`}</span></div>
       <div><span class="k">상점에서 쓴 별</span><span class="v">${B.spent}개</span><span class="s">${B.buys.length ? esc(B.buys.slice(-2).map((x) => name(x.item)).join(', ')) + (B.buys.length > 2 ? ` 외 ${B.buys.length - 2}개` : '') : '산 물건 없음'}</span></div>
       <div><span class="k">단어 게임</span><span class="v">${B.games}판</span><span class="s">${B.games ? `${B.won}판 이겼어요` : '별 1개 = 1판'}</span></div>
     </div>
