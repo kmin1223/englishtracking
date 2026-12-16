@@ -720,14 +720,24 @@ const BONUS_TAGS = ['소리내어 읽기', '아빠랑 공부'];
 const BONUS_EVERY_SEC = 20 * 60;
 const BONUS_SEC = 10 * 60;
 const isBonusTag = (tag) => BONUS_TAGS.includes(tag);
-const bonusFor = (tag, sec) => (isBonusTag(tag) ? Math.floor(sec / BONUS_EVERY_SEC) * BONUS_SEC : 0);
+// 소리내어 읽기 (2026-12-17부터): 30분마다 +30분, 남은 20분 이상이면 +10분. 서버 apply_session_bonus와 같음
+const READ_TAGS = ['소리내어 읽기', '소리내어 책읽기'];
+const READ_BONUS_FROM = Date.parse('2026-12-17T00:00:00+09:00');
+const readBoost = (tag, start) => READ_TAGS.includes(tag) && (start == null ? Date.now() : start) >= READ_BONUS_FROM;
+const bonusFor = (tag, sec, start) => {
+  if (!isBonusTag(tag)) return 0;
+  if (readBoost(tag, start)) return Math.floor(sec / 1800) * 1800 + (sec % 1800 >= 1200 ? 600 : 0);
+  return Math.floor(sec / BONUS_EVERY_SEC) * BONUS_SEC;
+};
+// 다음 보너스까지 남은 초
+const nextBonusIn = (tag, sec, start) => { if (readBoost(tag, start)) { const r = sec % 1800; return r < 1200 ? 1200 - r : 1800 - r; } return BONUS_EVERY_SEC - (sec % BONUS_EVERY_SEC); };
 // 하루 제한 (한국 시간 기준, 서버도 같은 규칙 확인): 듀오링고 30분, 그레이프시드 45분
 const DAILY_LIMIT = { '듀오링고': 30 * 60, '그레이프시드': 45 * 60 };
 const limitMin = (tag) => fmtKo(DAILY_LIMIT[tag] || 0);
 const isLimitTag = (tag) => tag in DAILY_LIMIT;
 const LIMIT_ERR = /read_limit|duo_limit|daily_limit|not_allowed|bad_time/;
 const limitText = (m) => (/duo_limit|daily_limit/.test(String(m)) ? '하루 제한을 넘었어요. 듀오링고는 30분, 그레이프시드는 45분까지 기록할 수 있어요.' : '기록하지 못했어요.');
-const TAG_NOTE = { '소리내어 읽기': '20분마다 보너스 +10분', '아빠랑 공부': '20분마다 보너스 +10분' };
+const TAG_NOTE = { '소리내어 읽기': '30분 읽으면 보너스 +30분! (20분이면 +10분)', '아빠랑 공부': '20분마다 보너스 +10분' };
 // 오늘 이 종류를 몇 초 더 할 수 있는지 (진행 중 타이머 제외)
 function dayLeft(tag, dayMs = Date.now()) {
   const t0 = dayStart(new Date(dayMs)).getTime();
@@ -1458,7 +1468,7 @@ async function stopTimer() {
   if (capped) { end -= (sec - t.cap) * 1000; sec = t.cap; }
   S.timer = null; saveTimer(); S.timerOpen = false;
   if (sec < MIN_SAVE_SEC) { toast('1분 미만이라 저장하지 않았어요.'); render(); syncWakeLock(); return; }
-  const bonus = bonusFor(t.tag, sec);
+  const bonus = bonusFor(t.tag, sec, t.start);
   const s = { id: uuid(), start: t.startedAt, end, sec: sec + bonus, bonus, tag: t.tag || null, source: 'timer' };
   S.sessions.push(s);
   const won = checkMilestones();
@@ -3267,11 +3277,12 @@ function bonusLine() {
   const sec = liveSec();
   const mins = (x) => fmtKo(Math.ceil(Math.max(0, x) / 60) * 60);
   if (isBonusTag(t.tag)) {
-    const got = bonusFor(t.tag, sec);
-    const next = BONUS_EVERY_SEC - (sec % BONUS_EVERY_SEC);
+    const got = bonusFor(t.tag, sec, t.start);
+    const next = nextBonusIn(t.tag, sec, t.start); const boost = readBoost(t.tag, t.start);
+    const nextGain = boost ? (sec % 1800 < 1200 ? 10 : 20) : 10; // 다음 단계에서 늘어나는 보너스(분)
     return got
-      ? `🎁 지금까지 보너스 +${fmtKo(got)}! 다음 보너스까지 ${mins(next)}`
-      : `🎁 20분마다 보너스 +${fmtKo(BONUS_SEC)}! 첫 보너스까지 ${mins(next)}`;
+      ? `🎁 지금까지 보너스 +${fmtKo(got)}! ${mins(next)} 더 하면 +${nextGain}분 더`
+      : boost ? `🎁 20분 읽으면 +10분, 30분 읽으면 +30분! 첫 보너스까지 ${mins(next)}` : `🎁 20분마다 보너스 +${fmtKo(BONUS_SEC)}! 첫 보너스까지 ${mins(next)}`;
   }
   if (t.cap) return `⏱ ${esc(t.tag || '')}는 하루 ${limitMin(t.tag)}까지예요. 앞으로 ${mins(t.cap - sec)} 뒤에 자동으로 끝나요.`;
   return '';
@@ -3280,7 +3291,7 @@ function bonusLine() {
 function timerStarLine() {
   const A = S.avatar; const t = S.timer; if (!A || !t) return '';
   const unit = A.pieceMinutes * 60;
-  const run = liveSec(); const sec = A.todaySec + (A.carryIn || 0) + run + (isBonusTag(t.tag) ? bonusFor(t.tag, run) : 0);
+  const run = liveSec(); const sec = A.todaySec + (A.carryIn || 0) + run + (isBonusTag(t.tag) ? bonusFor(t.tag, run, t.start) : 0);
   const have = Math.min(A.dailyMax, Math.floor(sec / unit));
   if (have >= A.dailyMax) return `⭐ 오늘 별 ${A.dailyMax}개를 다 모았어요!`;
   const left = unit - (sec % unit);
@@ -4787,7 +4798,7 @@ document.addEventListener('submit', async (e) => {
     if (overlap) { S.addError = '이미 기록된 시간과 겹쳐요. 시각을 확인해 주세요.'; render(); return; }
     const base = Math.round((end - start) / 1000);
     if (isLimitTag(tag) && base > dayLeft(tag, start)) { S.addError = `${tag}는 하루 ${limitMin(tag)}까지예요. 이 날은 ${fmtKo(dayLeft(tag, start))} 더 기록할 수 있어요.`; render(); return; }
-    const s = { id: uuid(), start, end, sec: base + bonusFor(tag, base), bonus: bonusFor(tag, base), tag, source: 'manual' };
+    const s = { id: uuid(), start, end, sec: base + bonusFor(tag, base, start), bonus: bonusFor(tag, base, start), tag, source: 'manual' };
     S.sessions.push(s); S.adding = false; S.addError = ''; S.dayCursor = date;
     if (checkMilestones()) toast(S.celebrate.text);
     render();
