@@ -474,6 +474,12 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 @keyframes fxrise { 0% { opacity: 0; top: 95%; } 40% { opacity: 1; } 100% { opacity: 0; top: 35%; } }
 @media (prefers-reduced-motion: reduce) { .gm-fx, .gm-stage.atk.k3 { animation: none; } .gm-fx > * { animation-duration: .01s !important; } }
 /* 구구단 */
+.rd-card { align-items: center; text-align: center; gap: 10px; animation: rdpop .5s cubic-bezier(.2,1.4,.4,1); }
+.rd-ico { font-size: 64px; line-height: 1; animation: rdbounce 1.2s ease-in-out infinite; }
+.rd-title { font-size: 24px; margin: 0; } .rd-sub { color: var(--accent-ink); font-weight: 700; font-size: 18px; }
+.rd-bonus { background: var(--accent-soft); color: var(--accent-ink); border-radius: 12px; padding: 10px 14px; font-size: 15px; }
+@keyframes rdpop { from { transform: scale(.6); opacity: 0; } }
+@keyframes rdbounce { 50% { transform: translateY(-8px) rotate(-4deg); } }
 .gg { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .gg-inner { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px); display: flex; flex-direction: column; gap: 14px; }
 .gg-ico { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font-size: 28px; background: var(--accent-soft); flex-shrink: 0; }
@@ -737,7 +743,7 @@ const limitMin = (tag) => fmtKo(DAILY_LIMIT[tag] || 0);
 const isLimitTag = (tag) => tag in DAILY_LIMIT;
 const LIMIT_ERR = /read_limit|duo_limit|daily_limit|not_allowed|bad_time/;
 const limitText = (m) => (/duo_limit|daily_limit/.test(String(m)) ? '하루 제한을 넘었어요. 듀오링고는 30분, 그레이프시드는 45분까지 기록할 수 있어요.' : '기록하지 못했어요.');
-const TAG_NOTE = { '소리내어 읽기': '30분 읽으면 보너스 +30분! (20분이면 +10분)', '아빠랑 공부': '20분마다 보너스 +10분' };
+const TAG_NOTE = { '소리내어 읽기': '30분 읽으면 보너스 +30분! 30분이 되면 자동으로 끝나요', '아빠랑 공부': '20분마다 보너스 +10분' };
 // 오늘 이 종류를 몇 초 더 할 수 있는지 (진행 중 타이머 제외)
 function dayLeft(tag, dayMs = Date.now()) {
   const t0 = dayStart(new Date(dayMs)).getTime();
@@ -747,6 +753,7 @@ function dayLeft(tag, dayMs = Date.now()) {
 // 이 종류로 한 번에 기록할 수 있는 최대 시간 (초). 없으면 null
 function capFor(tag) {
   if (tag === '소리내어 책읽기') return 20 * 60;   // 예전 버전에서 시작한 타이머
+  if (tag === '소리내어 읽기') return 30 * 60;     // 30분이 되면 자동으로 끝나고 축하 (보너스 +30분)
   if (isLimitTag(tag)) return dayLeft(tag);
   return null;
 }
@@ -1424,6 +1431,7 @@ function startTimer(tag) {
   if (cap !== null && cap < MIN_SAVE_SEC) { toast(`오늘 ${tag}는 ${limitMin(tag)}을 다 했어요. 다른 공부를 골라 주세요.`); return; }
   const now = Date.now();
   S.timer = { startedAt: now, segStart: now, accMs: 0, tag, cap, checkFrom: now };
+  if (tag === '소리내어 읽기') { try { gmAudio = gmAudio || new (window.AudioContext || window.webkitAudioContext)(); gmAudio.resume(); } catch (e) {} } // 끝날 때 소리를 낼 수 있게 지금(누른 순간) 준비
   S.pickTag = null; S.timerOpen = true; S.confirmCancel = false;
   saveTimer(); render(); syncWakeLock();
 }
@@ -1476,12 +1484,40 @@ async function stopTimer() {
   render(); syncWakeLock();
   const err = await S.store.addSession(s);
   if (err) { S.sessions = S.sessions.filter((x) => x.id !== s.id); render(); toast(limitText(err)); return; }
-  const capTxt = capped ? (isLimitTag(t.tag) ? `${t.tag} 오늘 ${limitMin(t.tag)}을 채워서 끝났어요. ` : '20분이 되어 자동으로 끝났어요. ') : '';
+  if (capped && t.tag === '소리내어 읽기') readDone(sec, bonus);
+  const capTxt = capped ? (isLimitTag(t.tag) ? `${t.tag} 오늘 ${limitMin(t.tag)}을 채워서 끝났어요. ` : t.tag === '소리내어 읽기' ? '30분 소리내어 읽기 완료! ' : '20분이 되어 자동으로 끝났어요. ') : '';
   const bonusTxt = bonus ? ` 보너스 +${fmtKo(bonus)}!` : '';
   const msg = S.offline ? `${capTxt}${fmtKo(sec)} 기록했어요.${bonusTxt} 연결되면 서버에 저장할게요.` : `${capTxt}${fmtKo(sec)} 기록했어요.${bonusTxt}`;
-  toast(msg);
+  if (!(capped && t.tag === '소리내어 읽기') || S.offline) toast(msg); // 읽기 완료는 큰 카드로 보여 줌
   // 별·레벨을 새로 받았는지 확인 (축하 화면은 loadAvatar 가 띄움)
   await loadAvatar();
+}
+// 소리내어 읽기 30분 완료 축하: 팡파르, 색종이, 진동, 큰 카드
+function readDone(sec, bonus) {
+  S.readDone = { sec, bonus };
+  try {
+    gmAudio = gmAudio || new (window.AudioContext || window.webkitAudioContext)(); gmAudio.resume();
+    [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36], [784, 0.6], [1047, 0.72], [1319, 0.84]].forEach(([f, d]) => {
+      const o = gmAudio.createOscillator(); const g = gmAudio.createGain(); const t0 = gmAudio.currentTime + d;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + (d >= 0.84 ? 0.6 : 0.22));
+      o.connect(g).connect(gmAudio.destination); o.start(t0); o.stop(t0 + 0.65);
+    });
+  } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate([80, 60, 80, 60, 200]); } catch (e) {}
+  confetti(2); setTimeout(() => confetti(1), 900);
+}
+function viewReadDone() {
+  const r = S.readDone;
+  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="rdTitle" data-action="readDoneClose"><div class="modal-card rd-card" data-stop="1">
+    <div class="rd-ico" aria-hidden="true">📖✨</div>
+    <h2 id="rdTitle" class="rd-title">30분 소리내어 읽기 완료!</h2>
+    <div class="rd-sub" lang="en">Great reading!</div>
+    <div class="rd-bonus">🎁 보너스 <b>+${fmtKo(r.bonus)}</b> · 모두 <b>${fmtKo(r.sec + r.bonus)}</b> 기록했어요</div>
+    <p class="muted" style="margin:0;font-size:14px">목소리를 내서 읽으면 영어가 입에 붙어요. 바로 이어서 또 30분 읽어도 돼요!</p>
+    <button class="btn primary" data-action="readAgain" style="width:100%">📖 한 번 더 읽기 (30분)</button>
+    <button class="btn" data-action="readDoneClose" style="width:100%">좋아요, 그만할래요</button>
+  </div></div>`;
 }
 function cancelTimer() { S.askStill = false; S.timer = null; S.timerOpen = false; S.confirmCancel = false; saveTimer(); render(); syncWakeLock(); toast('이번 기록은 저장하지 않았어요.'); }
 
@@ -1692,7 +1728,7 @@ function showPieceFx(week, slot, n = 1, after = null) {
   fxTimer = setTimeout(close, done ? 2600 : 2200);
 }
 // 앱이 열려 있을 때(로딩이 끝난 뒤) 보여 주기
-function whenAppReady(fn, tries = 30) { if (S.screen === 'app') fn(); else if (tries > 0) setTimeout(() => whenAppReady(fn, tries - 1), 300); }
+function whenAppReady(fn, tries = 30) { if (S.screen === 'app' && !S.readDone) fn(); else if (S.readDone) setTimeout(() => whenAppReady(fn, tries), 400); else if (tries > 0) setTimeout(() => whenAppReady(fn, tries - 1), 300); } // 읽기 완료 카드를 닫은 뒤에 레벨업 등 축하
 const pieceKeys = (P) => P.pieces.map((p) => String(p.week).slice(0, 10) + ':' + p.slot);
 
 async function loadPuzzle(opts = {}) {
@@ -3131,6 +3167,7 @@ function render() {
     if (S.avClassSheet && S.tab === 'hero') html += viewClassPick(true);
     if (S.avGalleryOpen && S.tab === 'hero') html += viewGalleryAvSheet();
     if (S.artView && !(S.timer && (S.timerOpen || S.askStill))) html += viewArtModal();
+    if (S.readDone) html += viewReadDone();
     if (S.gugu) html += viewGugu();
     if (S.game) html += viewGame();
   }
@@ -3276,6 +3313,11 @@ function bonusLine() {
   const t = S.timer; if (!t) return '';
   const sec = liveSec();
   const mins = (x) => fmtKo(Math.ceil(Math.max(0, x) / 60) * 60);
+  if (t.tag === '소리내어 읽기' && t.cap === 30 * 60) {
+    const got = bonusFor(t.tag, sec, t.start); const left = t.cap - sec;
+    return got ? `📖 지금 보너스 +${fmtKo(got)}! ${mins(left)} 더 읽으면 +30분이 되고 자동으로 끝나요`
+      : `📖 30분 읽으면 보너스 +30분! ${mins(left)} 뒤에 축하와 함께 자동으로 끝나요`;
+  }
   if (isBonusTag(t.tag)) {
     const got = bonusFor(t.tag, sec, t.start);
     const next = nextBonusIn(t.tag, sec, t.start); const boost = readBoost(t.tag, t.start);
@@ -4662,6 +4704,8 @@ document.addEventListener('click', async (e) => {
     case 'avClassOpen': S.avClassSheet = true; render(); break;
     case 'avClassClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.avClassSheet = false; render(); break;
     case 'avSlot': S.avSlot = el.dataset.slot; render(); break;
+    case 'readDoneClose': S.readDone = null; render(); break;
+    case 'readAgain': S.readDone = null; startTimer('소리내어 읽기'); break;
     case 'guguOpen': S.gugu = { view: 'home' }; render(); loadGugu(); if (!S.avatar) loadAvatar(); break;
     case 'guguClose': guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} S.gugu = null; render(); break;
     case 'guguHome': guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} if (S.gugu && S.gugu.p && !S.gugu.p.done && S.gugu.p.res.length) guguEndPractice(); S.gugu = { view: 'home' }; render(); break;
