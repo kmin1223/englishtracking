@@ -2257,7 +2257,7 @@ function localAvatar(op, args = {}) {
     tickets: ticketsNow(), gamesWon: games.filter((x) => x.won).length,
     cls: LS.get('avClass', null), equip, owned: owned.map((o) => o.item), level: lv, totalSec: total,
     levelSec: AV_LEVEL_SEC(lv), nextSec: AV_LEVEL_SEC(lv + 1), starsEarned: earned, starsSpent: spent(), stars: Math.max(0, earned - spent()),
-    todaySec: days[todayKey] || 0, todayStars: piecesOf(todayKey), dailyMax: 3, pieceMinutes: pm, canSetMinutes: true, manualCounts: true, newRewards: got, announced: [],
+    todaySec: days[todayKey] || 0, todayStars: piecesOf(todayKey), dailyMax: starCap(todayKey), pieceMinutes: pm, canSetMinutes: true, manualCounts: true, newRewards: got, announced: [],
   };
 }
 
