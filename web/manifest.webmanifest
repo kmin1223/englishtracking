@@ -1,6 +1,6 @@
 {
-  "name": "영어 공부 타이머",
-  "short_name": "영어타이머",
+  "name": "우리 가족",
+  "short_name": "우리 가족",
   "description": "버튼 하나로 영어 공부 시간을 기록하고 월 목표까지의 진행률을 확인하는 앱",
   "lang": "ko",
   "start_url": "./",

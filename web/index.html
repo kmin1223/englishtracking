@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>영어 공부 타이머</title>
+<title>우리 가족</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="theme-color" content="#2F5BEA">
 <link rel="manifest" href="manifest.webmanifest">
@@ -32,6 +32,7 @@
   --warm-bg: #2E2114; --warm-fg: #FFD9B0; --warm-icon: #F0A35E;
   --good: #7FE0A6; --good-bg: #16291F; --danger: #FF8A80; --danger-bg: #3A1A18; --seg-bg: #222733;
   --tag1: #7D98FF; --tag2: #F0A35E; --tag3: #3CC7B2; --tag4: #B494F5; --tag5: #EE7FB2; --tag6: #B5C65A; --tag7: #6CC3F5; --tag8: #8FD65A; --tag0: #6B7383;
+  --cal-soccer: #5BD08F;
   color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0F1218; --surface: #181C24; --line: #2A303C; --fg: #EEF0F4; --muted: #A3AAB8;
@@ -39,6 +40,7 @@
   --track: #262C3A; --bar-soft: #3A4A7A; --marker: #EEF0F4;
   --warm-bg: #2E2114; --warm-fg: #FFD9B0; --warm-icon: #F0A35E;
   --good: #7FE0A6; --good-bg: #16291F; --danger: #FF8A80; --danger-bg: #3A1A18; --seg-bg: #222733;
+  --cal-soccer: #5BD08F;
   --tag1: #7D98FF; --tag2: #F0A35E; --tag3: #3CC7B2; --tag4: #B494F5; --tag5: #EE7FB2; --tag6: #B5C65A; --tag7: #6CC3F5; --tag8: #8FD65A; --tag0: #6B7383;
   color-scheme: dark }
 
@@ -101,7 +103,7 @@ h1, h2 { text-wrap: balance; margin: 0; }
 /* tab bar */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
   padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
-.tabbar nav { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tabbar nav { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .tab { height: 64px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .tab[aria-current="page"] { color: var(--accent); font-weight: 700; }
 
@@ -139,6 +141,39 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .cal button.today { outline: 2px solid var(--marker); outline-offset: 1px; }
 .cal button:disabled { background: transparent; cursor: default; }
 .cal .blank { min-height: 60px; }
+
+/* 가족 일정 */
+:root { --cal-soccer: #1E9E5A; }
+.fcal button { min-height: 52px; background: transparent; border: 1px solid transparent; position: relative; }
+.fcal button .d { font-size: 14px; color: var(--fg); font-weight: 600; }
+.fcal button.sun .d { color: var(--danger); }
+.fcal button.sat .d { color: var(--tag1); }
+.fcal button.sel { background: var(--accent-soft); border-color: var(--accent); }
+.fcal button .dots { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; max-width: 30px; }
+.fcal button .dots i { width: 6px; height: 6px; border-radius: 50%; display: block; }
+.fcal button .ball { position: absolute; top: 2px; right: 3px; font-size: 9px; line-height: 1; }
+.fcal .blank { min-height: 52px; }
+.ce { text-align: left; gap: 6px; border-left: 5px solid var(--c, var(--accent)); padding: 14px 14px 12px; font: inherit; color: inherit; width: 100%; cursor: pointer; }
+.ce.empty-day { border-left-color: var(--line); color: var(--muted); display: block; font-size: 14px; }
+.ce-time { font-size: 13px; color: var(--muted); white-space: nowrap; font-weight: 600; }
+.ce-line { font-size: 14px; line-height: 1.45; color: var(--fg); }
+.ce-note { white-space: pre-line; color: var(--muted); }
+.ce-who { display: flex; gap: 6px; flex-wrap: wrap; }
+.cw { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--track); color: var(--fg); }
+.cw i, .cdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.cdot { margin-right: 4px; }
+.cw.all { color: var(--muted); }
+.cw.band { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+.hc { gap: 8px; }
+.hc-row { display: flex; gap: 10px; align-items: baseline; text-align: left; border: 0; background: transparent; padding: 4px 0; font: inherit; color: inherit; width: 100%; cursor: pointer; }
+.hc-time { font-size: 13px; color: var(--muted); min-width: 86px; font-weight: 600; }
+.hc-t { font-size: 15px; font-weight: 600; min-width: 0; }
+.hc-kit { font-size: 13px; line-height: 1.45; background: var(--track); border-radius: 10px; padding: 8px 10px; }
+.band-card { gap: 10px; }
+.band-mini { flex-direction: row; justify-content: space-between; align-items: center; text-align: left; font: inherit; color: var(--muted); font-size: 13px; padding: 12px 14px; cursor: pointer; width: 100%; }
+.up-row { padding: 6px 0; border-top: 1px solid var(--line); }
+.up-row:first-of-type { border-top: 0; }
+.input:disabled { opacity: .65; }
 .stardays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .stardays div { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--track); border-radius: 10px; padding: 6px 0; }
 .stardays div.fut { background: transparent; }
@@ -802,6 +837,7 @@ const ICON = {
   play: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
   flame: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z"/></svg>',
   flag: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>',
+  cal: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M10 2h4"/></svg>',
   stats: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>',
   group: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2 .6 3.5 2.8 3.5 6"/></svg>',
@@ -846,6 +882,9 @@ class LocalStore {
   async setPieceMinutes(uid, m) { LS.set('pieceMinutes', m); }
   async setPieceMinutesAll(m) { LS.set('pieceMinutes', m); return 1; }
   async guguState() { return localGugu('state'); }
+  async calList(gid, from, to) { return localCal('list', { from, to }); }
+  async calSave(gid, ev) { return localCal('save', ev); }
+  async calDelete(id) { return localCal('delete', { id }); }
   async guguRecord(results) { return localGugu('record', { results }); }
   async guguStart() { return localGugu('start'); }
   async guguMember(uid) { return localGugu('state'); }
@@ -920,6 +959,12 @@ class SupaStore {
   async setPieceMinutesAll(m) { const { data, error } = await this.db.rpc('set_piece_minutes_all', { p_minutes: m }); if (error) throw error; return data; }
   // 구구단 (별 없음)
   async guguState() { const { data, error } = await this.db.rpc('gugu_state'); if (error) throw error; return data; }
+  async calList(gid, from, to) { const { data, error } = await this.db.rpc('cal_list', { p_group: gid, p_from: from, p_to: to }); if (error) throw error; return data; }
+  async calSave(gid, ev) { const { data, error } = await this.db.rpc('cal_save', { p_group: gid, p_id: ev.id || null, p_title: ev.title, p_start: ev.start, p_end: ev.end, p_all_day: ev.allDay, p_place: ev.place || null, p_note: ev.note || null, p_who: ev.who || [] }); if (error) throw error; return data; }
+  async calDelete(id) { const { error } = await this.db.rpc('cal_delete', { p_id: id }); if (error) throw error; }
+  async calKeyMake(gid) { const { data, error } = await this.db.rpc('cal_key_make', { p_group: gid }); if (error) throw error; return data; }
+  async calKeyDrop(gid) { const { error } = await this.db.rpc('cal_key_drop', { p_group: gid }); if (error) throw error; }
+  async calGcalSet(gid, cal) { const { error } = await this.db.rpc('cal_gcal_set', { p_group: gid, p_cal: cal }); if (error) throw error; }
   async guguRecord(results) { const { data, error } = await this.db.rpc('gugu_record', { p_results: results }); if (error) throw error; return data; }
   async guguStart() { const { data, error } = await this.db.rpc('gugu_start'); if (error) throw error; return data; }
   async guguMember(uid) { const { data, error } = await this.db.rpc('gugu_member', { p_user: uid }); if (error) throw error; return data; }
@@ -1137,6 +1182,12 @@ const S = {
   cheersToday: null,   // 그룹 멤버별 오늘 받은 스티커 목록
   cheerListFor: null,  // 받은 스티커 목록을 펼친 멤버 id
   push: 'unknown',     // 이 기기 알림: unknown | on | off | denied | unsupported | busy
+  calMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1), // 가족 일정 달력의 달
+  calSel: ymd(new Date()), // 고른 날
+  calData: null,       // { gid, events, members, role, band }
+  calHome: null,       // 홈 '오늘 가족 일정' (오늘~모레)
+  calEdit: null,       // 일정 만들기·고치기 창
+  calError: '',
 };
 if (!S.timer) S.timerOpen = false;
 
@@ -1334,7 +1385,7 @@ async function afterAuth() {
     if (LS.get('openTab', null)) { S.tab = LS.get('openTab', 'home'); LS.del('openTab'); }
     loadCheers(); checkPush();
     loadGroups();
-  }
+  } else loadCalHome();
   if (S.goals.length) initMilestones();
   S.screen = S.goals.length ? 'app' : 'onboarding';
   S.draftGoal = S.goals.length ? goalFor(ymKey(new Date())) : 100;
@@ -1392,6 +1443,7 @@ document.addEventListener('visibilitychange', async () => {
   tick();
   if (S.screen === 'app' && S.tab === 'group') refreshBoard();
   if (S.screen === 'app') loadCheers();
+  if (S.screen === 'app' && Date.now() - ((S.calHome && S.calHome.at) || 0) > 60000) { loadCalHome(); if (S.tab === 'cal' && !S.calEdit) loadCal(true); }
   // 방장이 내 기록을 고쳤을 수 있으니, 1분 넘게 지나 돌아오면 기록을 다시 불러옴
   if (S.screen === 'app' && S.store && S.store.kind === 'supabase' && Date.now() - (S.loadedAt || 0) > 60000) {
     try { await loadData(); if (!typing()) render(); } catch (e) {}
@@ -3155,7 +3207,7 @@ function render() {
   else if (S.screen === 'login') html = viewLogin();
   else if (S.screen === 'onboarding') html = viewOnboarding();
   else {
-    html = ({ home: viewHome, stats: viewStats, hero: viewHero, art: viewHero, group: viewGroup, settings: viewSettings }[S.tab] || viewHome)() + viewTabbar();
+    html = ({ home: viewHome, cal: viewCal, stats: viewStats, hero: viewHero, art: viewHero, group: viewGroup, settings: viewSettings }[S.tab] || viewHome)() + viewTabbar();
     if (S.timer && S.timerOpen) html += viewTimer();
     if (S.cheerTo) html += viewCheerSheet();
     if (S.photoView && S.chat) html += viewPhoto();
@@ -3170,18 +3222,19 @@ function render() {
     if (S.readDone) html += viewReadDone();
     if (S.gugu) html += viewGugu();
     if (S.game) html += viewGame();
+    if (S.calEdit && S.tab === 'cal') html += viewCalEdit();
   }
   app.innerHTML = html;
   if (document.getElementById('avLive')) av3MountLive();
-  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu ? 'hidden' : '';
+  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu || (S.calEdit && S.tab === 'cal') ? 'hidden' : '';
 }
 
 function viewLogin() {
   return `<div class="screen plain login">
     <div class="brand">
       <div class="mark">${ICON.home}</div>
-      <h1 class="title" style="font-size:28px">영어 공부 타이머</h1>
-      <p class="muted" style="margin:0;line-height:1.6">시작 버튼 하나로 공부 시간을 기록하고,<br>월 목표까지 남은 시간을 매일 확인하세요.</p>
+      <h1 class="title" style="font-size:28px">우리 가족</h1>
+      <p class="muted" style="margin:0;line-height:1.6">가족 일정과 영어 공부, 구구단을<br>한곳에서 함께 챙겨요.</p>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px">
       <button class="btn big google" data-action="login" data-provider="google">${ICON.google}<span>Google로 시작하기</span></button>
@@ -3275,6 +3328,7 @@ function viewHome() {
     </div>
 
     ${start}
+    ${viewHomeCal()}
 
     <div class="card h-month">
       <div class="between" style="align-items:baseline">
@@ -3303,8 +3357,430 @@ function modeNotice() {
   return '';
 }
 
+/* ---------------- 가족 일정 ----------------
+ * 그룹 = 가족. 같은 그룹 멤버가 모두 보고 고쳐요.
+ * 온새미로 축구 일정은 밴드 → 구글 캘린더 스크립트가 연결 키로 넣어요(kind 'soccer').
+ */
+const CAL_PAST = 7, CAL_AHEAD = 14; // 달력 한 달 앞뒤로 더 불러오는 날 수
+const calGid = () => (S.store && S.store.kind === 'local') ? 'local' : S.groupId;
+const calKey = (d) => ymd(d);
+const fmtHmClock = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function calOn(ev, day) { // 이 날에 걸친 일정인지
+  const a = dayStart(day).getTime(), b = a + 86400000;
+  const s = new Date(ev.start).getTime(), e = ev.end ? new Date(ev.end).getTime() : s;
+  return ev.allDay ? (s < b && e >= a) : (s < b && Math.max(e, s + 1) > a) || (s >= a && s < b);
+}
+function calTimeText(ev, day) {
+  if (ev.allDay) {
+    if (ev.end && ymd(new Date(ev.end)) !== ymd(new Date(ev.start))) { const e = new Date(ev.end); return `하루 종일 · ~${e.getMonth() + 1}/${e.getDate()}`; }
+    return '하루 종일';
+  }
+  const s = new Date(ev.start), e = ev.end ? new Date(ev.end) : null;
+  const sd = day && ymd(s) !== ymd(day) ? `${s.getMonth() + 1}/${s.getDate()} ` : '';
+  return `${sd}${fmtHmClock(s)}${e ? `~${e && ymd(e) !== ymd(s) ? `${e.getMonth() + 1}/${e.getDate()} ` : ''}${fmtHmClock(e)}` : ''}`;
+}
+function calMembers() { return (S.calData && S.calData.members) || []; }
+function calMemberName(id) { const m = calMembers().find((x) => x.id === id); return m ? m.name : '가족'; }
+function calWhoHTML(ev) {
+  const who = ev.who || [];
+  if (!who.length) return `<span class="cw all">가족 모두</span>`;
+  return who.map((id) => `<span class="cw"><i style="background:${avatarColor(id)}"></i>${esc(calMemberName(id))}</span>`).join('');
+}
+function calEvColor(ev) { return ev.kind === 'soccer' ? 'var(--cal-soccer)' : (ev.who && ev.who.length === 1 ? avatarColor(ev.who[0]) : 'var(--accent)'); }
+function calEventsOn(day, list) { return (list || []).filter((ev) => calOn(ev, day)).sort((a, b) => (b.allDay - a.allDay) || (new Date(a.start) - new Date(b.start))); }
+
+// 체험 모드: 이 기기에만
+function localCal(op, a = {}) {
+  const all = LS.get('calEvents', []);
+  const me = { id: 'me', name: S.profile.name && S.profile.name !== '나' ? S.profile.name : '나' };
+  if (op === 'save') {
+    const ev = { id: a.id || uuid(), title: a.title, start: a.start, end: a.end, allDay: a.allDay, place: a.place || null, note: a.note || null, who: (a.who || []).filter((x) => x === 'me'), kind: 'normal', source: 'app' };
+    const i = all.findIndex((x) => x.id === ev.id); if (i >= 0) all[i] = { ...all[i], ...ev, kind: all[i].kind, source: all[i].source }; else all.push(ev);
+    LS.set('calEvents', all); return ev;
+  }
+  if (op === 'delete') { LS.set('calEvents', all.filter((x) => x.id !== a.id)); return null; }
+  const f = new Date(a.from).getTime(), t = new Date(a.to).getTime();
+  return { events: all.filter((ev) => new Date(ev.start).getTime() < t && new Date(ev.end || ev.start).getTime() >= f), members: [me], role: 'owner', band: { on: false }, local: true };
+}
+
+async function loadCal(silent) {
+  const gid = calGid();
+  if (!S.store || !gid) { S.calData = null; if (!silent) render(); return; }
+  const m = S.calMonth;
+  const from = new Date(m.getFullYear(), m.getMonth(), 1 - CAL_PAST), to = new Date(m.getFullYear(), m.getMonth() + 1, 1 + CAL_AHEAD);
+  const key = `${gid}|${ymd(from)}`;
+  S.calBusy = true;
+  try {
+    const d = await S.store.calList(gid, from.toISOString(), to.toISOString());
+    if (calGid() === gid) { S.calData = { gid, key, from: from.getTime(), to: to.getTime(), ...d }; S.calError = ''; }
+  } catch (err) { S.calError = calErrorText(err); }
+  S.calBusy = false;
+  if (S.screen === 'app' && !typing() && !S.calEdit) render();
+}
+async function loadCalHome() {
+  const gid = calGid();
+  if (!S.store || !S.store.calList || !gid) { S.calHome = null; return; }
+  const from = dayStart(new Date()), to = new Date(from.getTime() + 3 * 86400000);
+  try { const d = await S.store.calList(gid, from.toISOString(), to.toISOString()); S.calHome = { gid, at: Date.now(), ...d }; }
+  catch (e) { S.calHome = null; }
+  if (S.screen === 'app' && S.tab === 'home' && !typing()) render();
+}
+function calErrorText(err) {
+  const m = String((err && err.message) || err);
+  if (/cal_list|family_events|schema cache|does not exist/.test(m)) return '가족 일정 기능이 아직 서버에 설정되지 않았어요. 잠시 후 다시 열어 주세요.';
+  if (/not_member/.test(m)) return '이 그룹의 멤버가 아니에요.';
+  if (/not_owner/.test(m)) return '방장만 할 수 있어요.';
+  if (/bad_title/.test(m)) return '제목을 1~60자로 써 주세요.';
+  if (/bad_time/.test(m)) return '시간을 확인해 주세요. 끝이 시작보다 빠를 수 없어요.';
+  if (/not_found/.test(m)) return '이미 지워진 일정이에요.';
+  if (/band_event/.test(m)) return '밴드에서 온 일정은 밴드에서 지워 주세요.';
+  if (/recurring_event/.test(m)) return '반복 일정은 구글 캘린더에서 고치거나 지워 주세요.';
+  if (/bad_calendar/.test(m)) return '캘린더 주소를 확인해 주세요. 예: family@gmail.com';
+  if (/Failed to fetch|NetworkError|network/i.test(m)) return '서버에 연결되지 않았어요. 연결을 확인해 주세요.';
+  return '일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+}
+
+function viewHomeCal() {
+  const H = S.calHome; if (!H || !H.events) return '';
+  const today = dayStart(new Date()), tmr = new Date(today.getTime() + 86400000);
+  const members = H.members || [];
+  const nameOf = (id) => (members.find((x) => x.id === id) || {}).name || '가족';
+  const row = (ev, day) => `<button class="hc-row" data-action="calOpenHome" data-id="${esc(ev.id)}" data-day="${ymd(day)}">
+      <span class="hc-time num">${esc(calTimeText(ev, day))}</span>
+      <span class="hc-t">${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}${ev.place ? `<span class="eyebrow"> · ${esc(ev.place)}</span>` : ''}${ev.who && ev.who.length ? `<span class="eyebrow"> · ${ev.who.map((id) => esc(nameOf(id))).join(', ')}</span>` : ''}</span>
+    </button>`;
+  const t = calEventsOn(today, H.events), n = calEventsOn(tmr, H.events);
+  const wearOf = (ev) => { const l = (ev.note || '').split('\n').find((x) => x.includes('👕')); return l ? l.replace(/^.*?👕\s*/, '').replace(/^복장\s*:\s*/, '').trim() : ''; };
+  const kitEv = t.concat(n).find((ev) => ev.kind === 'soccer' && wearOf(ev));
+  const kit = kitEv ? { when: calEventsOn(today, [kitEv]).length ? '오늘' : '내일', wear: wearOf(kitEv) } : null;
+  return `<div class="card hc">
+    <div class="between"><div style="font-weight:700">📅 오늘 가족 일정</div><button class="btn small ghost" data-action="tab" data-tab="cal">달력 ›</button></div>
+    ${t.length ? t.map((ev) => row(ev, today)).join('') : `<div class="eyebrow">오늘은 일정이 없어요.</div>`}
+    ${kit ? `<div class="hc-kit">👕 ${kit.when} 축구 복장: ${esc(kit.wear)}</div>` : ''}
+    ${n.length ? `<div class="eyebrow" style="margin-top:2px">내일</div>${n.map((ev) => row(ev, tmr)).join('')}` : ''}
+  </div>`;
+}
+
+function viewCal() {
+  const local = S.store && S.store.kind === 'local';
+  const g = local ? { id: 'local', name: '이 기기' } : currentGroup();
+  if (!local && S.groups === null) return `<div class="screen"><h1 class="title">가족 일정</h1><div class="empty">불러오는 중…</div></div>`;
+  if (!g) return `<div class="screen"><h1 class="title">가족 일정</h1>
+    <div class="card"><div style="font-weight:700">가족 그룹을 먼저 만들어 주세요</div>
+    <p class="muted" style="margin:0;line-height:1.55">그룹에 들어온 가족이 같은 일정을 보고 고칠 수 있어요. 그룹 탭에서 그룹을 만들고 가족을 초대해 보세요.</p>
+    <button class="btn primary" data-action="tab" data-tab="group">그룹 만들러 가기</button></div></div>`;
+  const D = S.calData && S.calData.gid === g.id ? S.calData : null;
+  const m = S.calMonth, y = m.getFullYear(), mo = m.getMonth();
+  const days = new Date(y, mo + 1, 0).getDate();
+  const lead = (new Date(y, mo, 1).getDay() + 6) % 7;
+  const todayKey = ymd(new Date());
+  const cells = [];
+  for (let k = 0; k < lead; k++) cells.push('<span class="blank"></span>');
+  for (let d = 1; d <= days; d++) {
+    const day = new Date(y, mo, d), key = ymd(day);
+    const evs = D ? calEventsOn(day, D.events) : [];
+    const dots = evs.slice(0, 4).map((ev) => `<i style="background:${calEvColor(ev)}"></i>`).join('');
+    const ball = evs.some((ev) => ev.kind === 'soccer');
+    cells.push(`<button class="${key === todayKey ? 'today' : ''}${key === S.calSel ? ' sel' : ''}${day.getDay() === 0 ? ' sun' : day.getDay() === 6 ? ' sat' : ''}" data-action="calDay" data-key="${key}" aria-label="${mo + 1}월 ${d}일 일정 ${evs.length}개" aria-pressed="${key === S.calSel}"><span class="d">${d}</span>${ball ? '<span class="ball" aria-hidden="true">⚽</span>' : ''}<span class="dots">${dots}</span></button>`);
+  }
+  const sel = new Date(S.calSel + 'T00:00:00');
+  const list = D ? calEventsOn(sel, D.events) : [];
+  const upFrom = sel.getTime() + 86400000, upTo = upFrom + 7 * 86400000;
+  const upcoming = D ? D.events.filter((ev) => { const t = new Date(ev.start).getTime(); return t >= upFrom && t < upTo; }).sort((a, b) => new Date(a.start) - new Date(b.start)).slice(0, 12) : [];
+  const upRow = (ev) => { const d = new Date(ev.start); return `<button class="hc-row up-row" data-action="calOpen" data-id="${esc(ev.id)}">
+      <span class="hc-time num">${d.getMonth() + 1}/${d.getDate()} ${WEEKDAYS[d.getDay()]}</span>
+      <span class="hc-t">${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}<span class="eyebrow"> · ${esc(calTimeText(ev, dayStart(d)))}</span></span></button>`; };
+  const evCard = (ev, day) => `<button class="card ce" data-action="calOpen" data-id="${esc(ev.id)}" style="--c:${calEvColor(ev)}">
+      <div class="between" style="align-items:flex-start"><div style="font-weight:700;text-align:left">${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}</div><span class="num ce-time">${esc(calTimeText(ev, day))}</span></div>
+      ${ev.place ? `<div class="ce-line">📍 ${esc(ev.place)}</div>` : ''}
+      ${ev.note ? `<div class="ce-line ce-note">${ev.kind === 'soccer' ? '' : '📝 '}${esc(ev.note)}</div>` : ''}
+      <div class="ce-who">${calWhoHTML(ev)}${ev.source === 'band' ? '<span class="cw band">밴드</span>' : ''}</div>
+    </button>`;
+  const band = D && !local ? viewCalBand(D) : '';
+  return `<div class="screen cal-screen">
+    <div class="between">
+      <div style="display:flex;flex-direction:column;gap:2px"><div class="eyebrow">${esc(g.name)}</div><h1 class="title">가족 일정</h1></div>
+      <button class="btn primary small" data-action="calNew" style="min-height:40px">${ICON.plus}<span>일정</span></button>
+    </div>
+    ${!local && (S.groups || []).length > 1 ? `<div class="chips" aria-label="그룹 고르기">${S.groups.map((x) => `<button class="chip" aria-pressed="${x.id === g.id}" data-action="calGroup" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+    <div class="card" style="gap:10px;padding:14px">
+      <div class="pnav"><button class="iconbtn" data-action="calMonth" data-d="-1" aria-label="지난달">${ICON.left}</button>
+        <div class="mid"><div style="font-weight:700">${y}년 ${mo + 1}월</div>${ymKey(m) !== ymKey(new Date()) ? `<button class="btn small ghost" data-action="calToday" style="min-height:24px">오늘로</button>` : ''}</div>
+        <button class="iconbtn" data-action="calMonth" data-d="1" aria-label="다음 달">${ICON.right}</button></div>
+      <div class="cal fcal">${['월', '화', '수', '목', '금', '토', '일'].map((w) => `<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>
+      ${S.calBusy && !D ? '<div class="eyebrow">불러오는 중…</div>' : ''}
+    </div>
+    ${S.calError ? `<p class="err" role="alert" style="margin:0">${esc(S.calError)}</p>` : ''}
+    <div class="between"><div style="font-weight:700">${sel.getMonth() + 1}월 ${sel.getDate()}일 ${WEEKDAYS[sel.getDay()]}요일</div><span class="eyebrow">${list.length ? `${list.length}개` : ''}</span></div>
+    ${list.length ? list.map((ev) => evCard(ev, sel)).join('') : `<button class="card ce empty-day" data-action="calNew">이날은 일정이 없어요. <b>+ 일정 추가</b></button>`}
+    ${upcoming.length ? `<div class="card hc" style="gap:4px"><div style="font-weight:700;margin-bottom:2px">다음 7일</div>${upcoming.map(upRow).join('')}</div>` : ''}
+    ${band}
+    ${local ? modeNotice() : ''}
+  </div>`;
+}
+
+const CAL_SCRIPT = String.raw`// 우리 가족 앱 ↔ 가족 공유 구글 캘린더 · 밴드 온새미로 일정 (5분마다)
+// 1) 밴드 일정 스크립트가 있는 Apps Script 프로젝트에 새 파일(+ › 스크립트)을 만들고 이 코드를 붙여 넣어 저장해요.
+// 2) 위쪽 함수 목록에서 setupFamilyApp 을 골라 한 번 실행하고, 권한을 허락해요.
+//    그다음부터 syncFamilyApp 이 5분마다 저절로 돌아요.
+// 이 코드에는 가족 일정 연결 키가 들어 있으니 다른 사람에게 보내지 마세요.
+const FAMILY_APP = {
+  url: '@@URL@@',
+  anon: '@@ANON@@',
+  key: '@@KEY@@',
+};
+
+function setupFamilyApp() {
+  ScriptApp.getProjectTriggers()
+    .filter(function (t) { return ['syncFamilyApp', 'sendToFamilyApp'].indexOf(t.getHandlerFunction()) >= 0; })
+    .forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('syncFamilyApp').timeBased().everyMinutes(5).create();
+  syncFamilyApp();
+}
+
+function syncFamilyApp() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    try { sendBandToFamilyApp_(); } catch (e) { Logger.log('밴드: ' + e); }
+    syncSharedCalendar_();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function familyApp_(fn, body) {
+  const res = UrlFetchApp.fetch(FAMILY_APP.url + '/rest/v1/rpc/' + fn, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { apikey: FAMILY_APP.anon, Authorization: 'Bearer ' + FAMILY_APP.anon },
+    payload: JSON.stringify(body),
+  });
+  const text = res.getContentText();
+  if (res.getResponseCode() >= 300) throw new Error(fn + ' ' + res.getResponseCode() + ' ' + text);
+  return text ? JSON.parse(text) : null;
+}
+
+// 밴드 → 기본 캘린더에 들어온 [온새미로] 일정을 가족 앱으로
+function sendBandToFamilyApp_() {
+  const from = new Date(); from.setDate(from.getDate() - 7); from.setHours(0, 0, 0, 0);
+  const to = new Date(); to.setDate(to.getDate() + 90);
+  const events = CalendarApp.getDefaultCalendar().getEvents(from, to)
+    .filter(function (e) { return e.getTitle().indexOf('[온새미로]') === 0; })
+    .map(function (e) {
+      const desc = e.getDescription() || '';
+      const pick = function (label) { const m = desc.match(new RegExp(label + '\\s*:\\s*(.+)')); return m ? m[1].trim() : ''; };
+      const head = e.getTitle().replace('[온새미로]', '').split('|')[0].trim();
+      const time = pick('시간'), wear = pick('복장');
+      return {
+        id: e.getId() + '@' + e.getStartTime().getTime(),
+        title: '온새미로 ' + (head || '축구'),
+        start: e.getStartTime().toISOString(),
+        end: e.getEndTime().toISOString(),
+        allDay: e.isAllDayEvent(),
+        place: pick('장소') || e.getLocation(),
+        note: [time ? '🕐 ' + time : '', wear ? '👕 ' + wear : ''].filter(String).join('\n'),
+      };
+    });
+  Logger.log('밴드: ' + JSON.stringify(familyApp_('cal_import', { p_key: FAMILY_APP.key, p_events: events, p_from: from.toISOString(), p_to: to.toISOString() })));
+}
+
+// 가족 공유 캘린더 ↔ 가족 앱
+function syncSharedCalendar_() {
+  const out = familyApp_('cal_sync_out', { p_key: FAMILY_APP.key, p_tz: Session.getScriptTimeZone() });
+  if (!out || !out.calId) return;   // 앱에서 공유 캘린더를 아직 정하지 않음
+  const cal = CalendarApp.getCalendarById(out.calId);
+  if (!cal) throw new Error('공유 캘린더를 열 수 없어요: ' + out.calId + ' (이 구글 계정에 그 캘린더가 보이는지 확인해 주세요)');
+  const tz = cal.getTimeZone();
+  const from = new Date(); from.setDate(from.getDate() - 14); from.setHours(0, 0, 0, 0);
+  const to = new Date(); to.setDate(to.getDate() + 120);
+  const day = function (s) { const p = s.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); };
+  const nextDay = function (s) { const d = day(s); d.setDate(d.getDate() + 1); return d; };
+
+  // 1) 앱에서 만들고 고치고 지운 것을 캘린더로
+  const tagged = {};
+  cal.getEvents(from, to).forEach(function (e) { const t = e.getTag('famAppId'); if (t) tagged[t] = e; });
+  const results = [];
+  (out.events || []).forEach(function (op) {
+    try {
+      const opts = { location: op.place || '', description: op.note || '' };
+      if (op.op === 'create') {
+        let ev = tagged[op.id];
+        if (!ev) {
+          if (op.allDay) ev = op.endDate > op.startDate ? cal.createAllDayEvent(op.title, day(op.startDate), nextDay(op.endDate), opts) : cal.createAllDayEvent(op.title, day(op.startDate), opts);
+          else ev = cal.createEvent(op.title, new Date(op.start), new Date(op.end || op.start), opts);
+          ev.setTag('famAppId', op.id);
+        }
+        results.push({ id: op.id, op: 'create', ok: true, ext: ev.getId(), v: op.v });
+      } else if (op.op === 'update') {
+        const ev = cal.getEventById(op.ext);
+        if (!ev) { results.push({ id: op.id, op: 'update', gone: true }); return; }
+        ev.setTitle(op.title); ev.setLocation(op.place || ''); ev.setDescription(op.note || '');
+        if (op.allDay) { if (op.endDate > op.startDate) ev.setAllDayDates(day(op.startDate), nextDay(op.endDate)); else ev.setAllDayDate(day(op.startDate)); }
+        else ev.setTime(new Date(op.start), new Date(op.end || op.start));
+        results.push({ id: op.id, op: 'update', ok: true, v: op.v });
+      } else if (op.op === 'delete') {
+        const ev = op.ext ? cal.getEventById(op.ext) : null;
+        if (ev) ev.deleteEvent();
+        results.push({ id: op.id, op: 'delete', ok: true });
+      }
+    } catch (e) {
+      Logger.log('보내지 못함 ' + op.op + ' ' + op.title + ': ' + e);
+    }
+  });
+  if (results.length) {
+    const done = familyApp_('cal_sync_done', { p_key: FAMILY_APP.key, p_results: results });
+    (done && done.orphans || []).forEach(function (id) { const ev = cal.getEventById(id); if (ev) ev.deleteEvent(); });
+    Logger.log('캘린더로: ' + JSON.stringify(done));
+  }
+
+  // 2) 캘린더 일정을 앱으로
+  const fmt = function (d) { return Utilities.formatDate(d, tz, 'yyyy-MM-dd'); };
+  const plain = function (s) {
+    return String(s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n').replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+      .replace(/\n{3,}/g, '\n\n').trim();
+  };
+  const events = cal.getEvents(from, to).map(function (e) {
+    const rec = e.isRecurringEvent(), all = e.isAllDayEvent();
+    return {
+      id: rec ? e.getId() + '@' + e.getStartTime().getTime() : e.getId(),
+      title: e.getTitle(), allDay: all,
+      start: e.getStartTime().toISOString(), end: e.getEndTime().toISOString(),
+      startDate: all ? fmt(e.getStartTime()) : null, endDate: all ? fmt(e.getEndTime()) : null,
+      place: e.getLocation(), note: plain(e.getDescription()), recurring: rec, app: e.getTag('famAppId') || null,
+    };
+  });
+  Logger.log('앱으로: ' + JSON.stringify(familyApp_('cal_sync_in', { p_key: FAMILY_APP.key, p_events: events, p_from: from.toISOString(), p_to: to.toISOString(), p_tz: tz })));
+}
+`;
+function calScript(key) {
+  return CAL_SCRIPT.split('@@URL@@').join(CONFIG.SUPABASE_URL).split('@@ANON@@').join(CONFIG.SUPABASE_ANON_KEY).split('@@KEY@@').join(key);
+}
+function viewCalBand(D) {
+  if (D.role !== 'owner') return '';
+  const b = D.band || {}, gc = D.gcal || {};
+  const when = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${fmtHmClock(d)}`; };
+  const ready = b.on && b.key && (b.last || gc.last);
+  if (ready && !S.calBandOpen) {
+    const parts = [gc.on ? (gc.last ? `캘린더 ${when(gc.last)}` : '캘린더 기다리는 중') : '', b.last ? `밴드 ${when(b.last)}` : ''].filter(Boolean).join(' · ');
+    return `<button class="card band-card band-mini" data-action="calBandOpen" aria-expanded="false"><span>🔄 자동으로 주고받는 중 · ${parts}</span><span class="eyebrow">설정 ›</span></button>`;
+  }
+  return `<div class="card band-card">
+    <div style="font-weight:700">🔄 구글 캘린더·밴드와 자동으로 주고받기</div>
+    <p class="muted" style="margin:0;line-height:1.55">가족 공유 구글 캘린더와 5분마다 일정을 주고받고, 밴드의 온새미로 축구 일정도 함께 받아와요.</p>
+    <form id="calGcalForm" novalidate class="f" style="gap:6px">
+      <label for="calGcalId" style="font-weight:600">1. 가족 공유 캘린더 주소</label>
+      <div style="display:flex;gap:8px"><input class="input" id="calGcalId" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="예: family@gmail.com" value="${esc(gc.id || '')}" style="flex:1;min-width:0"><button class="btn small" type="submit">${gc.on ? '바꾸기' : '연결'}</button></div>
+      <span class="eyebrow" style="line-height:1.5">${gc.on
+        ? (gc.last ? `마지막으로 주고받은 때: ${when(gc.last)}` : '연결했어요. 2번까지 마치면 5분 안에 주고받기 시작해요.')
+        : '구글 캘린더 › 그 캘린더의 설정 › 캘린더 통합에 있는 캘린더 ID예요. Gmail 계정의 기본 캘린더라면 그 Gmail 주소예요.'}</span>
+    </form>
+    ${b.on && b.key ? `<div class="f" style="gap:6px"><span style="font-weight:600">2. Apps Script에 코드 넣기</span>
+      <button class="btn" data-action="calScriptCopy">${ICON.copy}<span>Apps Script 코드 복사</span></button>
+      <span class="eyebrow" style="line-height:1.5">밴드 일정 스크립트가 있는 Apps Script 프로젝트에 새 파일로 붙여 넣고, setupFamilyApp 을 한 번 실행해 권한을 허락해 주세요. 그다음부터 5분마다 저절로 돌아요. 이 코드에는 연결 키가 들어 있으니 다른 사람에게 보내지 마세요.</span>
+      ${b.last ? `<span class="eyebrow">밴드 일정을 마지막으로 받은 때: ${when(b.last)}</span>` : ''}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" data-action="calKeyMake">키 새로 만들기</button>${gc.on ? '<button class="btn small danger" data-action="calGcalDrop">캘린더 연결 끊기</button>' : ''}<button class="btn small danger" data-action="calKeyDrop">모두 끊기</button>${ready ? '<button class="btn small ghost" data-action="calBandOpen">접기</button>' : ''}</div>`
+    : `<button class="btn small" data-action="calKeyMake">캘린더 없이 밴드 축구 일정만 받기</button>`}
+  </div>`;
+}
+
+function viewCalEdit() {
+  const E = S.calEdit; if (!E) return '';
+  const members = calMembers();
+  const band = E.source === 'band';
+  const rec = E.source === 'gcal' && E.recurring;
+  const lock = band || rec;
+  const gcalOn = !!(S.calData && S.calData.gcal && S.calData.gcal.on);
+  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="calEditTitle" data-action="calClose"><div class="modal-card" style="align-items:stretch;text-align:left;max-height:calc(100dvh - 40px);overflow-y:auto" data-stop="1">
+    <h2 id="calEditTitle" style="font-size:19px;margin:0">${band ? '⚽ 축구 일정' : rec ? '🔁 반복 일정' : E.id ? '일정 고치기' : '새 일정'}</h2>
+    ${band ? `<p class="notice" style="margin:0">${ICON.info}<span>밴드에서 온 축구 일정이에요. 내용은 밴드 글을 따라가고, 여기서는 누가 가는지만 정할 수 있어요. 밴드에서 글이 지워지면 여기서도 사라져요.</span></p>` : ''}
+    ${rec ? `<p class="notice" style="margin:0">${ICON.info}<span>가족 공유 캘린더의 반복 일정이에요. 시간이나 내용은 구글 캘린더에서 고쳐 주세요. 여기서는 누구 일정인지만 정할 수 있어요.</span></p>` : ''}
+    <form id="calForm" novalidate style="display:flex;flex-direction:column;gap:10px">
+      <label class="f" for="calTitle">무엇을
+        <input class="input" id="calTitle" ${lock ? 'disabled' : ''} maxlength="60" autocomplete="off" placeholder="예: 치과, 할머니 댁, 학교 상담" value="${esc(E.title)}"></label>
+      <label class="f" for="calDate">날짜<input class="input" type="date" id="calDate" ${lock ? 'disabled' : ''} value="${esc(E.date)}"></label>
+      <label class="row" style="gap:8px;font-size:15px"><input type="checkbox" id="calAllDay" ${lock ? 'disabled' : ''} ${E.allDay ? 'checked' : ''}> 하루 종일</label>
+      ${E.allDay
+        ? `<label class="f" for="calEndDate">끝나는 날 (여러 날이면)<input class="input" type="date" id="calEndDate" ${lock ? 'disabled' : ''} value="${esc(E.endDate || '')}"></label>`
+        : `<div class="grid2"><label class="f" for="calStart">시작<input class="input" type="time" id="calStart" ${lock ? 'disabled' : ''} value="${esc(E.startTime)}"></label>
+           <label class="f" for="calEnd">끝 (선택)<input class="input" type="time" id="calEnd" ${lock ? 'disabled' : ''} value="${esc(E.endTime || '')}"></label></div>`}
+      <label class="f" for="calPlace">어디서 (선택)<input class="input" id="calPlace" ${lock ? 'disabled' : ''} maxlength="120" autocomplete="off" value="${esc(E.place || '')}"></label>
+      <label class="f" for="calNote">준비물·메모 (선택)<textarea class="input" id="calNote" ${lock ? 'disabled' : ''} maxlength="400" rows="3" style="padding:10px 12px;min-height:72px">${esc(E.note || '')}</textarea></label>
+      <div class="f">${band ? '누가 가나요' : '누구 일정인가요'}
+        <div class="chips"><button type="button" class="chip" aria-pressed="${!E.who.length}" data-action="calWho" data-id="">가족 모두</button>${members.map((mm) => `<button type="button" class="chip" aria-pressed="${E.who.includes(mm.id)}" data-action="calWho" data-id="${mm.id}"><i class="cdot" style="background:${avatarColor(mm.id)}"></i>${esc(mm.name)}</button>`).join('')}</div></div>
+      ${E.error ? `<p class="err" role="alert" style="margin:0">${esc(E.error)}</p>` : ''}
+      <button type="submit" class="btn big primary" ${E.busy ? 'disabled' : ''}>${E.busy ? '저장하는 중…' : '저장'}</button>
+      ${gcalOn && !lock ? '<p class="eyebrow" style="margin:0;text-align:center">저장하면 5분 안에 가족 공유 캘린더에도 반영돼요.</p>' : ''}
+    </form>
+    ${E.id && !lock ? (E.confirmDel
+      ? `<div class="between"><span style="font-weight:600">${gcalOn ? '공유 캘린더에서도 지울까요?' : '이 일정을 지울까요?'}</span><span style="display:flex;gap:6px"><button class="btn small" data-action="calDelNo">아니요</button><button class="btn small danger solid" data-action="calDelYes">지우기</button></span></div>`
+      : `<button class="btn danger" data-action="calDel">일정 지우기</button>`) : ''}
+    <button class="btn ghost" data-action="calClose">닫기</button>
+  </div></div>`;
+}
+function calReadForm() { // 쓰던 글자를 화면을 다시 그려도 잃지 않게
+  const E = S.calEdit; if (!E) return;
+  const v = (id) => { const el = document.getElementById(id); return el ? el.value : undefined; };
+  ['calTitle:title', 'calDate:date', 'calStart:startTime', 'calEnd:endTime', 'calEndDate:endDate', 'calPlace:place', 'calNote:note'].forEach((p) => { const [id, k] = p.split(':'); const x = v(id); if (x !== undefined) E[k] = x; });
+}
+function calOpenEdit(ev, day) {
+  if (!ev) {
+    const d = day || S.calSel || ymd(new Date());
+    const now = new Date(); const h = d === ymd(now) ? Math.min(22, now.getHours() + 1) : 9;
+    S.calEdit = { id: null, title: '', date: d, allDay: false, startTime: `${pad(h)}:00`, endTime: '', endDate: '', place: '', note: '', who: [], source: 'app' };
+  } else {
+    const s = new Date(ev.start), e = ev.end ? new Date(ev.end) : null;
+    S.calEdit = { id: ev.id, title: ev.title, date: ymd(s), allDay: ev.allDay, startTime: fmtHmClock(s), endTime: e && !ev.allDay ? fmtHmClock(e) : '',
+      endDate: e && ev.allDay && ymd(e) !== ymd(s) ? ymd(e) : '', place: ev.place || '', note: ev.note || '', who: [...(ev.who || [])], source: ev.source, recurring: !!ev.recurring };
+  }
+  render();
+  setTimeout(() => { const el = document.getElementById('calTitle'); if (el && !S.calEdit.id) el.focus(); }, 30);
+}
+async function calSubmit() {
+  calReadForm();
+  const E = S.calEdit; if (!E || E.busy) return;
+  const title = (E.title || '').trim();
+  if (!title) { E.error = '무엇을 하는지 써 주세요.'; render(); return; }
+  if (!E.date) { E.error = '날짜를 골라 주세요.'; render(); return; }
+  let start, end = null;
+  if (E.allDay) {
+    start = new Date(`${E.date}T00:00:00`);
+    if (E.endDate) { end = new Date(`${E.endDate}T00:00:00`); if (end < start) { E.error = '끝나는 날이 시작하는 날보다 빨라요.'; render(); return; } if (ymd(end) === E.date) end = null; }
+  } else {
+    if (!E.startTime) { E.error = '시작 시각을 넣어 주세요.'; render(); return; }
+    start = new Date(`${E.date}T${E.startTime}`);
+    if (E.endTime) { end = new Date(`${E.date}T${E.endTime}`); if (end <= start) end = new Date(end.getTime() + 86400000); }
+  }
+  if (isNaN(start) || (end && isNaN(end))) { E.error = '날짜와 시각을 확인해 주세요.'; render(); return; }
+  E.busy = true; E.error = ''; render();
+  try {
+    await S.store.calSave(calGid(), { id: E.id, title, start: start.toISOString(), end: end ? end.toISOString() : null, allDay: !!E.allDay, place: E.place, note: E.note, who: E.who });
+    const wasNew = !E.id;
+    S.calEdit = null; S.calSel = ymd(start);
+    if (ymKey(start) !== ymKey(S.calMonth)) S.calMonth = new Date(start.getFullYear(), start.getMonth(), 1);
+    toast(wasNew ? `'${title}' 일정을 넣었어요.` : '일정을 고쳤어요.');
+    await loadCal(); loadCalHome();
+  } catch (err) { E.busy = false; E.error = calErrorText(err); render(); }
+}
+async function calDelete() {
+  const E = S.calEdit; if (!E || !E.id) return;
+  try { await S.store.calDelete(E.id); S.calEdit = null; toast('일정을 지웠어요.'); await loadCal(); loadCalHome(); }
+  catch (err) { E.error = calErrorText(err); E.confirmDel = false; render(); }
+}
+async function calGcalSave() {
+  const el = document.getElementById('calGcalId'); if (!el) return;
+  const v = el.value.trim();
+  const cur = (S.calData && S.calData.gcal && S.calData.gcal.id) || '';
+  if (!v) { toast('캘린더 주소를 넣어 주세요.'); el.focus(); return; }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { toast('캘린더 주소를 확인해 주세요. 예: family@gmail.com'); el.focus(); return; }
+  if (v === cur) { toast('이미 이 캘린더와 연결돼 있어요.'); return; }
+  if (!confirm(`${v} 캘린더와 연결할까요?\n\n이 캘린더의 일정을 가족 모두(아이들 포함)가 앱에서 보게 되고, 앱에 있거나 앱에서 새로 만드는 일정은 이 캘린더에도 들어가요.`)) return;
+  try { await S.store.calGcalSet(calGid(), v); S.calBandOpen = true; await loadCal(); toast('연결했어요. 아래 2번의 코드를 Apps Script에 넣어 주세요.'); } catch (err) { toast(calErrorText(err)); }
+}
+function calFind(id) { return [(S.calData && S.calData.events) || [], (S.calHome && S.calHome.events) || []].flat().find((x) => x.id === id) || null; }
+
 function viewTabbar() {
-  const tabs = [['home', '홈', ICON.home], ['stats', '통계', ICON.stats], ['hero', '아바타', ICON.shield], ['group', '그룹', ICON.group], ['settings', '설정', ICON.gear]];
+  const tabs = [['home', '홈', ICON.home], ['cal', '일정', ICON.cal], ['stats', '통계', ICON.stats], ['hero', '아바타', ICON.shield], ['group', '그룹', ICON.group], ['settings', '설정', ICON.gear]];
   const unread = Object.values(S.chatUnread || {}).reduce((a, n) => a + (n || 0), 0);
   return `<div class="tabbar"><nav aria-label="주요 메뉴">${tabs.map(([k, l, i]) => `<button class="tab" data-action="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}><span class="tabicon">${i}${k === 'group' && unread ? `<span class="badge-dot" aria-label="안 읽은 메시지 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : ''}</span><span>${l}</span></button>`).join('')}</nav></div>`;
 }
@@ -3757,7 +4233,7 @@ function groupErrorText(err) {
 }
 const currentGroup = () => (S.groups || []).find((g) => g.id === S.groupId) || null;
 // 입력 중에는 화면을 다시 그리지 않음 (쓰던 글자가 지워지지 않게)
-const typing = () => { const a = document.activeElement; return a && a.tagName === 'INPUT' && a.type !== 'checkbox'; };
+const typing = () => { const a = document.activeElement; return a && ((a.tagName === 'INPUT' && a.type !== 'checkbox') || a.tagName === 'TEXTAREA'); };
 
 async function loadGroups() {
   if (!S.store || !S.store.listGroups) return;
@@ -3769,7 +4245,9 @@ async function loadGroups() {
     if (S.groupId) LS.set('group_' + S.store.uid, S.groupId);
     S.groupError = '';
   } catch (err) { S.groups = S.groups || []; S.groupError = groupErrorText(err); }
-  if (S.tab === 'group' && !typing()) render();
+  if (!S.calHome || S.calHome.gid !== S.groupId) loadCalHome();
+  if (S.tab === 'cal') loadCal();
+  if ((S.tab === 'group' || S.tab === 'cal') && !typing()) render();
   if (S.tab === 'group') refreshBoard();
 }
 let boardBusy = false;
@@ -3829,7 +4307,7 @@ async function leaveGroup() {
   S.groupBusy = false; render();
 }
 const inviteURL = (g) => `${location.origin}${location.pathname}?join=${g.invite_code}`;
-const inviteText = (g) => `영어 공부 타이머 '${g.name}' 그룹에서 같이 공부해요! 링크를 열고 Google로 로그인하면 바로 참여돼요. (초대 코드 ${g.invite_code})`;
+const inviteText = (g) => `우리 가족 앱 '${g.name}' 그룹에 같이 해요! 링크를 열고 Google로 로그인하면 바로 참여돼요. (초대 코드 ${g.invite_code})`;
 async function copyInvite() {
   const g = currentGroup(); if (!g) return;
   try { await navigator.clipboard.writeText(`${inviteText(g)}\n${inviteURL(g)}`); toast('초대 링크를 복사했어요.'); }
@@ -4596,7 +5074,7 @@ document.addEventListener('click', async (e) => {
       render(); toast(first ? `월 ${S.draftGoal}시간, 시작해 볼까요?` : `월 목표를 ${S.draftGoal}시간으로 바꿨어요.`);
       break;
     }
-    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.puzzleWeek = null; S.memberArt = null; S.memberAv = null; S.avClassSheet = false; S.avGalleryOpen = false; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); if (S.tab === 'hero') loadAvatar(); if (S.tab === 'stats') { loadStarHist(); if (!S.avatar) loadAvatar(); } break;
+    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.puzzleWeek = null; S.memberArt = null; S.memberAv = null; S.avClassSheet = false; S.avGalleryOpen = false; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); if (S.tab === 'cal') { S.calEdit = null; loadCal(); } if (S.tab === 'home') loadCalHome(); if (S.tab === 'hero') loadAvatar(); if (S.tab === 'stats') { loadStarHist(); if (!S.avatar) loadAvatar(); } break;
     case 'groupPick': if (S.chat) closeChat(); S.member = null; S.cheersToday = null; S.cheerListFor = null; S.groupId = el.dataset.id; LS.set('group_' + S.store.uid, S.groupId); S.board = null; S.confirmLeave = false; S.groupForm = null; render(); refreshBoard(); break;
     case 'groupForm': S.groupForm = el.dataset.form || null; S.groupError = ''; render(); document.getElementById(S.groupForm === 'join' ? 'joinCode' : 'groupName')?.focus(); break;
     case 'invite': S.inviteSheet = true; render(); break;
@@ -4706,6 +5184,39 @@ document.addEventListener('click', async (e) => {
     case 'avSlot': S.avSlot = el.dataset.slot; render(); break;
     case 'readDoneClose': S.readDone = null; render(); break;
     case 'readAgain': S.readDone = null; startTimer('소리내어 읽기'); break;
+    case 'calMonth': S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + Number(el.dataset.d), 1); { const t = new Date(); S.calSel = ymKey(S.calMonth) === ymKey(t) ? ymd(t) : ymd(S.calMonth); } render(); loadCal(); break;
+    case 'calToday': { const t = new Date(); S.calMonth = new Date(t.getFullYear(), t.getMonth(), 1); S.calSel = ymd(t); render(); loadCal(); break; }
+    case 'calDay': S.calSel = el.dataset.key; render(); break;
+    case 'calGroup': S.groupId = el.dataset.id; LS.set('group_' + S.store.uid, S.groupId); S.board = null; S.calData = null; render(); loadCal(); loadCalHome(); break;
+    case 'calNew': if (!S.calData) { toast('일정을 불러온 뒤에 다시 눌러 주세요.'); break; } calOpenEdit(null, S.calSel); break;
+    case 'calOpen': { const ev = calFind(el.dataset.id); if (ev) calOpenEdit(ev); break; }
+    case 'calOpenHome': { const d = new Date(el.dataset.day + 'T00:00:00'); S.tab = 'cal'; S.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); S.calSel = el.dataset.day; render(); window.scrollTo(0, 0); loadCal(); break; }
+    case 'calClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.calEdit = null; render(); break;
+    case 'calWho': { calReadForm(); const E = S.calEdit; if (!E) break; const id = el.dataset.id; if (!id) E.who = []; else E.who = E.who.includes(id) ? E.who.filter((x) => x !== id) : [...E.who, id]; render(); break; }
+    case 'calDel': calReadForm(); S.calEdit.confirmDel = true; render(); break;
+    case 'calDelNo': S.calEdit.confirmDel = false; render(); break;
+    case 'calDelYes': calDelete(); break;
+    case 'calKeyMake': {
+      if (S.calData && S.calData.band && S.calData.band.on && !confirm('키를 새로 만들면 지금 Apps Script에 넣은 코드는 더 이상 일정을 보내지 못해요. 새 코드를 다시 붙여 넣어야 해요. 새로 만들까요?')) break;
+      try { await S.store.calKeyMake(calGid()); await loadCal(); toast('연결 키를 만들었어요. 코드를 복사해 Apps Script에 붙여 넣어 주세요.'); } catch (err) { toast(calErrorText(err)); }
+      break;
+    }
+    case 'calKeyDrop': {
+      if (!confirm('자동 연결을 모두 끊을까요? 밴드 축구 일정은 앱에 그대로 남고, 공유 캘린더에서 온 일정은 앱에서만 사라져요. 구글 캘린더에는 그대로 있어요.')) break;
+      try { await S.store.calKeyDrop(calGid()); await loadCal(); loadCalHome(); toast('자동 연결을 끊었어요.'); } catch (err) { toast(calErrorText(err)); }
+      break;
+    }
+    case 'calGcalDrop': {
+      if (!confirm('공유 캘린더 연결을 끊을까요? 캘린더에서 온 일정은 앱에서만 사라지고, 구글 캘린더에는 그대로 있어요.')) break;
+      try { await S.store.calGcalSet(calGid(), null); await loadCal(); loadCalHome(); toast('공유 캘린더 연결을 끊었어요.'); } catch (err) { toast(calErrorText(err)); }
+      break;
+    }
+    case 'calBandOpen': S.calBandOpen = !S.calBandOpen; render(); break;
+    case 'calScriptCopy': {
+      const k = S.calData && S.calData.band && S.calData.band.key; if (!k) break;
+      try { await navigator.clipboard.writeText(calScript(k)); toast('Apps Script 코드를 복사했어요.'); } catch (err) { toast('복사하지 못했어요. 브라우저에서 다시 시도해 주세요.'); }
+      break;
+    }
     case 'guguOpen': S.gugu = { view: 'home' }; render(); loadGugu(); if (!S.avatar) loadAvatar(); break;
     case 'guguClose': guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} S.gugu = null; render(); break;
     case 'guguHome': guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} if (S.gugu && S.gugu.p && !S.gugu.p.done && S.gugu.p.res.length) guguEndPractice(); S.gugu = { view: 'home' }; render(); break;
@@ -4794,6 +5305,7 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
+  if (e.target.id === 'calAllDay') { calReadForm(); if (S.calEdit) { S.calEdit.allDay = e.target.checked; render(); } return; }
   if (e.target.id === 'chatPhoto') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendChatPhoto(f); return; }
   if (e.target.id === 'pushInput') { if (e.target.checked) pushOn(); else pushOff(); return; }
   if (e.target.id === 'remindInput') {
@@ -4850,6 +5362,8 @@ document.addEventListener('submit', async (e) => {
     if (err) { S.sessions = S.sessions.filter((x) => x.id !== s.id); render(); toast(limitText(err)); return; }
     toast(s.bonus ? `${fmtKo(base)} 기록을 추가했어요. 보너스 +${fmtKo(s.bonus)}!` : `${fmtKo(s.sec)} 기록을 추가했어요.`);
   }
+  if (e.target.id === 'calForm') { calSubmit(); return; }
+  if (e.target.id === 'calGcalForm') { calGcalSave(); return; }
   if (e.target.id === 'memberForm') { memberSubmit(); return; }
   if (e.target.id === 'cheerForm') { sendCheer(); return; }
   if (e.target.id === 'chatForm') { sendChat(); return; }
