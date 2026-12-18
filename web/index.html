@@ -148,6 +148,8 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .fcal button .d { font-size: 14px; color: var(--fg); font-weight: 600; }
 .fcal button.sun .d { color: var(--danger); }
 .fcal button.sat .d { color: var(--tag1); }
+.fcal .wd.sun { color: var(--danger); }
+.fcal .wd.sat { color: var(--tag1); }
 .fcal button.sel { background: var(--accent-soft); border-color: var(--accent); }
 .fcal button .dots { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; max-width: 30px; }
 .fcal button .dots i { width: 6px; height: 6px; border-radius: 50%; display: block; }
@@ -3979,7 +3981,7 @@ function viewCal() {
   const D = S.calData && S.calData.gid === g.id ? S.calData : null;
   const m = S.calMonth, y = m.getFullYear(), mo = m.getMonth();
   const days = new Date(y, mo + 1, 0).getDate();
-  const lead = (new Date(y, mo, 1).getDay() + 6) % 7;
+  const lead = new Date(y, mo, 1).getDay(); // 일요일 시작
   const todayKey = ymd(new Date());
   const cells = [];
   const total = Math.ceil((lead + days) / 7) * 7;
@@ -4018,7 +4020,7 @@ function viewCal() {
       <div class="pnav"><button class="iconbtn" data-action="calMonth" data-d="-1" aria-label="지난달">${ICON.left}</button>
         <div class="mid"><div style="font-weight:700">${y}년 ${mo + 1}월</div>${ymKey(m) !== ymKey(new Date()) ? `<button class="btn small ghost" data-action="calToday" style="min-height:24px">오늘로</button>` : ''}</div>
         <button class="iconbtn" data-action="calMonth" data-d="1" aria-label="다음 달">${ICON.right}</button></div>
-      <div class="cal fcal">${['월', '화', '수', '목', '금', '토', '일'].map((w) => `<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>
+      <div class="cal fcal">${WEEKDAYS.map((w, i) => `<span class="wd${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</span>`).join('')}${cells.join('')}</div>
       ${S.calBusy && !D ? '<div class="eyebrow">불러오는 중…</div>' : ''}
       <button class="cal-handle" data-action="calExpand">한 달 전체 보기 <span aria-hidden="true">⌄</span></button>
     </div>
@@ -4272,7 +4274,7 @@ function viewCalRepeat(E) {
   const md = (k) => { const d = new Date(`${k}T00:00:00`); return `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`; };
   return `<div class="f">반복
       <select class="input" id="calRepeat">${Object.keys(REPEAT_LABEL).map((k) => `<option value="${k}" ${k === r ? 'selected' : ''}>${REPEAT_LABEL[k]}</option>`).join('')}</select></div>
-    ${r === 'weekly' || r === 'biweekly' ? `<div class="chips" aria-label="반복할 요일">${[1, 2, 3, 4, 5, 6, 0].map((w) => `<button type="button" class="chip" aria-pressed="${days.includes(w)}" data-action="calRepDay" data-w="${w}">${WEEKDAYS[w]}</button>`).join('')}</div>` : ''}
+    ${r === 'weekly' || r === 'biweekly' ? `<div class="chips" aria-label="반복할 요일">${[0, 1, 2, 3, 4, 5, 6].map((w) => `<button type="button" class="chip" aria-pressed="${days.includes(w)}" data-action="calRepDay" data-w="${w}">${WEEKDAYS[w]}</button>`).join('')}</div>` : ''}
     ${r !== 'none' ? `<label class="f" for="calUntil">언제까지<input class="input" type="date" id="calUntil" value="${esc(E.until || ymd(addDays(d0, 90)))}" max="${ymd(addDays(d0, 366))}"></label>
       <p class="eyebrow" style="margin:0" id="calRepeatInfo">${list.length > REPEAT_MAX ? `너무 많아요. 최대 ${REPEAT_MAX}번까지 만들 수 있으니 날짜를 당겨 주세요.` : list.length < 2 ? '반복할 날이 2번 이상이 되게 골라 주세요.' : `${list.length}번 만들어요 · ${md(list[0])} ~ ${md(list[list.length - 1])}`}</p>` : ''}`;
 }
