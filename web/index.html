@@ -163,6 +163,10 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .cw i, .cdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .cdot { margin-right: 4px; }
 .cw.all { color: var(--muted); }
+.ce.multi { border-left-color: transparent; background: var(--cbar) 0 0 / 5px 100% no-repeat border-box, var(--surface); }
+.hc-dots { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: middle; }
+.hc-dots i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.cal-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .cw.band { background: transparent; border: 1px solid var(--line); color: var(--muted); }
 .hc { gap: 8px; }
 .hc-row { display: flex; gap: 10px; align-items: baseline; text-align: left; border: 0; background: transparent; padding: 4px 0; font: inherit; color: inherit; width: 100%; cursor: pointer; }
@@ -3392,12 +3396,25 @@ function calTimeText(ev, day) {
 }
 function calMembers() { return (S.calData && S.calData.members) || []; }
 function calMemberName(id) { const m = calMembers().find((x) => x.id === id); return m ? m.name : '가족'; }
-function calWhoHTML(ev) {
-  const who = ev.who || [];
-  if (!who.length) return `<span class="cw all">가족 모두</span>`;
-  return who.map((id) => `<span class="cw"><i style="background:${avatarColor(id)}"></i>${esc(calMemberName(id))}</span>`).join('');
+// 사람별 고정 색: 그룹에 들어온 순서대로 겹치지 않게. 가족 모두는 회색, 사람 없는 축구는 초록.
+const CAL_COLORS = ['--tag2', '--tag4', '--tag5', '--tag7', '--tag1', '--tag6', '--tag8', '--tag3'];
+function calMemberColor(id, members) { const i = (members || calMembers()).findIndex((x) => x.id === id); return i < 0 ? 'var(--tag0)' : `var(${CAL_COLORS[i % CAL_COLORS.length]})`; }
+function calGiven(name) { const n = String(name || '').trim(); return /^[가-힣]{3}$/.test(n) ? n.slice(1) : n; }
+// 누구 일정인지: 정해 둔 사람, 없으면 공유 캘린더 일정은 제목에 든 이름으로 짐작 (예: "세령 봉독", "7시.도울레슨")
+function calWho(ev, members) {
+  if (ev.who && ev.who.length) return ev.who;
+  if (ev.source !== 'gcal') return [];
+  const t = ev.title || '';
+  return (members || calMembers()).filter((m) => { const g = calGiven(m.name); return g.length >= 2 && t.includes(g); }).map((m) => m.id);
 }
-function calEvColor(ev) { return ev.kind === 'soccer' ? 'var(--cal-soccer)' : (ev.who && ev.who.length === 1 ? avatarColor(ev.who[0]) : 'var(--accent)'); }
+function calWhoHTML(ev) {
+  const who = calWho(ev);
+  if (!who.length) return `<span class="cw all"><i style="background:var(--tag0)"></i>가족 모두</span>`;
+  return who.map((id) => `<span class="cw"><i style="background:${calMemberColor(id)}"></i>${esc(calMemberName(id))}</span>`).join('');
+}
+function calEvColors(ev, members) { const who = calWho(ev, members); return who.length ? who.map((id) => calMemberColor(id, members)) : [ev.kind === 'soccer' ? 'var(--cal-soccer)' : 'var(--tag0)']; }
+function calEvColor(ev) { return calEvColors(ev)[0]; }
+function calFiltered(list) { const f = S.calWhoFilter; if (!f) return list || []; return (list || []).filter((ev) => { const w = calWho(ev); return !w.length || w.includes(f); }); }
 function calEventsOn(day, list) { return (list || []).filter((ev) => calOn(ev, day)).sort((a, b) => (b.allDay - a.allDay) || (new Date(a.start) - new Date(b.start))); }
 
 // 체험 모드: 이 기기에만
@@ -3458,7 +3475,7 @@ function viewHomeCal() {
   const nameOf = (id) => (members.find((x) => x.id === id) || {}).name || '가족';
   const row = (ev, day) => `<button class="hc-row" data-action="calOpenHome" data-id="${esc(ev.id)}" data-day="${ymd(day)}">
       <span class="hc-time num">${esc(calTimeText(ev, day))}</span>
-      <span class="hc-t">${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}${ev.place ? `<span class="eyebrow"> · ${esc(ev.place)}</span>` : ''}${ev.who && ev.who.length ? `<span class="eyebrow"> · ${ev.who.map((id) => esc(nameOf(id))).join(', ')}</span>` : ''}</span>
+      <span class="hc-t"><span class="hc-dots" aria-hidden="true">${calEvColors(ev, members).map((c) => `<i style="background:${c}"></i>`).join('')}</span>${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}${ev.place ? `<span class="eyebrow"> · ${esc(ev.place)}</span>` : ''}${calWho(ev, members).length ? `<span class="eyebrow"> · ${calWho(ev, members).map((id) => esc(nameOf(id))).join(', ')}</span>` : ''}</span>
     </button>`;
   const t = calEventsOn(today, H.events), n = calEventsOn(tmr, H.events);
   const wearOf = (ev) => { const l = (ev.note || '').split('\n').find((x) => x.includes('👕')); return l ? l.replace(/^.*?👕\s*/, '').replace(/^복장\s*:\s*/, '').trim() : ''; };
@@ -3489,24 +3506,24 @@ function viewCal() {
   for (let k = 0; k < lead; k++) cells.push('<span class="blank"></span>');
   for (let d = 1; d <= days; d++) {
     const day = new Date(y, mo, d), key = ymd(day);
-    const evs = D ? calEventsOn(day, D.events) : [];
-    const dots = evs.slice(0, 4).map((ev) => `<i style="background:${calEvColor(ev)}"></i>`).join('');
+    const evs = D ? calEventsOn(day, calFiltered(D.events)) : [];
+    const dots = [...new Set(evs.flatMap((ev) => calEvColors(ev)))].slice(0, 4).map((c) => `<i style="background:${c}"></i>`).join('');
     const ball = evs.some((ev) => ev.kind === 'soccer');
     cells.push(`<button class="${key === todayKey ? 'today' : ''}${key === S.calSel ? ' sel' : ''}${day.getDay() === 0 ? ' sun' : day.getDay() === 6 ? ' sat' : ''}" data-action="calDay" data-key="${key}" aria-label="${mo + 1}월 ${d}일 일정 ${evs.length}개" aria-pressed="${key === S.calSel}"><span class="d">${d}</span>${ball ? '<span class="ball" aria-hidden="true">⚽</span>' : ''}<span class="dots">${dots}</span></button>`);
   }
   const sel = new Date(S.calSel + 'T00:00:00');
-  const list = D ? calEventsOn(sel, D.events) : [];
+  const list = D ? calEventsOn(sel, calFiltered(D.events)) : [];
   const upFrom = sel.getTime() + 86400000, upTo = upFrom + 7 * 86400000;
-  const upcoming = D ? D.events.filter((ev) => { const t = new Date(ev.start).getTime(); return t >= upFrom && t < upTo; }).sort((a, b) => new Date(a.start) - new Date(b.start)).slice(0, 12) : [];
+  const upcoming = D ? calFiltered(D.events).filter((ev) => { const t = new Date(ev.start).getTime(); return t >= upFrom && t < upTo; }).sort((a, b) => new Date(a.start) - new Date(b.start)).slice(0, 12) : [];
   const upRow = (ev) => { const d = new Date(ev.start); return `<button class="hc-row up-row" data-action="calOpen" data-id="${esc(ev.id)}">
       <span class="hc-time num">${d.getMonth() + 1}/${d.getDate()} ${WEEKDAYS[d.getDay()]}</span>
-      <span class="hc-t">${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}<span class="eyebrow"> · ${esc(calTimeText(ev, dayStart(d)))}</span></span></button>`; };
-  const evCard = (ev, day) => `<button class="card ce" data-action="calOpen" data-id="${esc(ev.id)}" style="--c:${calEvColor(ev)}">
+      <span class="hc-t"><span class="hc-dots" aria-hidden="true">${calEvColors(ev).map((c) => `<i style="background:${c}"></i>`).join('')}</span>${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}<span class="eyebrow"> · ${esc(calTimeText(ev, dayStart(d)))}</span></span></button>`; };
+  const evCard = (ev, day) => { const cs = calEvColors(ev); const bar = cs.length > 1 ? `linear-gradient(${cs.map((c, i) => `${c} ${i * 100 / cs.length}% ${(i + 1) * 100 / cs.length}%`).join(',')})` : cs[0]; return `<button class="card ce${cs.length > 1 ? ' multi' : ''}" data-action="calOpen" data-id="${esc(ev.id)}" style="--c:${cs[0]};--cbar:${bar}">
       <div class="between" style="align-items:flex-start"><div style="font-weight:700;text-align:left">${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}</div><span class="num ce-time">${esc(calTimeText(ev, day))}</span></div>
       ${ev.place ? `<div class="ce-line">📍 ${esc(ev.place)}</div>` : ''}
       ${ev.note ? `<div class="ce-line ce-note">${ev.kind === 'soccer' ? '' : '📝 '}${esc(ev.note)}</div>` : ''}
       <div class="ce-who">${calWhoHTML(ev)}${ev.source === 'band' ? '<span class="cw band">밴드</span>' : ''}</div>
-    </button>`;
+    </button>`; };
   const band = D && !local ? viewCalBand(D) : '';
   return `<div class="screen cal-screen">
     <div class="between">
@@ -3514,6 +3531,7 @@ function viewCal() {
       <button class="btn primary small" data-action="calNew" style="min-height:40px">${ICON.plus}<span>일정</span></button>
     </div>
     ${!local && (S.groups || []).length > 1 ? `<div class="chips" aria-label="그룹 고르기">${S.groups.map((x) => `<button class="chip" aria-pressed="${x.id === g.id}" data-action="calGroup" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
+    ${D && D.members && D.members.length > 1 ? `<div class="chips cal-filter" aria-label="누구 일정 볼까요"><button class="chip" aria-pressed="${!S.calWhoFilter}" data-action="calFilter" data-id="">모두</button>${D.members.map((mm) => `<button class="chip" aria-pressed="${S.calWhoFilter === mm.id}" data-action="calFilter" data-id="${mm.id}"><i class="cdot" style="background:${calMemberColor(mm.id, D.members)}"></i>${esc(calGiven(mm.name) || mm.name)}</button>`).join('')}</div>` : ''}
     <div class="card" style="gap:10px;padding:14px">
       <div class="pnav"><button class="iconbtn" data-action="calMonth" data-d="-1" aria-label="지난달">${ICON.left}</button>
         <div class="mid"><div style="font-weight:700">${y}년 ${mo + 1}월</div>${ymKey(m) !== ymKey(new Date()) ? `<button class="btn small ghost" data-action="calToday" style="min-height:24px">오늘로</button>` : ''}</div>
@@ -3719,7 +3737,7 @@ function viewCalEdit() {
       <label class="f" for="calPlace">어디서 (선택)<input class="input" id="calPlace" ${lock ? 'disabled' : ''} maxlength="120" autocomplete="off" value="${esc(E.place || '')}"></label>
       <label class="f" for="calNote">준비물·메모 (선택)<textarea class="input" id="calNote" ${lock ? 'disabled' : ''} maxlength="400" rows="3" style="padding:10px 12px;min-height:72px">${esc(E.note || '')}</textarea></label>
       <div class="f">${band ? '누가 가나요' : '누구 일정인가요'}
-        <div class="chips"><button type="button" class="chip" aria-pressed="${!E.who.length}" data-action="calWho" data-id="">가족 모두</button>${members.map((mm) => `<button type="button" class="chip" aria-pressed="${E.who.includes(mm.id)}" data-action="calWho" data-id="${mm.id}"><i class="cdot" style="background:${avatarColor(mm.id)}"></i>${esc(mm.name)}</button>`).join('')}</div></div>
+        <div class="chips"><button type="button" class="chip" aria-pressed="${!E.who.length}" data-action="calWho" data-id="">가족 모두</button>${members.map((mm) => `<button type="button" class="chip" aria-pressed="${E.who.includes(mm.id)}" data-action="calWho" data-id="${mm.id}"><i class="cdot" style="background:${calMemberColor(mm.id)}"></i>${esc(mm.name)}</button>`).join('')}</div></div>
       ${E.error ? `<p class="err" role="alert" style="margin:0">${esc(E.error)}</p>` : ''}
       ${gcalOn && !lock ? '<p class="eyebrow" style="margin:0">저장하면 5분 안에 가족 공유 캘린더에도 반영돼요.</p>' : ''}
     </form>
@@ -3743,7 +3761,7 @@ function calOpenEdit(ev, day) {
   } else {
     const s = new Date(ev.start), e = ev.end ? new Date(ev.end) : null;
     S.calEdit = { id: ev.id, title: ev.title, date: ymd(s), allDay: ev.allDay, startTime: fmtHmClock(s), endTime: e && !ev.allDay ? fmtHmClock(e) : '',
-      endDate: e && ev.allDay && ymd(e) !== ymd(s) ? ymd(e) : '', place: ev.place || '', note: ev.note || '', who: [...(ev.who || [])], source: ev.source, recurring: !!ev.recurring };
+      endDate: e && ev.allDay && ymd(e) !== ymd(s) ? ymd(e) : '', place: ev.place || '', note: ev.note || '', who: [...calWho(ev)], source: ev.source, recurring: !!ev.recurring };
   }
   render();
   setTimeout(() => { const el = document.getElementById('calTitle'); if (el && !S.calEdit.id) el.focus(); }, 30);
@@ -5204,6 +5222,7 @@ document.addEventListener('click', async (e) => {
     case 'calOpen': { const ev = calFind(el.dataset.id); if (ev) calOpenEdit(ev); break; }
     case 'calOpenHome': { const d = new Date(el.dataset.day + 'T00:00:00'); S.tab = 'cal'; S.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); S.calSel = el.dataset.day; render(); window.scrollTo(0, 0); loadCal(); break; }
     case 'calClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.calEdit = null; render(); break;
+    case 'calFilter': S.calWhoFilter = el.dataset.id || null; render(); break;
     case 'calWho': { calReadForm(); const E = S.calEdit; if (!E) break; const id = el.dataset.id; if (!id) E.who = []; else E.who = E.who.includes(id) ? E.who.filter((x) => x !== id) : [...E.who, id]; render(); break; }
     case 'calDel': calReadForm(); S.calEdit.confirmDel = true; render(); break;
     case 'calDelNo': S.calEdit.confirmDel = false; render(); break;
