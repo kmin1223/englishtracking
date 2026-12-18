@@ -763,6 +763,24 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .cs-row { padding: 8px 0; border-bottom: 1px solid var(--border, rgba(0,0,0,.08)); }
 .cs-row .hc-time { min-width: 76px; }
+.qt-home .qt-ref { font-size: 18px; font-weight: 700; margin-top: 6px; }
+.qt-home .qt-title { margin-top: 2px; }
+.qt-home .qt-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.qt-sheet .cal-sheet-body { gap: 14px; }
+.qt-day { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qt-ref-big { font-size: 26px; font-weight: 800; line-height: 1.25; }
+.qt-title-big { font-size: 19px; font-weight: 600; line-height: 1.4; }
+.qt-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.qt-steps li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: start; }
+.qt-steps .qt-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--accent-soft, rgba(0,0,0,.06)); }
+.qt-steps .qt-h { font-weight: 700; font-size: 17px; }
+.qt-steps .qt-p { line-height: 1.55; }
+.qt-big .qt-ref-big { font-size: 34px; }
+.qt-big .qt-title-big { font-size: 24px; }
+.qt-big .qt-steps .qt-h { font-size: 22px; }
+.qt-big .qt-steps .qt-p, .qt-big .qt-q { font-size: 20px; }
+.qt-q { font-size: 17px; line-height: 1.5; margin: 4px 0 0; }
+.qt-note textarea { width: 100%; min-height: 84px; resize: vertical; font: inherit; }
 .install-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; line-height: 1.5; }
 </style>
 
@@ -931,6 +949,8 @@ class LocalStore {
   async calSave(gid, ev) { return localCal('save', ev); }
   async calDelete(id) { return localCal('delete', { id }); }
   async calSearch(gid, q) { return localCal('search', { q }); }
+  async qtNoteGet(gid, day) { const m = LS.get('qtn', {}); return m[day] || { day, body: '' }; }
+  async qtNoteSet(gid, day, body) { const m = LS.get('qtn', {}); m[day] = { day, body: String(body || '').trim().slice(0, 1000), at: new Date().toISOString(), by: '나' }; const ks = Object.keys(m).sort().reverse(); ks.slice(60).forEach((k) => delete m[k]); LS.set('qtn', m); return m[day]; }
   async calSeriesCreate(gid, ev, starts, durSec) { const sid = uuid(); starts.forEach((st) => localCal('save', { ...ev, id: null, start: st, end: durSec == null ? null : new Date(new Date(st).getTime() + durSec * 1000).toISOString(), series: sid })); return { series: sid, count: starts.length }; }
   async calSeriesUpdate(id, ev) { return localCal('seriesUpdate', { id, ev }); }
   async calSeriesDelete(id) { return localCal('seriesDelete', { id }); }
@@ -1018,6 +1038,9 @@ class SupaStore {
   async calSeriesUpdate(id, ev) { const { data, error } = await this.db.rpc('cal_series_update', { p_id: id, p_title: ev.title, p_start: ev.start, p_end: ev.end, p_all_day: ev.allDay, p_place: ev.place, p_note: ev.note, p_who: ev.who }); if (error) throw error; return data; }
   async calSeriesDelete(id) { const { data, error } = await this.db.rpc('cal_series_delete', { p_id: id }); if (error) throw error; return data; }
   async calAlertStatus() { const { data, error } = await this.db.rpc('cal_alert_status'); if (error) throw error; return data; }
+  async qtInfo(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day } }); if (error) throw error; return data; }
+  async qtNoteGet(gid, day) { const { data, error } = await this.db.rpc('qt_note_get', { p_group: gid, p_day: day }); if (error) throw error; return data; }
+  async qtNoteSet(gid, day, body) { const { data, error } = await this.db.rpc('qt_note_set', { p_group: gid, p_day: day, p_body: body }); if (error) throw error; return data; }
   async calKeyMake(gid) { const { data, error } = await this.db.rpc('cal_key_make', { p_group: gid }); if (error) throw error; return data; }
   async calKeyDrop(gid) { const { error } = await this.db.rpc('cal_key_drop', { p_group: gid }); if (error) throw error; }
   async calGcalSet(gid, cal) { const { error } = await this.db.rpc('cal_gcal_set', { p_group: gid, p_cal: cal }); if (error) throw error; }
@@ -3278,6 +3301,7 @@ function render() {
     if (S.readDone) html += viewReadDone();
     if (S.gugu) html += viewGugu();
     if (S.game) html += viewGame();
+    if (S.qt) html += viewQT();
     if (S.calEdit && S.tab === 'cal') html += viewCalEdit();
     else if (S.calSearch && S.tab === 'cal') html += viewCalSearch();
   }
@@ -3286,7 +3310,7 @@ function render() {
   if (calTop) { const nb = document.querySelector('.cal-sheet-body'); if (nb) nb.scrollTop = calTop; }
   if (document.getElementById('avLive')) av3MountLive();
   if (S.tab === 'cal' && S.screen === 'app') calCompactCheck();
-  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu || (S.calEdit && S.tab === 'cal') ? 'hidden' : '';
+  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu || (S.calEdit && S.tab === 'cal') || S.qt ? 'hidden' : '';
 }
 
 function viewLogin() {
@@ -3390,6 +3414,7 @@ function viewHome() {
     ${start}
     ${viewInstallHint()}
     ${viewHomeCal()}
+    ${viewHomeQT()}
 
     <div class="card h-month">
       <div class="between" style="align-items:baseline">
@@ -3609,6 +3634,96 @@ function viewInstallHint() {
     </div>`;
   return '';
 }
+// ── 오늘의 큐티 (성서유니온 매일성경 초등 고학년) ──
+// 본문과 해설은 앱에 저장하지 않아요. 제목과 본문 위치만 받아 보여 주고, 읽기는 성서유니온 페이지로 안내해요.
+const QT_SRC = 'https://sum.su.or.kr:8888/bible/today';
+const qtToday = () => ymd(new Date());
+function qtCacheGet(day) { const c = LS.get('qt', {})[day]; return c && c.ok && Date.now() - (c.got || 0) < 7 * 86400000 ? c : null; }
+function qtCachePut(day, v) { const m = LS.get('qt', {}); m[day] = { ...v, got: Date.now() }; Object.keys(m).sort().reverse().slice(10).forEach((k) => delete m[k]); LS.set('qt', m); }
+let qtLoading = {};
+async function qtLoad(day) {
+  if (qtCacheGet(day) || qtLoading[day] || !S.store || !S.store.qtInfo) return;
+  qtLoading[day] = true;
+  try {
+    const v = await S.store.qtInfo(day);
+    if (v && v.ok && (v.title || v.ref)) qtCachePut(day, { ok: true, title: String(v.title || '').slice(0, 80), ref: String(v.ref || '').slice(0, 40) });
+    else qtLoading[day] = 'fail';
+  } catch (e) { qtLoading[day] = 'fail'; }
+  if (qtLoading[day] === true) delete qtLoading[day];
+  if (S.screen === 'app' && !typing() && (S.qt || S.tab === 'home')) render();
+}
+function qtDayLabel(day) { const d = new Date(`${day}T00:00:00`); const t = qtToday(); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}요일${day === t ? ' · 오늘' : ''}`; }
+function viewHomeQT() {
+  if (LS.get('qtOff', false)) return '';
+  const day = qtToday(); const c = qtCacheGet(day);
+  if (!c) setTimeout(() => qtLoad(day), 0);
+  return `<div class="card qt-home">
+    <div class="between"><div style="font-weight:700">📖 오늘의 큐티</div><span class="eyebrow">매일성경 초등 고학년</span></div>
+    ${c ? `<div class="qt-ref">${esc(c.ref || '')}</div>${c.title ? `<div class="qt-title eyebrow" style="font-size:15px">${esc(c.title)}</div>` : ''}`
+        : `<div class="eyebrow" style="margin-top:6px">${qtLoading[day] === 'fail' || !(S.store && S.store.qtInfo) ? '오늘 본문은 성서유니온 페이지에서 볼 수 있어요.' : '오늘 본문을 불러오는 중이에요…'}</div>`}
+    <div class="qt-btns">
+      <button class="btn small primary" data-action="qtOpen">가정 예배로 보기</button>
+      <a class="btn small ghost" href="${QT_SRC}" target="_blank" rel="noopener">성서유니온에서 읽기 ↗</a>
+    </div></div>`;
+}
+async function qtOpen(day) {
+  day = day || qtToday();
+  S.qt = { day, note: null, draft: null, dirty: false, saving: false, noteErr: '' };
+  render();
+  qtLoad(day);
+  try {
+    const n = await S.store.qtNoteGet(calGid(), day);
+    if (!S.qt || S.qt.day !== day) return;
+    S.qt.note = n || { day, body: '' };
+  } catch (e) { if (S.qt && S.qt.day === day) { S.qt.note = { day, body: '' }; S.qt.noteErr = '가족 메모를 불러오지 못했어요.'; } }
+  if (S.qt && !typing()) render();
+}
+function qtReadNote() { const el = document.getElementById('qtNote'); if (el && S.qt) S.qt.draft = el.value; }
+async function qtNoteSave() {
+  const Q = S.qt; if (!Q || Q.saving) return; qtReadNote();
+  const body = String(Q.draft ?? (Q.note && Q.note.body) ?? '').trim();
+  if ([...body].length > 1000) { toast('메모는 1000자까지 쓸 수 있어요.'); return; }
+  Q.saving = true; render();
+  try { const n = await S.store.qtNoteSet(calGid(), Q.day, body); if (S.qt === Q) { Q.note = n || { day: Q.day, body }; Q.draft = null; Q.dirty = false; Q.noteErr = ''; } toast('가족 메모를 남겼어요.'); }
+  catch (e) { toast('메모를 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.'); }
+  if (S.qt === Q) { Q.saving = false; render(); }
+}
+function viewQT() {
+  const Q = S.qt; const c = qtCacheGet(Q.day); const big = LS.get('qtBig', false);
+  const n = Q.note; const val = Q.draft ?? (n && n.body) ?? '';
+  const t = n && n.at ? new Date(n.at) : null;
+  const who = n && n.body && t ? `${esc(n.by || '가족')}님이 ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}에 남겼어요` : '';
+  const isToday = Q.day === qtToday();
+  return `<div class="modal cal-modal" role="dialog" aria-modal="true" aria-labelledby="qtTitle" data-action="qtClose"><div class="modal-card cal-sheet qt-sheet${big ? ' qt-big' : ''}" data-stop="1">
+    <div class="cal-sheet-head"><h2 id="qtTitle">가정 예배</h2>
+      <div class="row" style="gap:6px"><button type="button" class="btn small ghost" data-action="qtBig" aria-pressed="${big}">${big ? '글자 보통' : '글자 크게'}</button>
+      <button type="button" class="cal-sheet-x" data-action="qtClose" aria-label="닫기">${ICON.close}</button></div></div>
+    <div class="cal-sheet-body">
+      <div class="qt-day"><button type="button" class="iconbtn" data-action="qtDay" data-n="-1" aria-label="전날">‹</button>
+        <div class="eyebrow" style="font-size:15px;text-align:center">${qtDayLabel(Q.day)}<br>매일성경 초등 고학년</div>
+        <button type="button" class="iconbtn" data-action="qtDay" data-n="1" aria-label="다음날" ${Q.day >= qtToday() ? 'disabled' : ''}>›</button></div>
+      <div>${c ? `<div class="qt-ref-big">${esc(c.ref || '')}</div>${c.title ? `<div class="qt-title-big">${esc(c.title)}</div>` : ''}`
+        : `<div class="eyebrow">${qtLoading[Q.day] === true ? '본문 위치를 불러오는 중이에요…' : '본문 위치를 불러오지 못했어요. 아래 링크에서 확인해 주세요.'}</div>`}</div>
+      <ol class="qt-steps">
+        <li><span class="qt-n">1</span><div><div class="qt-h">찬양</div><div class="qt-p">함께 찬양 한 곡으로 마음을 모아요.</div></div></li>
+        <li><span class="qt-n">2</span><div><div class="qt-h">말씀 읽기</div><div class="qt-p">돌아가며 한 절씩 소리 내어 읽어요.${isToday ? '' : ' 성서유니온 페이지에서 이 날짜를 골라 주세요.'}</div>
+          <a class="btn small" style="margin-top:8px" href="${QT_SRC}" target="_blank" rel="noopener">성서유니온에서 본문과 해설 보기 ↗</a></div></li>
+        <li><span class="qt-n">3</span><div><div class="qt-h">생각 나누기</div>
+          <p class="qt-q">• 오늘 말씀에서 하나님은 어떤 분이세요?</p>
+          <p class="qt-q">• 오늘 말씀이 나에게 하라고 하시는 건 뭘까요?</p>
+          <p class="qt-q">• 이번 주에 한 가지 해 볼 일은?</p></div></li>
+        <li><span class="qt-n">4</span><div><div class="qt-h">기도</div><div class="qt-p">나눈 이야기를 떠올리며 한 사람씩 짧게 기도해요.</div></div></li>
+      </ol>
+      <div class="qt-note">
+        <label class="f" for="qtNote"><span style="font-weight:700">가족 나눔 메모</span>
+          <textarea class="input" id="qtNote" maxlength="1000" placeholder="오늘 나눈 이야기나 기도 제목을 짧게 남겨요">${esc(val)}</textarea></label>
+        <div class="between" style="margin-top:6px"><span class="eyebrow">${Q.noteErr ? esc(Q.noteErr) : (n === null ? '메모를 불러오는 중…' : who || (calGid() === 'local' ? '이 기기에만 저장돼요' : '가족 모두가 함께 봐요'))}</span>
+          <span class="row" style="gap:8px"><span class="eyebrow num" id="qtNoteCount">${[...val].length}/1000</span>
+          <button type="button" class="btn small primary" id="qtNoteSaveBtn" data-action="qtNoteSave" ${Q.saving || !Q.dirty || n === null ? 'disabled' : ''}>${Q.saving ? '저장 중…' : '저장'}</button></span></div>
+      </div>
+    </div></div></div>`;
+}
+
 function viewHomeCal() {
   const H = S.calHome; if (!H || !H.events) return '';
   const today = dayStart(new Date()), tmr = new Date(today.getTime() + 86400000);
@@ -5526,6 +5641,11 @@ document.addEventListener('click', async (e) => {
     case 'calDelSeries': calDelete(true); break;
     case 'calScope': calReadForm(); if (S.calEdit) { S.calEdit.scope = el.dataset.v; render(); } break;
     case 'calRepDay': { calReadForm(); const E = S.calEdit; if (!E) break; const w = +el.dataset.w; const cur = E.repDays && E.repDays.length ? E.repDays : [new Date(`${E.date}T00:00:00`).getDay()]; const nx = cur.includes(w) ? cur.filter((x) => x !== w) : [...cur, w]; E.repDays = nx.length ? nx : cur; render(); break; }
+    case 'qtOpen': qtOpen(el.dataset.day || null); break;
+    case 'qtClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; qtReadNote(); if (S.qt && S.qt.dirty && !confirm('저장하지 않은 메모가 있어요. 그냥 닫을까요?')) break; S.qt = null; render(); break;
+    case 'qtDay': { if (!S.qt) break; qtReadNote(); if (S.qt.dirty && !confirm('저장하지 않은 메모가 있어요. 다른 날로 갈까요?')) break; const d = new Date(`${S.qt.day}T00:00:00`); d.setDate(d.getDate() + (+el.dataset.n || 0)); qtOpen(ymd(d)); break; }
+    case 'qtBig': LS.set('qtBig', !LS.get('qtBig', false)); qtReadNote(); render(); break;
+    case 'qtNoteSave': qtNoteSave(); break;
     case 'calSearchOpen': S.calSearch = { q: '', res: null }; render(); setTimeout(() => { const i = document.getElementById('calSearchInput'); if (i) i.focus(); }, 30); break;
     case 'calSearchClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.calSearch = null; render(); break;
     case 'calSearchGo': { const k = el.dataset.day; const d = new Date(`${k}T00:00:00`); S.calSearch = null; S.calSel = k; const moved = ymKey(d) !== ymKey(S.calMonth); S.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); render(); if (moved) loadCal(); window.scrollTo(0, 0); break; }
@@ -5636,6 +5756,7 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('input', (e) => {
   if (e.target.id === 'calSearchInput' && S.calSearch) { S.calSearch.q = e.target.value; calSearchRun(); return; }
+  if (e.target.id === 'qtNote' && S.qt) { S.qt.draft = e.target.value; S.qt.dirty = true; const b = document.getElementById('qtNoteSaveBtn'); if (b) b.disabled = false; const c = document.getElementById('qtNoteCount'); if (c) c.textContent = `${[...e.target.value].length}/1000`; return; }
   if (e.target.id === 'statusInput') { const el = document.getElementById('statusCount'); if (el) el.textContent = `${[...e.target.value].length}/${STATUS_MAX}`; }
   if (e.target.id === 'cheerMsg') { const el = document.getElementById('cheerCount'); if (el) el.textContent = `${[...e.target.value].length}/${MSG_MAX}`; }
 });
