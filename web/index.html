@@ -956,7 +956,7 @@ class SupaStore {
     // select('*'): 아직 실행하지 않은 SQL 파일이 있어 없는 열이 있어도 실패하지 않게
     const { data, error } = await this.db.from('profiles').select('*').eq('id', this.uid).maybeSingle();
     if (error || !data) return { name: fallback, wakeLock: true, startedOn: null, notifyStudy: true, status: '' };
-    return { name: data.display_name || fallback, wakeLock: data.wake_lock !== false, startedOn: data.started_on || null, notifyStudy: data.notify_study !== false, status: data.status_message || '', remindHour: 'remind_hour' in data ? data.remind_hour : undefined, chatNotify: 'chat_notify' in data ? data.chat_notify : undefined };
+    return { name: data.display_name || fallback, wakeLock: data.wake_lock !== false, startedOn: data.started_on || null, notifyStudy: data.notify_study !== false, status: data.status_message || '', remindHour: 'remind_hour' in data ? data.remind_hour : undefined, chatNotify: 'chat_notify' in data ? data.chat_notify : undefined, calAlert: 'cal_alert' in data ? data.cal_alert !== false : undefined, calBrief: 'cal_brief' in data ? data.cal_brief !== false : undefined };
   }
   async saveProfile(p) {
     const row = { id: this.uid };
@@ -967,6 +967,8 @@ class SupaStore {
     if ('status' in p) row.status_message = p.status || null;
     if ('remindHour' in p) row.remind_hour = p.remindHour;
     if ('chatNotify' in p) row.chat_notify = p.chatNotify;
+    if ('calAlert' in p) row.cal_alert = p.calAlert;
+    if ('calBrief' in p) row.cal_brief = p.calBrief;
     const { error } = await this.db.from('profiles').upsert(row);
     if (error) throw error;
   }
@@ -1383,7 +1385,7 @@ async function loadData() {
     const code = new URLSearchParams(location.search).get('join');
     if (code) LS.set('pendingJoin', code.replace(/[^0-9a-z]/gi, '').toUpperCase().slice(0, 12));
     const tab = new URLSearchParams(location.search).get('tab');
-    if (tab === 'group') LS.set('openTab', 'group');
+    if (tab === 'group' || tab === 'cal') LS.set('openTab', tab);
     if (new URLSearchParams(location.search).get('chat')) LS.set('openChat', true);
     if (code || tab) history.replaceState(null, '', location.pathname);
   } catch (e) {}
@@ -4623,11 +4625,18 @@ function viewNotifyCard() {
   let ctl;
   if (st === 'unsupported') ctl = `<p class="notice" style="margin:0">${ICON.info}<span>${ios ? '아이폰은 Safari에서 공유 › 홈 화면에 추가한 뒤, 홈 화면 아이콘으로 열어야 알림을 받을 수 있어요.' : '이 브라우저는 알림을 지원하지 않아요. 최신 Chrome으로 열어 주세요.'}</span></p>`;
   else if (st === 'denied') ctl = `<p class="notice" style="margin:0">${ICON.info}<span>알림이 차단돼 있어요. 브라우저(또는 폰) 설정 › 사이트 설정 › 알림에서 이 사이트를 허용해 주세요.</span></p>`;
-  else ctl = `<label class="switch" for="pushInput"><span><span style="font-weight:600;display:block">이 기기로 알림 받기</span><span class="eyebrow">응원을 받거나 그룹 멤버가 공부를 시작하면 알려줘요</span></span>
+  else ctl = `<label class="switch" for="pushInput"><span><span style="font-weight:600;display:block">이 기기로 알림 받기</span><span class="eyebrow">가족 일정, 응원, 그룹 멤버의 공부 시작을 알려줘요</span></span>
       <input type="checkbox" id="pushInput" ${st === 'on' ? 'checked' : ''} ${st === 'busy' || st === 'unknown' ? 'disabled' : ''}></label>`;
+  const calOff = S.profile.calAlert === undefined;
+  const cal = `<label class="switch" for="calAlertInput"><span><span style="font-weight:600;display:block">가족 일정 알림</span><span class="eyebrow">내 일정 1시간 전, 축구 전날 밤 9시에 시간·장소·복장을 알려줘요. 사람을 안 고른 '가족 모두' 일정은 아침 요약에만 나와요</span></span>
+      <input type="checkbox" id="calAlertInput" ${S.profile.calAlert !== false ? 'checked' : ''} ${calOff ? 'disabled' : ''}></label>
+    <label class="switch" for="calBriefInput"><span><span style="font-weight:600;display:block">아침 7시 오늘 일정 요약</span><span class="eyebrow">오늘 가족 일정이 있는 날만 한 번 보내요</span></span>
+      <input type="checkbox" id="calBriefInput" ${S.profile.calBrief !== false ? 'checked' : ''} ${calOff ? 'disabled' : ''}></label>
+    ${st === 'on' && !calOff ? `<button class="btn small ghost" data-action="calTestPush" style="align-self:flex-start">${ICON.bell || ''}<span>이 기기로 시험 알림 보내기</span></button>` : ''}`;
   return `<div class="card">
     <span style="font-weight:600">알림</span>
     ${ctl}
+    ${cal}
     <label class="f" for="remindInput"><span><span style="font-weight:600;display:block;color:var(--fg);font-size:15px">저녁 공부 알림</span><span class="eyebrow">그 시각까지 오늘 공부 기록이 없으면 "오늘 영어 공부를 아직 안 했어요" 알림을 보내요</span></span>
       <select class="input" id="remindInput" ${S.profile.remindHour === undefined ? 'disabled' : ''}>
         <option value="">끄기</option>
@@ -5283,6 +5292,15 @@ document.addEventListener('click', async (e) => {
     case 'readDoneClose': S.readDone = null; render(); break;
     case 'readAgain': S.readDone = null; startTimer('소리내어 읽기'); break;
     case 'calMonth': calShiftMonth(Number(el.dataset.d)); break;
+    case 'calTestPush': {
+      el.disabled = true;
+      try {
+        const { data, error } = await S.store.db.functions.invoke('notify', { body: { type: 'cal_test' } });
+        if (error) throw error;
+        toast(data && data.sent ? '시험 알림을 보냈어요. 몇 초 안에 와요.' : '이 기기에 알림이 꺼져 있어요. 위의 "이 기기로 알림 받기"를 켜 주세요.');
+      } catch (err) { toast('시험 알림을 보내지 못했어요. 잠시 후 다시 시도해 주세요.'); }
+      el.disabled = false; break;
+    }
     case 'calExpand': window.scrollTo({ top: 0, behavior: 'smooth' }); break;
     case 'calToday': { const t = new Date(); S.calMonth = new Date(t.getFullYear(), t.getMonth(), 1); S.calSel = ymd(t); render(); loadCal(); break; }
     case 'calDay': { if (Date.now() - calSwipedAt < 450) break; const k = el.dataset.key, n = new Date(k + 'T00:00:00'); S.calSel = k; if (ymKey(n) !== ymKey(S.calMonth)) { S.calMonth = new Date(n.getFullYear(), n.getMonth(), 1); render(); loadCal(); } else render(); break; }
@@ -5416,6 +5434,14 @@ document.addEventListener('change', async (e) => {
       await S.store.saveProfile({ remindHour: v });
       toast(v === null ? '저녁 공부 알림을 껐어요.' : `매일 오후 ${v - 12}시에 오늘 기록이 없으면 알려드릴게요.${S.push === 'on' ? '' : ' 위의 "이 기기로 알림 받기"도 켜 주세요.'}`);
     } catch (err) { S.profile.remindHour = before; render(); toast('설정을 저장하지 못했어요. (reminder.sql 실행 필요)'); }
+    return;
+  }
+  if (e.target.id === 'calAlertInput' || e.target.id === 'calBriefInput') {
+    const k = e.target.id === 'calAlertInput' ? 'calAlert' : 'calBrief', v = e.target.checked; S.profile[k] = v;
+    try {
+      await S.store.saveProfile({ [k]: v });
+      toast((k === 'calAlert' ? (v ? '가족 일정 알림을 받을게요.' : '가족 일정 알림을 껐어요.') : (v ? '아침 7시에 오늘 일정을 알려드릴게요.' : '아침 요약을 껐어요.')) + (v && S.push !== 'on' ? ' 위의 "이 기기로 알림 받기"도 켜 주세요.' : ''));
+    } catch (err) { S.profile[k] = !v; render(); toast('설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.'); }
     return;
   }
   if (e.target.id === 'chatNotifyInput') {

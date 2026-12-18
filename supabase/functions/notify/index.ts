@@ -2,7 +2,9 @@
 // - { type: 'study' }            → 같은 그룹 멤버들에게 "OO님이 공부를 시작했어요" (한 사람당 30분에 한 번)
 // - { type: 'cheer', cheer_id }  → 응원을 받은 사람에게 "OO님이 👏 응원을 보냈어요" + 한마디
 // - { type: 'chat', message_id } → 그룹 채팅 새 메시지. 그룹별로 30분에 한 번, 밤 10시~아침 8시 제외 (대상은 SQL이 고름)
-// - { type: 'reminder' }         → 매시 정각 예약 작업이 부름. 그 시각으로 설정했고 오늘 아직 공부 안 한 사람에게 저녁 알림
+// - { type: 'reminder' }         → 매시 정각 예약 작업이 부름. 그 시각으로 설정했고 오늘 아직 공부 안 한 사람에게 저녁 알림 (+ 가족 일정 알림)
+// - { type: 'calendar' }         → 10분마다 예약 작업이 부름. 가족 일정 1시간 전 알림, 축구 전날 밤 9시, 아침 7시 요약
+// - { type: 'cal_test' }         → 로그인한 사람 자신에게만 시험 알림 한 번
 // 필요한 비밀값(Edge Functions › Secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET
 import webpush from 'npm:web-push@3.6.7';
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
@@ -40,11 +42,19 @@ Deno.serve(async (req) => {
   const db = createClient(url, service, { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
 
+  // 가족 일정 알림: 예약 작업만 부를 수 있음 (비밀값 확인)
+  if (body.type === 'calendar') {
+    const secret = Deno.env.get('CRON_SECRET');
+    if (!secret || req.headers.get('x-cron-secret') !== secret) return json({ error: 'forbidden' }, 403);
+    return json(await calendarWork(db));
+  }
+
   // 저녁 리마인더: 예약 작업만 부를 수 있음 (비밀값 확인)
   if (body.type === 'reminder') {
     const secret = Deno.env.get('CRON_SECRET');
     if (!secret || req.headers.get('x-cron-secret') !== secret) return json({ error: 'forbidden' }, 403);
     await cleanupPhotos(db);
+    try { await calendarWork(db); } catch (_e) { /* 10분 작업이 다시 시도 */ }
     const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
     const { data: people, error } = await db.rpc('reminder_targets', { p_hour: hour });
     if (error) return json({ error: error.message }, 500);
@@ -70,7 +80,10 @@ Deno.serve(async (req) => {
   let targets: string[] = [];
   let payload: Record<string, string>;
 
-  if (body.type === 'study') {
+  if (body.type === 'cal_test') {
+    targets = [user.id];
+    payload = { title: '🔔 가족 일정 알림 시험', body: '이렇게 와요. 일정 1시간 전과 아침 7시 요약, 축구 전날 밤 9시에 받아요.', url: './?tab=cal', tag: 'cal-test' };
+  } else if (body.type === 'study') {
     // 실제로 타이머가 돌고 있을 때만, 30분에 한 번
     if (!me?.studying_since) return json({ sent: 0, skipped: 'not_studying' });
     if (me.last_study_notify && Date.now() - Date.parse(me.last_study_notify) < STUDY_GAP_MS) return json({ sent: 0, skipped: 'recent' });
@@ -138,4 +151,123 @@ async function pushTo(db: any, userIds: string[], payload: Record<string, string
     }
   }));
   return sent;
+}
+
+/* ---------- 가족 일정 알림 ---------- */
+const KST = 9 * 3600 * 1000;
+const HOUR = 3600 * 1000;
+// 한국 날짜 'YYYY-MM-DD' 의 0시 (UTC 시각)
+const kstDayStart = (ms: number) => { const k = new Date(ms + KST); return Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - KST; };
+const kstYmd = (ms: number) => new Date(ms + KST).toISOString().slice(0, 10);
+const kstHm = (iso: string) => new Date(Date.parse(iso) + KST).toISOString().slice(11, 16);
+// 앱과 같은 방식: 세 글자 한글 이름이면 뒤 두 글자(이경민 → 경민)
+const givenName = (n: string) => { const t = String(n || '').trim(); return /^[가-힣]{3}$/.test(t) ? t.slice(1) : t; };
+// 쉼표·줄바꿈 등 알림에 어울리지 않는 글자 정리
+const clip = (t: string, n: number) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const wearOf = (note: string | null) => { const l = (note || '').split('\n').find((x) => x.includes('👕')); return l ? l.replace(/^.*?👕\s*/, '').replace(/^복장\s*:\s*/, '').trim() : ''; };
+
+type Member = { id: string; name: string; alert: boolean; brief: boolean };
+type Ev = { id: string; group_id: string; title: string; starts_at: string; ends_at: string | null; all_day: boolean; place: string | null; note: string | null; who: string[] | null; kind: string; source: string };
+
+export function whoOf(ev: Ev, members: Member[]): string[] {
+  if (ev.who && ev.who.length) return ev.who;
+  if (ev.source !== 'gcal') return [];
+  return members.filter((m) => { const g = givenName(m.name); return g.length >= 2 && (ev.title || '').includes(g); }).map((m) => m.id);
+}
+
+// deno-lint-ignore no-explicit-any
+async function membersOf(db: any, cache: Map<string, Member[]>, gid: string): Promise<Member[]> {
+  if (cache.has(gid)) return cache.get(gid)!;
+  const { data: gm } = await db.from('group_members').select('user_id, joined_at').eq('group_id', gid).order('joined_at');
+  const ids = (gm ?? []).map((r: { user_id: string }) => r.user_id);
+  const { data: profs } = ids.length ? await db.from('profiles').select('*').in('id', ids) : { data: [] };
+  const byId = new Map((profs ?? []).map((p: Record<string, unknown>) => [p.id as string, p]));
+  const list = ids.map((id: string) => { const p = (byId.get(id) ?? {}) as Record<string, unknown>; return { id, name: String(p.display_name || ''), alert: p.cal_alert !== false, brief: p.cal_brief !== false }; });
+  cache.set(gid, list);
+  return list;
+}
+
+// 같은 알림은 한 번만: 기록을 먼저 넣어 보고, 이미 있으면 건너뜀
+// deno-lint-ignore no-explicit-any
+async function claim(db: any, key: string): Promise<boolean> {
+  const { error } = await db.from('family_alert_log').insert({ key });
+  return !error;
+}
+
+const EV_COLS = 'id, group_id, title, starts_at, ends_at, all_day, place, note, who, kind, source';
+
+// deno-lint-ignore no-explicit-any
+export async function calendarWork(db: any, nowMs = Date.now()) {
+  const hour = new Date(nowMs + KST).getUTCHours();
+  const out = { hour, events: 0, kit: 0, brief: 0, sent: 0 };
+  const cache = new Map<string, Member[]>();
+  await db.from('family_alert_log').delete().lt('sent_at', new Date(nowMs - 3 * 86400 * 1000).toISOString());
+
+  // 1) 1시간 안에 시작하는 일정 → 그 일정의 사람에게 (밤 11시~아침 6시는 보내지 않음)
+  if (hour >= 6 && hour < 23) {
+    const { data: soon } = await db.from('family_events').select(EV_COLS).eq('deleted', false).eq('all_day', false)
+      .gt('starts_at', new Date(nowMs).toISOString()).lte('starts_at', new Date(nowMs + HOUR).toISOString());
+    for (const ev of (soon ?? []) as Ev[]) {
+      const members = await membersOf(db, cache, ev.group_id);
+      const who = whoOf(ev, members);
+      const targets = members.filter((m) => who.includes(m.id) && m.alert).map((m) => m.id);
+      if (!targets.length) continue;   // 사람이 없는 '가족 모두' 일정은 아침 요약에만
+      if (!(await claim(db, `ev:${ev.id}:${ev.starts_at}`))) continue;
+      const mins = Math.max(1, Math.round((Date.parse(ev.starts_at) - nowMs) / 60000));
+      const names = members.filter((m) => who.includes(m.id)).map((m) => givenName(m.name)).filter(Boolean).join('·');
+      out.events++;
+      out.sent += await pushTo(db, targets, {
+        title: `⏰ ${kstHm(ev.starts_at)} ${ev.kind === 'soccer' ? '⚽ ' : ''}${clip(ev.title, 40)}`,
+        body: [`${mins}분 뒤에 시작해요`, names, ev.place ? `📍 ${clip(ev.place, 40)}` : ''].filter(Boolean).join(' · '),
+        url: './?tab=cal', tag: `ev-${ev.id}`,
+      });
+    }
+  }
+
+  // 2) 밤 9시: 내일 축구 시간·장소·복장 → 가족 모두
+  if (hour === 21) {
+    const from = kstDayStart(nowMs) + 24 * HOUR, to = from + 24 * HOUR, day = kstYmd(from);
+    const { data: kicks } = await db.from('family_events').select(EV_COLS).eq('deleted', false).eq('kind', 'soccer')
+      .gte('starts_at', new Date(from).toISOString()).lt('starts_at', new Date(to).toISOString()).order('starts_at');
+    const byGroup = new Map<string, Ev[]>();
+    for (const ev of (kicks ?? []) as Ev[]) byGroup.set(ev.group_id, [...(byGroup.get(ev.group_id) ?? []), ev]);
+    for (const [gid, evs] of byGroup) {
+      const members = await membersOf(db, cache, gid);
+      const targets = members.filter((m) => m.alert).map((m) => m.id);
+      if (!targets.length || !(await claim(db, `kit:${gid}:${day}`))) continue;
+      const ev = evs[0], wear = evs.map((e) => wearOf(e.note)).find(Boolean);
+      out.kit++;
+      out.sent += await pushTo(db, targets, {
+        title: `⚽ 내일 ${ev.all_day ? '' : kstHm(ev.starts_at) + ' '}${clip(ev.title.replace(/^\[온새미로\]\s*/, ''), 30)}`,
+        body: [wear ? `👕 ${clip(wear, 60)}` : '', ev.place ? `📍 ${clip(ev.place, 40)}` : ''].filter(Boolean).join(' · ') || '내일 축구가 있어요. 준비물을 챙겨 주세요.',
+        url: './?tab=cal', tag: `kit-${day}`,
+      });
+    }
+  }
+
+  // 3) 아침 7시: 오늘 가족 일정 요약 → 가족 모두
+  if (hour === 7) {
+    const from = kstDayStart(nowMs), to = from + 24 * HOUR, day = kstYmd(from);
+    const fromIso = new Date(from).toISOString();
+    const { data: today } = await db.from('family_events').select(EV_COLS).eq('deleted', false)
+      .lt('starts_at', new Date(to).toISOString())
+      .or(`ends_at.gt.${fromIso},and(ends_at.is.null,starts_at.gte.${fromIso})`).order('starts_at');
+    const byGroup = new Map<string, Ev[]>();
+    for (const ev of (today ?? []) as Ev[]) byGroup.set(ev.group_id, [...(byGroup.get(ev.group_id) ?? []), ev]);
+    for (const [gid, evs] of byGroup) {
+      const members = await membersOf(db, cache, gid);
+      const targets = members.filter((m) => m.brief).map((m) => m.id);
+      if (!targets.length || !(await claim(db, `brief:${gid}:${day}`))) continue;
+      const line = (ev: Ev) => {
+        const t = ev.all_day || Date.parse(ev.starts_at) < from ? '종일' : kstHm(ev.starts_at);
+        const names = whoOf(ev, members).map((id) => givenName(members.find((m) => m.id === id)?.name || '')).filter(Boolean);
+        return `${t} ${ev.kind === 'soccer' ? '⚽ ' : ''}${clip(ev.title, 24)}${names.length && !names.some((n) => ev.title.includes(n)) ? ` (${names.join('·')})` : ''}`;
+      };
+      const shown = evs.slice(0, 5).map(line);
+      if (evs.length > 5) shown.push(`외 ${evs.length - 5}개`);
+      out.brief++;
+      out.sent += await pushTo(db, targets, { title: `📅 오늘 가족 일정 ${evs.length}개`, body: shown.join('\n'), url: './?tab=cal', tag: `brief-${day}` });
+    }
+  }
+  return out;
 }
