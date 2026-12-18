@@ -103,7 +103,7 @@ h1, h2 { text-wrap: balance; margin: 0; }
 /* tab bar */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
   padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
-.tabbar nav { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.tabbar nav { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .tab { height: 64px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .tab[aria-current="page"] { color: var(--accent); font-weight: 700; }
 
@@ -3458,7 +3458,7 @@ function viewHome() {
         <div class="eyebrow">${now.getMonth() + 1}월 ${now.getDate()}일 ${WEEKDAYS[now.getDay()]}요일</div>
         <h1 class="title">${S.profile.name && S.profile.name !== '나' ? `${esc(S.profile.name)}님, 오늘도 한 걸음` : '오늘도 영어 한 걸음'}</h1>
       </div>
-      ${st > 0 ? `<span class="pill">${ICON.flame}<span>연속 ${st}일</span></span>` : ''}
+      <span style="display:flex;gap:6px;align-items:center;flex:none">${st > 0 ? `<span class="pill">${ICON.flame}<span>연속 ${st}일</span></span>` : ''}<button class="iconbtn" data-action="tab" data-tab="settings" aria-label="설정">${ICON.gear}</button></span>
     </div>
     ${S.profile.status ? `<button class="bubble big" data-action="statusEdit" aria-label="상태 메시지 바꾸기">${esc(S.profile.status)}</button>` : ''}
 
@@ -4495,7 +4495,7 @@ function viewTabbar() {
   // '기록' 탭 = 함께(group) + 내 기록(stats). 누르면 항상 '함께'로 열려요 (아이들이 늘 보는 화면).
   const inRec = S.tab === 'stats' || S.tab === 'group';
   const recTab = inRec ? S.tab : 'group';
-  const tabs = [['home', '홈', ICON.home], ['cal', '일정', ICON.cal], [recTab, '기록', ICON.stats], ['chat', '채팅', ICON.chat], ['hero', '아바타', ICON.shield], ['settings', '설정', ICON.gear]];
+  const tabs = [['home', '홈', ICON.home], ['cal', '일정', ICON.cal], [recTab, '기록', ICON.stats], ['chat', '채팅', ICON.chat], ['hero', '아바타', ICON.shield]];
   const unread = Object.values(S.chatUnread || {}).reduce((a, n) => a + (n || 0), 0);
   const cur = (k) => S.tab === k || (k === recTab && inRec);
   return `<div class="tabbar"><nav aria-label="주요 메뉴">${tabs.map(([k, l, i]) => `<button class="tab" data-action="tab" data-tab="${k}" ${cur(k) ? 'aria-current="page"' : ''}><span class="tabicon">${i}${k === 'chat' && unread ? `<span class="badge-dot" aria-label="안 읽은 메시지 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : ''}</span><span>${l}</span></button>`).join('')}</nav></div>`;
@@ -5765,7 +5765,7 @@ function viewSettings() {
   const cur = goalFor(ymKey(new Date()));
   const now = new Date();
   return `<div class="screen">
-    <h1 class="title">설정</h1>
+    <div class="row" style="gap:6px;align-items:center"><button class="iconbtn" data-action="tab" data-tab="home" aria-label="홈으로">${ICON.left}</button><h1 class="title">설정</h1></div>
     <div class="card">
       <div class="between"><span style="font-weight:600">월 목표</span>${S.goalEditing ? '' : `<button class="btn small" data-action="goalEdit">변경</button>`}</div>
       ${S.goalEditing
