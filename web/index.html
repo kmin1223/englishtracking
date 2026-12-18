@@ -148,8 +148,11 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .fcal button .d { font-size: 14px; color: var(--fg); font-weight: 600; }
 .fcal button.sun .d { color: var(--danger); }
 .fcal button.sat .d { color: var(--tag1); }
-.fcal .wd.sun { color: var(--danger); }
-.fcal .wd.sat { color: var(--tag1); }
+.fcal-wd .wd.sun { color: var(--danger); }
+.fcal-wd .wd.sat { color: var(--tag1); }
+.fcal-wd { margin-bottom: -6px; }
+.cal-clip { overflow: hidden; margin: 0 -14px; padding: 0 14px; }
+.fcal { will-change: transform; }
 .fcal button.sel { background: var(--accent-soft); border-color: var(--accent); }
 .fcal button .dots { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; max-width: 30px; }
 .fcal button .dots i { width: 6px; height: 6px; border-radius: 50%; display: block; }
@@ -3634,17 +3637,47 @@ function calCompactCheck() {
 let calScrollRaf = 0, calTouch = null, calSwipedAt = 0;
 window.addEventListener('scroll', () => { if (calScrollRaf || S.tab !== 'cal') return; calScrollRaf = requestAnimationFrame(() => { calScrollRaf = 0; calCompactCheck(); }); }, { passive: true });
 window.addEventListener('resize', () => { if (S.tab === 'cal') calCompactCheck(); });
+// 달력 넘기기: 손가락을 따라 움직이고, 놓으면 부드럽게 다음 달(주)로 넘어가요
+const calReduce = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calEase = 'cubic-bezier(.22,.8,.25,1)';
 document.addEventListener('touchstart', (e) => {
   const g = e.target.closest && e.target.closest('.fcal');
-  calTouch = g && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  calTouch = g && e.touches.length === 1 && !g.dataset.anim ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), g, w: g.getBoundingClientRect().width || 320, lock: null, dx: 0 } : null;
 }, { passive: true });
-document.addEventListener('touchend', (e) => {
-  if (!calTouch) return;
-  const t = e.changedTouches[0], dx = t.clientX - calTouch.x, dy = t.clientY - calTouch.y; calTouch = null;
-  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+document.addEventListener('touchmove', (e) => {
+  const T = calTouch; if (!T) return;
+  const dx = e.touches[0].clientX - T.x, dy = e.touches[0].clientY - T.y;
+  if (!T.lock) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; T.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v'; }
+  if (T.lock !== 'h') return;
+  if (e.cancelable) e.preventDefault();
+  T.dx = dx; T.g.style.transition = 'none';
+  T.g.style.transform = `translate3d(${dx}px,0,0)`; T.g.style.opacity = String(1 - Math.min(0.45, Math.abs(dx) / T.w * 0.6));
+}, { passive: false });
+function calSlideIn(dir) {
+  const g = document.querySelector('.fcal'); if (!g || calReduce()) return;
+  g.style.transition = 'none'; g.style.transform = `translate3d(${dir * 40}%,0,0)`; g.style.opacity = '0'; g.dataset.anim = '1';
+  void g.offsetWidth;
+  g.style.transition = `transform .28s ${calEase}, opacity .22s ease-out`; g.style.transform = 'translate3d(0,0,0)'; g.style.opacity = '1';
+  setTimeout(() => { delete g.dataset.anim; g.style.transition = ''; g.style.transform = ''; g.style.opacity = ''; }, 300);
+}
+function calGo(dir) { if (S.calCompact) calShiftWeek(dir); else calShiftMonth(dir); calSlideIn(dir); }
+function calTouchEnd(cancel) {
+  const T = calTouch; calTouch = null; if (!T || T.lock !== 'h') return;
   calSwipedAt = Date.now();
-  if (S.calCompact) calShiftWeek(dx < 0 ? 1 : -1); else calShiftMonth(dx < 0 ? 1 : -1);
-}, { passive: true });
+  const dx = T.dx, v = Math.abs(dx) / Math.max(1, Date.now() - T.t), g = T.g;
+  const go = !cancel && (Math.abs(dx) > T.w * 0.22 || (Math.abs(dx) > 30 && v > 0.45));
+  if (!go || calReduce()) {
+    g.style.transition = `transform .25s ${calEase}, opacity .2s`; g.style.transform = 'translate3d(0,0,0)'; g.style.opacity = '1';
+    setTimeout(() => { g.style.transition = ''; g.style.transform = ''; g.style.opacity = ''; }, 260);
+    if (go) calGo(dx < 0 ? 1 : -1);
+    return;
+  }
+  const dir = dx < 0 ? 1 : -1; g.dataset.anim = '1';
+  g.style.transition = `transform .16s ease-in, opacity .16s ease-in`; g.style.transform = `translate3d(${-dir * T.w}px,0,0)`; g.style.opacity = '0';
+  setTimeout(() => calGo(dir), 150);
+}
+document.addEventListener('touchend', () => calTouchEnd(false), { passive: true });
+document.addEventListener('touchcancel', () => calTouchEnd(true), { passive: true });
 async function loadCal(silent) {
   const gid = calGid();
   calLive(gid);
@@ -4062,7 +4095,7 @@ function viewCal() {
       <div class="pnav"><button class="iconbtn" data-action="calMonth" data-d="-1" aria-label="지난달">${ICON.left}</button>
         <div class="mid"><div style="font-weight:700">${y}년 ${mo + 1}월</div>${ymKey(m) !== ymKey(new Date()) ? `<button class="btn small ghost" data-action="calToday" style="min-height:24px">오늘로</button>` : ''}</div>
         <button class="iconbtn" data-action="calMonth" data-d="1" aria-label="다음 달">${ICON.right}</button></div>
-      <div class="cal fcal">${WEEKDAYS.map((w, i) => `<span class="wd${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</span>`).join('')}${cells.join('')}</div>
+      <div class="cal fcal-wd" aria-hidden="true">${WEEKDAYS.map((w, i) => `<span class="wd${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}">${w}</span>`).join('')}</div><div class="cal-clip"><div class="cal fcal">${cells.join('')}</div></div>
       ${S.calBusy && !D ? '<div class="eyebrow">불러오는 중…</div>' : ''}
       <button class="cal-handle" data-action="calExpand">한 달 전체 보기 <span aria-hidden="true">⌄</span></button>
     </div>
@@ -5908,7 +5941,7 @@ document.addEventListener('click', async (e) => {
     case 'avSlot': S.avSlot = el.dataset.slot; render(); break;
     case 'readDoneClose': S.readDone = null; render(); break;
     case 'readAgain': S.readDone = null; startTimer('소리내어 읽기'); break;
-    case 'calMonth': calShiftMonth(Number(el.dataset.d)); break;
+    case 'calMonth': { const dd = Number(el.dataset.d); calShiftMonth(dd); calSlideIn(dd); break; }
     case 'calTestPush': {
       el.disabled = true;
       try {
