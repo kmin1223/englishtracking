@@ -3712,25 +3712,40 @@ async function qtLoadContent(day) {
   Q.contentLoading = false; if (qtMem[day]) Q.content = qtMem[day];
   qtReadNote(); render();
 }
-function viewQTContent(Q) {
-  const C = Q.content;
+// 가정 예배 순서(찬양 → 말씀 읽기 → 생각 나누기 → 기도)에 맞춰 그날 내용을 나눠 담아요
+function qtParts(Q) {
+  const C = Q.content; const L = (a) => (Array.isArray(a) ? a : []);
+  const isFile = (t) => /^[\w-]+\.(jpe?g|png|gif)$/i.test(String(t || '').trim());
+  const isPray = (x) => x.h === '기도 제목' || /^(공동체|열방)\s*-/m.test(x.t);
+  const sec = (x) => `${x.h ? `<div class="qt-h" style="margin-top:8px">${esc(x.h)}</div>` : ''}<p class="qt-para">${esc(x.t)}</p>`;
   if (!C) {
-    if (Q.contentLoading) return '<div class="eyebrow">오늘 말씀과 해설을 불러오는 중이에요…</div>';
-    if (!S.store || !S.store.qtContent) return `<div class="eyebrow">가족 그룹에 들어오면 말씀과 해설을 볼 수 있어요. <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 보기</a></div>`;
-    if (Q.contentErr === 'none') return '<div class="eyebrow">이 날짜에는 큐티 본문이 없어요. 다른 날을 눌러 보세요.</div>';
-    return `<div class="eyebrow">말씀과 해설을 불러오지 못했어요. <button type="button" class="btn small ghost" data-action="qtRetry">다시 불러오기</button> <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 보기</a>${Q.contentErr ? `<br><span style="font-size:11px;opacity:.7">(원인: ${esc(Q.contentErr)})</span>` : ''}</div>`;
+    let msg;
+    if (Q.contentLoading) msg = '오늘 말씀을 불러오는 중이에요…';
+    else if (!S.store || !S.store.qtContent) msg = `가족 그룹에 들어오면 말씀을 볼 수 있어요. <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 보기</a>`;
+    else if (Q.contentErr === 'none') msg = '이 날짜에는 큐티 본문이 없어요. 다른 날을 눌러 보세요.';
+    else msg = `말씀을 불러오지 못했어요. <button type="button" class="btn small ghost" data-action="qtRetry">다시 불러오기</button> <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 보기</a>${Q.contentErr ? `<br><span style="font-size:11px;opacity:.7">(원인: ${esc(Q.contentErr)})</span>` : ''}`;
+    return { read: `<div class="eyebrow">${msg}</div>`, think: '', pray: '', song: '' };
   }
-  const L = (a) => (Array.isArray(a) ? a : []);
   let lastC = 0;
   const verses = L(C.verses).map((v) => { const head = v.c && v.c !== lastC ? `${v.c}장 ` : ''; lastC = v.c || lastC; return `<sup>${head}${esc(v.v || '')}</sup>${esc(v.t)}`; }).join(' ');
-  return `${C.summary ? `<div class="qt-sum">${esc(C.summary)}</div>` : ''}
-    ${verses ? `<h4>말씀</h4><div class="qt-verses">${verses}</div>` : ''}
-    ${L(C.sections).filter((x) => x && x.t && !/^[\w-]+\.(jpe?g|png|gif)$/i.test(String(x.t).trim())).length ? `<h4>해설</h4>${L(C.sections).filter((x) => x && x.t && !/^[\w-]+\.(jpe?g|png|gif)$/i.test(String(x.t).trim())).map((x) => `${x.h ? `<div class="qt-h" style="margin-top:8px">${esc(x.h)}</div>` : ''}<p class="qt-para">${esc(x.t)}</p>`).join('')}` : ''}
-    ${C.alt && L(C.alt.sections).length ? `<h4>해설 <span class="eyebrow" style="font-weight:400">· 매일성경 기본판</span></h4>
-      <p class="notice qt-alt-note" style="margin:0 0 8px">고학년판 해설은 그림으로만 나와서, 같은 날 기본판(어른용) 해설을 대신 보여 줘요.${C.alt.ref && C.alt.ref !== C.ref ? ` 기본판 본문 범위(${esc(C.alt.ref)})는 위의 고학년 본문과 조금 달라요.` : ''}</p>
-      ${C.alt.title ? `<div class="qt-h">${esc(C.alt.title)}</div>` : ''}
-      ${L(C.alt.sections).map((x) => `${x.h ? `<div class="qt-h" style="margin-top:8px">${esc(x.h)}</div>` : ''}<p class="qt-para">${esc(x.t)}</p>`).join('')}`
-      : C.altNote ? `<h4>해설</h4><div class="eyebrow">오늘 해설을 불러오지 못했어요. <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 해설 보기</a><br><span style="font-size:11px;opacity:.7">(원인: ${esc(C.altNote)})</span></div>` : ''}`;
+  const own = L(C.sections).filter((x) => x && x.t && !isFile(x.t));
+  const alt = C.alt && L(C.alt.sections).length ? C.alt : null;
+  const all = alt ? L(alt.sections) : own;
+  const talk = all.filter((x) => !isPray(x)); const pray = all.filter(isPray);
+  const read = `${C.summary ? `<div class="qt-sum">${esc(C.summary)}</div>` : ''}
+    ${verses ? `<div class="qt-verses" style="margin-top:8px">${verses}</div>` : '<div class="eyebrow">성경 본문을 받지 못했어요. 성경책에서 위의 범위를 함께 찾아 읽어요.</div>'}`;
+  let think = '';
+  if (talk.length) {
+    think = `<div class="qt-h" style="margin-top:10px">오늘의 해설${alt ? ' <span class="eyebrow" style="font-weight:400">· 매일성경 기본판</span>' : ''}</div>
+      ${alt ? `<p class="notice qt-alt-note" style="margin:4px 0 8px">고학년판 해설은 그림으로만 나와서, 같은 날 기본판(어른용) 해설을 대신 보여 줘요.${alt.ref && alt.ref !== C.ref ? ` 기본판 본문 범위(${esc(alt.ref)})는 고학년 본문과 조금 달라요.` : ''}</p>` : ''}
+      ${alt && alt.title ? `<div class="qt-h">${esc(alt.title)}</div>` : ''}
+      ${talk.map(sec).join('')}`;
+  } else if (C.altNote) {
+    think = `<div class="eyebrow" style="margin-top:10px">오늘 해설을 불러오지 못했어요. <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 해설 보기</a><br><span style="font-size:11px;opacity:.7">(원인: ${esc(C.altNote)})</span></div>`;
+  }
+  const prayHTML = pray.map((x) => `<p class="qt-para" style="margin-top:6px">${esc(x.t)}</p>`).join('');
+  const song = /^\d{1,3}$/.test(String(C.song || '')) ? `<div class="qt-p" style="margin-top:4px">매일성경이 고른 오늘 찬송: <b>찬송가 ${esc(C.song)}장</b></div>` : '';
+  return { read, think, pray: prayHTML ? `<div class="qt-h" style="margin-top:8px">오늘의 기도 제목${alt ? ' <span class="eyebrow" style="font-weight:400">· 기본판</span>' : ''}</div>${prayHTML}` : '', song };
 }
 function qtReadNote() { const el = document.getElementById('qtNote'); if (el && S.qt) S.qt.draft = el.value; }
 async function qtNoteSave() {
@@ -3743,7 +3758,7 @@ async function qtNoteSave() {
   if (S.qt === Q) { Q.saving = false; render(); }
 }
 function viewQT() {
-  const Q = S.qt; const c = qtCacheGet(Q.day); const big = LS.get('qtBig', false);
+  const Q = S.qt; const c = qtCacheGet(Q.day); const big = LS.get('qtBig', false); const P = qtParts(Q);
   const n = Q.note; const val = Q.draft ?? (n && n.body) ?? '';
   const t = n && n.at ? new Date(n.at) : null;
   const who = n && n.body && t ? `${esc(n.by || '가족')}님이 ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}에 남겼어요` : '';
@@ -3755,22 +3770,20 @@ function viewQT() {
       <div class="qt-day"><button type="button" class="iconbtn" data-action="qtDay" data-n="-1" aria-label="전날">‹</button>
         <div class="eyebrow" style="font-size:15px;text-align:center">${qtDayLabel(Q.day)}<br>매일성경 초등 고학년</div>
         <button type="button" class="iconbtn" data-action="qtDay" data-n="1" aria-label="다음날" ${Q.day >= qtToday() ? 'disabled' : ''}>›</button></div>
-      <div>${c ? `<div class="qt-ref-big">${esc(c.ref || '')}</div>${c.title && !qtBadTitle(c.title) ? `<div class="qt-title-big">${esc(c.title)}</div>` : ''}`
-        : `<div class="eyebrow">${qtLoading[Q.day] === true ? '본문 위치를 불러오는 중이에요…' : '본문 위치를 아직 못 불러왔어요.'}${qtErr[Q.day] ? `<br><span style="font-size:11px;opacity:.7">(원인: ${esc(qtErr[Q.day])})</span>` : ''}</div>`}</div>
-      <section class="qt-read" aria-label="오늘의 말씀과 해설">
-        ${viewQTContent(Q)}
-        <div class="eyebrow qt-credit">출처: 성서유니온선교회 매일성경 초등 고학년${Q.content && Q.content.alt ? "·기본판" : ""} · 성서유니온에서 그때그때 받아 보여 줘요${big ? '' : ' · 글자가 작으면 위의 "글자 크게"를 눌러요'}</div>
-      </section>
       <h3 id="qtWorship" style="margin:6px 0 0">가정 예배 순서</h3>
-      <ol class="qt-steps">
+      <ol class="qt-steps qt-read">
         <li><span class="qt-n">1</span><div><div class="qt-h">찬양</div><div class="qt-p">함께 찬양 한 곡으로 마음을 모아요.</div></div></li>
-        <li><span class="qt-n">2</span><div><div class="qt-h">말씀 읽기</div><div class="qt-p">위의 오늘 말씀을 돌아가며 한 절씩 소리 내어 읽어요.</div></div></li>
+        <li><span class="qt-n">2</span><div><div class="qt-h">말씀 읽기</div><div class="qt-p">돌아가며 한 절씩 소리 내어 읽어요.</div>
+          ${c ? `<div class="qt-ref-big" style="margin-top:8px">${esc(c.ref || '')}</div>${c.title && !qtBadTitle(c.title) ? `<div class="qt-title-big">${esc(c.title)}</div>` : ''}` : ''}
+          ${P.read}</div></li>
         <li><span class="qt-n">3</span><div><div class="qt-h">생각 나누기</div>
           <p class="qt-q">• 오늘 말씀에서 하나님은 어떤 분이세요?</p>
           <p class="qt-q">• 오늘 말씀이 나에게 하라고 하시는 건 뭘까요?</p>
-          <p class="qt-q">• 이번 주에 한 가지 해 볼 일은?</p></div></li>
-        <li><span class="qt-n">4</span><div><div class="qt-h">기도</div><div class="qt-p">나눈 이야기를 떠올리며 한 사람씩 짧게 기도해요.</div></div></li>
+          <p class="qt-q">• 이번 주에 한 가지 해 볼 일은?</p>
+          ${P.think}</div></li>
+        <li><span class="qt-n">4</span><div><div class="qt-h">기도</div><div class="qt-p">나눈 이야기를 떠올리며 한 사람씩 짧게 기도해요.</div>${P.pray}</div></li>
       </ol>
+      <div class="eyebrow qt-credit">출처: 성서유니온선교회 매일성경 초등 고학년${Q.content && Q.content.alt ? "·기본판" : ""} · 성서유니온에서 그때그때 받아 보여 줘요${big ? '' : ' · 글자가 작으면 위의 "글자 크게"를 눌러요'}</div>
       <div class="qt-note">
         <label class="f" for="qtNote"><span style="font-weight:700">가족 나눔 메모</span>
           <textarea class="input" id="qtNote" maxlength="1000" placeholder="오늘 나눈 이야기나 기도 제목을 짧게 남겨요">${esc(val)}</textarea></label>
