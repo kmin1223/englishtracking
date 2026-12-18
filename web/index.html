@@ -1050,6 +1050,7 @@ class SupaStore {
   async calSeriesDelete(id) { const { data, error } = await this.db.rpc('cal_series_delete', { p_id: id }); if (error) throw error; return data; }
   async calAlertStatus() { const { data, error } = await this.db.rpc('cal_alert_status'); if (error) throw error; return data; }
   async qtInfo(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'info' } }); if (error) throw error; return data; }
+  async qtPages(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'pages' } }); if (error) throw error; return data; }
   async qtContent(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'content' } }); if (error) throw error; return data; }
   async qtNoteGet(gid, day) { const { data, error } = await this.db.rpc('qt_note_get', { p_group: gid, p_day: day }); if (error) throw error; return data; }
   async qtNoteSet(gid, day, body) { const { data, error } = await this.db.rpc('qt_note_set', { p_group: gid, p_day: day, p_body: body }); if (error) throw error; return data; }
@@ -3651,8 +3652,9 @@ function viewInstallHint() {
 // 가족의 폰이 성서유니온에서 직접 불러와 앱 안에서 보여 줘요(출처 표시). 안 되면 원래 페이지로 안내해요.
 const QT_SRC = 'https://su.or.kr/03bible/daily/qt3View.do?qtType=QT3';
 const qtToday = () => ymd(new Date());
-function qtCacheGet(day) { const c = LS.get('qt2', {})[day]; return c && c.ok && Date.now() - (c.got || 0) < 7 * 86400000 ? c : null; }
-function qtCachePut(day, v) { const m = LS.get('qt2', {}); m[day] = { ...v, got: Date.now() }; Object.keys(m).sort().reverse().slice(10).forEach((k) => delete m[k]); LS.set('qt2', m); LS.del('qt'); }
+const qtBadTitle = (t) => /^[A-Z],?\d{8}|\.(jpe?g|png)$|^[\w,.-]+$/i.test(String(t || '').trim());
+function qtCacheGet(day) { const c = LS.get('qt3', {})[day]; return c && c.ok && Date.now() - (c.got || 0) < 7 * 86400000 ? c : null; }
+function qtCachePut(day, v) { const m = LS.get('qt3', {}); m[day] = { ...v, title: qtBadTitle(v.title) ? '' : v.title, got: Date.now() }; Object.keys(m).sort().reverse().slice(10).forEach((k) => delete m[k]); LS.set('qt3', m); LS.del('qt'); LS.del('qt2'); }
 let qtLoading = {}; const qtErr = {}; const qtMem = {};
 const qtErrText = (e) => String((e && (e.message || e.error)) || e || '').replace(/\s+/g, ' ').slice(0, 300);
 async function qtLoad(day) {
@@ -3673,7 +3675,7 @@ function viewHomeQT() {
   if (!c) setTimeout(() => qtLoad(day), 0);
   return `<div class="card qt-home">
     <div class="between"><div style="font-weight:700">📖 오늘의 큐티</div><span class="eyebrow">매일성경 초등 고학년</span></div>
-    ${c ? `<div class="qt-ref">${esc(c.ref || '')}</div>${c.title ? `<div class="qt-title eyebrow" style="font-size:15px">${esc(c.title)}</div>` : ''}`
+    ${c ? `<div class="qt-ref">${esc(c.ref || '')}</div>${c.title && !qtBadTitle(c.title) ? `<div class="qt-title eyebrow" style="font-size:15px">${esc(c.title)}</div>` : ''}`
         : `<div class="eyebrow" style="margin-top:6px">${qtLoading[day] === 'fail' || !(S.store && S.store.qtInfo) ? '눌러서 오늘 말씀과 해설을 읽어요.' : '오늘 본문을 불러오는 중이에요…'}</div>`}
     <div class="qt-btns">
       <button class="btn small primary" data-action="qtOpen">오늘 큐티 읽기</button>
@@ -3698,11 +3700,12 @@ async function qtOpen(day, go) {
 // 그날 말씀과 해설은 성서유니온에서 그때그때 받아 화면에만 보여 줘요(폰에 저장하지 않아요)
 async function qtLoadContent(day) {
   const Q = S.qt; if (!Q || Q.day !== day) return;
-  if (qtMem[day]) { Q.content = qtMem[day]; return; }
+  if (qtMem[day]) { Q.content = qtMem[day]; if (Q.content.pagesNote === 'later') setTimeout(() => qtLoadPages(Q), 0); return; }
   if (!S.store || !S.store.qtContent) return;
   Q.contentLoading = true;
   try {
-    const v = await S.store.qtContent(day);
+    // 폰 네트워크가 잠깐 끊겨 요청이 안 나가면 한 번 더 해 봐요
+    let v; try { v = await S.store.qtContent(day); } catch (e1) { await new Promise((r) => setTimeout(r, 1500)); v = await S.store.qtContent(day); }
     if (v && v.ok && (v.title || v.ref)) {
       qtMem[day] = v; Object.keys(qtMem).filter((k) => k !== day).slice(0, -2).forEach((k) => delete qtMem[k]);
       qtCachePut(day, { ok: true, title: String(v.title || '').slice(0, 80), ref: String(v.ref || '').slice(0, 40) });
@@ -3712,9 +3715,24 @@ async function qtLoadContent(day) {
   if (S.qt !== Q) return;
   Q.contentLoading = false; if (qtMem[day]) Q.content = qtMem[day];
   qtReadNote(); render();
+  if (Q.content && Q.content.pagesNote === 'later') qtLoadPages(Q);
+}
+// 해설 지면 그림은 따로, 나중에 받아요(본문은 먼저 보이게)
+const qtPagesMem = {};
+async function qtLoadPages(Q) {
+  const day = Q.day;
+  if (qtPagesMem[day]) { Q.pages = qtPagesMem[day]; return; }
+  if (!S.store || !S.store.qtPages) return;
+  Q.pagesLoading = true; render();
+  let res = null;
+  try { const v = await S.store.qtPages(day); res = v && v.ok ? { pages: (v.pages || []).filter((x) => /^data:image\//.test(x)).slice(0, 4), note: String(v.pagesNote || '') } : { pages: [], note: qtErrText(v && v.error) }; }
+  catch (e) { res = { pages: [], note: qtErrText(e) }; }
+  if (res.pages.length) { qtPagesMem[day] = res; Object.keys(qtPagesMem).filter((k) => k !== day).slice(0, -1).forEach((k) => delete qtPagesMem[k]); }
+  if (S.qt !== Q) return;
+  Q.pagesLoading = false; Q.pages = res; qtReadNote(); render();
 }
 function viewQTContent(Q) {
-  const C = Q.content;
+  const C = Q.content; const P = Q.pages || {};
   if (!C) {
     if (Q.contentLoading) return '<div class="eyebrow">오늘 말씀과 해설을 불러오는 중이에요…</div>';
     if (!S.store || !S.store.qtContent) return `<div class="eyebrow">가족 그룹에 들어오면 말씀과 해설을 볼 수 있어요. <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 보기</a></div>`;
@@ -3727,8 +3745,9 @@ function viewQTContent(Q) {
   return `${C.summary ? `<div class="qt-sum">${esc(C.summary)}</div>` : ''}
     ${verses ? `<h4>말씀</h4><div class="qt-verses">${verses}</div>` : ''}
     ${L(C.sections).filter((x) => x && x.t && !/^[\w-]+\.(jpe?g|png|gif)$/i.test(String(x.t).trim())).length ? `<h4>해설</h4>${L(C.sections).filter((x) => x && x.t && !/^[\w-]+\.(jpe?g|png|gif)$/i.test(String(x.t).trim())).map((x) => `${x.h ? `<div class="qt-h" style="margin-top:8px">${esc(x.h)}</div>` : ''}<p class="qt-para">${esc(x.t)}</p>`).join('')}` : ''}
-    ${L(C.pages).filter((x) => /^data:image\//.test(x)).length ? `<h4>해설</h4><div class="qt-pages${LS.get('qtBig', false) ? ' zoom' : ''}">${L(C.pages).filter((x) => /^data:image\//.test(x)).map((src, i) => `<img class="qt-page" src="${src}" alt="매일성경 고학년 해설 ${i + 1}쪽">`).join('')}</div>`
-      : C.pagesNote ? `<h4>해설</h4><div class="eyebrow">고학년판 해설은 성서유니온에서 그림 지면으로만 나와서 앱 안에서는 열지 못했어요. <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 해설 보기</a><br><span style="font-size:11px;opacity:.7">(원인: ${esc(C.pagesNote)})</span></div>` : ''}`;
+    ${L(P.pages).length ? `<h4>해설</h4><div class="qt-pages${LS.get('qtBig', false) ? ' zoom' : ''}">${L(P.pages).map((src, i) => `<img class="qt-page" src="${src}" alt="매일성경 고학년 해설 ${i + 1}쪽">`).join('')}</div>`
+      : Q.pagesLoading ? '<h4>해설</h4><div class="eyebrow">해설 지면을 찾는 중이에요…</div>'
+      : P.note ? `<h4>해설</h4><div class="eyebrow">고학년판 해설은 성서유니온에서 그림 지면으로만 나와서 앱 안에서는 열지 못했어요. <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 해설 보기</a><br><span style="font-size:11px;opacity:.7">(원인: ${esc(P.note)})</span></div>` : ''}`;
 }
 function qtReadNote() { const el = document.getElementById('qtNote'); if (el && S.qt) S.qt.draft = el.value; }
 async function qtNoteSave() {
@@ -3753,7 +3772,7 @@ function viewQT() {
       <div class="qt-day"><button type="button" class="iconbtn" data-action="qtDay" data-n="-1" aria-label="전날">‹</button>
         <div class="eyebrow" style="font-size:15px;text-align:center">${qtDayLabel(Q.day)}<br>매일성경 초등 고학년</div>
         <button type="button" class="iconbtn" data-action="qtDay" data-n="1" aria-label="다음날" ${Q.day >= qtToday() ? 'disabled' : ''}>›</button></div>
-      <div>${c ? `<div class="qt-ref-big">${esc(c.ref || '')}</div>${c.title ? `<div class="qt-title-big">${esc(c.title)}</div>` : ''}`
+      <div>${c ? `<div class="qt-ref-big">${esc(c.ref || '')}</div>${c.title && !qtBadTitle(c.title) ? `<div class="qt-title-big">${esc(c.title)}</div>` : ''}`
         : `<div class="eyebrow">${qtLoading[Q.day] === true ? '본문 위치를 불러오는 중이에요…' : '본문 위치를 아직 못 불러왔어요.'}${qtErr[Q.day] ? `<br><span style="font-size:11px;opacity:.7">(원인: ${esc(qtErr[Q.day])})</span>` : ''}</div>`}</div>
       <section class="qt-read" aria-label="오늘의 말씀과 해설">
         ${viewQTContent(Q)}

@@ -35,10 +35,17 @@ const text = (s: unknown, max = 6000) =>
     .replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').trim().slice(0, max);
 const line = (s: unknown, max = 120) => text(s, max).replace(/\s+/g, ' ');
 
-async function timed(url: string, init: RequestInit, ms = 8000) {
+// 응답 본문까지 시간 안에 다 읽어요(본문이 끝없이 늦게 오면 함수 전체가 멈춰 버려요)
+async function timed(url: string, init: RequestInit, ms = 8000, max = 3_000_000) {
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), ms);
-  try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(t); }
+  let t = 0;
+  const late = new Promise<never>((_, no) => { t = setTimeout(() => { ctl.abort(); no(new Error('timeout')); }, ms); });
+  try {
+    const r = await Promise.race([fetch(url, { ...init, signal: ctl.signal }), late]);
+    const buf = new Uint8Array(await Promise.race([r.arrayBuffer(), late]));
+    if (buf.length > max) throw new Error('too big');
+    return { status: r.status, ok: r.ok, type: r.headers.get('content-type') || '', buf, text: () => new TextDecoder().decode(buf) };
+  } finally { clearTimeout(t); }
 }
 
 // 공개 큐티 페이지와 같은 방식(GET ?qt_ty=&Base_de=)으로 먼저, 안 되면 POST로 불러요
@@ -52,7 +59,7 @@ async function ask(ep: string, day: string, diag: string[]): Promise<unknown> {
   for (const [url, init] of tries) {
     try {
       const r = await timed(url, init);
-      const body = await r.text();
+      const body = r.text();
       if (r.status === 404) { diag.push(`${ep} ${init.method} 404`); continue; }
       if (!r.ok) { diag.push(`${ep} ${init.method} ${r.status}`); continue; }
       try { let d = JSON.parse(body); if (typeof d === 'string') d = JSON.parse(d); return d; }
@@ -81,9 +88,8 @@ const PAGE_BASES = [
 async function getPages(files: string[], diag: string[]) {
   const tryOne = async (url: string) => {
     try {
-      const r = await timed(url, { headers: { 'User-Agent': UA, Referer: 'https://sum.su.or.kr:8888/bible/today' } }, 6000);
-      const type = r.headers.get('content-type') || '';
-      const buf = new Uint8Array(await r.arrayBuffer());
+      const r = await timed(url, { headers: { 'User-Agent': UA, Referer: 'https://sum.su.or.kr:8888/bible/today' } }, 4000);
+      const type = r.type; const buf = r.buf;
       if (r.ok && /^image\//.test(type) && buf.length > 8000) {
         let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
         return `data:${type.split(';')[0]};base64,${btoa(bin)}`;
@@ -91,27 +97,28 @@ async function getPages(files: string[], diag: string[]) {
       return `x${r.status} ${buf.length}B`;
     } catch (e) { return `x${errText(e).slice(0, 40)}`; }
   };
-  const notes: string[] = [];
-  for (const base of PAGE_BASES) {
-    const first = await tryOne(base + files[0]);
-    if (first.startsWith('data:')) {
-      const rest = await Promise.all(files.slice(1).map((f) => tryOne(base + f)));
-      return { pages: [first, ...rest.filter((x) => x.startsWith('data:'))], note: '' };
-    }
-    notes.push(`${new URL(base).host}${new URL(base).pathname} ${first.slice(1)}`);
+  const firsts = await Promise.all(PAGE_BASES.map((b) => tryOne(b + files[0])));
+  const hit = firsts.findIndex((x) => x.startsWith('data:'));
+  if (hit >= 0) {
+    const rest = await Promise.all(files.slice(1).map((f) => tryOne(PAGE_BASES[hit] + f)));
+    return { pages: [firsts[hit], ...rest.filter((x) => x.startsWith('data:'))], note: '' };
   }
+  const notes = PAGE_BASES.map((b, i) => `${new URL(b).host}${new URL(b).pathname} ${firsts[i].slice(1)}`);
   const note = `지면 ${files[0]}: ${notes.join(', ')}`;
   diag.push(note);
   return { pages: [] as string[], note };
 }
 
-async function getContent(day: string): Promise<Content | { ok: false; day: string; error: string; none?: boolean }> {
-  const hit = cache.get(day);
+async function getContent(day: string, wantPages: boolean): Promise<Content | { ok: false; day: string; error: string; none?: boolean }> {
+  const key = `${day}|${wantPages ? 'p' : 't'}`;
+  const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.v;
   const diag: string[] = [];
   const [detail, bible] = await Promise.all([ask('BodyMatterDetail', day, diag), ask('BodyBible', day, diag)]);
   const d = (Array.isArray(detail) ? detail[0] : detail) as Record<string, unknown> | null;
-  const title = line(d?.Qt_sj);
+  // 제목 자리에 지면 파일 이름 같은 값이 오면 버려요
+  const rawTitle = line(Array.isArray(d?.Qt_sj) ? (d?.Qt_sj as unknown[]).join('') : d?.Qt_sj);
+  const title = /^[A-Z],?\d{8}|\.(jpe?g|png)$|^[\w,.-]+$/i.test(rawTitle) ? '' : rawTitle;
   const ref = makeRef(d?.Bible_name, d?.Bible_chapter);
   if (!d || (!title && !ref)) {
     const none = diag.length > 0 && diag.every((x) => / 404$/.test(x));
@@ -126,12 +133,12 @@ async function getContent(day: string): Promise<Content | { ok: false; day: stri
   const isFile = (t: string) => /^[\w-]+\.(jpe?g|png|gif)$/i.test(t.trim());
   const sections = raw.filter((x) => !isFile(x.t));
   const files = raw.map((x) => x.t.trim()).filter(isFile).slice(0, 4);
-  const { pages, note } = files.length ? await getPages(files, diag) : { pages: [] as string[], note: '' };
+  const { pages, note } = files.length && wantPages ? await getPages(files, diag) : { pages: [] as string[], note: files.length ? 'skip' : '' };
   const v: Content = {
     ok: true, day, edition: '매일성경 초등 고학년', title, ref, summary: text(d.Qt_Brf, 600),
-    verses, sections, pages, pagesNote: files.length && !pages.length ? `${note} (Pay_ty ${String(d.Pay_ty ?? '-')})` : '', song: d.Bible_song ? String(d.Bible_song).slice(0, 6) : '',
+    verses, sections, pages, pagesNote: !files.length ? '' : !wantPages ? 'skip' : pages.length ? '' : `${note} (Pay_ty ${String(d.Pay_ty ?? '-')})`, song: d.Bible_song ? String(d.Bible_song).slice(0, 6) : '',
   };
-  cache.set(day, { at: Date.now(), v });
+  cache.set(key, { at: Date.now(), v });
   if (cache.size > 6) cache.delete(cache.keys().next().value!);
   return v;
 }
@@ -141,7 +148,14 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   const body = await req.json().catch(() => ({}));
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(body.day || '')) ? String(body.day) : kstToday();
-  const c = await getContent(day);
-  if (!c.ok || body.want === 'content') return json(c);
-  return json({ ok: true, day, title: c.title, ref: c.ref });
+  try {
+    const c = await getContent(day, body.want === 'pages');
+    if (!c.ok) return json(c);
+    if (body.want === 'pages') return json({ ok: true, day, pages: c.pages, pagesNote: c.pagesNote });
+    if (body.want === 'content') return json({ ...c, pages: [], pagesNote: c.pagesNote === 'skip' ? 'later' : '' });
+    return json({ ok: true, day, title: c.title, ref: c.ref });
+  } catch (e) {
+    // 어떤 오류든 이유가 담긴 답을 돌려줘요(그냥 죽으면 폰에는 '요청을 보내지 못함'으로만 보여요)
+    return json({ ok: false, day, error: `qt ${errText(e)}` });
+  }
 });
