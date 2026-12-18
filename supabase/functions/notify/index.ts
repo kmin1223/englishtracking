@@ -3,7 +3,7 @@
 // - { type: 'cheer', cheer_id }  → 응원을 받은 사람에게 "OO님이 👏 응원을 보냈어요" + 한마디
 // - { type: 'chat', message_id } → 그룹 채팅 새 메시지. 그룹별로 30분에 한 번, 밤 10시~아침 8시 제외 (대상은 SQL이 고름)
 // - { type: 'reminder' }         → 매시 정각 예약 작업이 부름. 그 시각으로 설정했고 오늘 아직 공부 안 한 사람에게 저녁 알림 (+ 가족 일정 알림)
-// - { type: 'calendar' }         → 10분마다 예약 작업이 부름. 가족 일정 1시간 전 알림, 축구 전날 밤 9시, 아침 7시 요약
+// - { type: 'calendar' }         → 10분마다 예약 작업이 부름. 가족 일정 1시간 전 알림, 축구 전날 밤 9시, 아침 7시 요약, 가정 예배 알림
 // - { type: 'cal_test' }         → 로그인한 사람 자신에게만 시험 알림 한 번
 // 필요한 비밀값(Edge Functions › Secrets): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET
 import webpush from 'npm:web-push@3.6.7';
@@ -199,7 +199,7 @@ const EV_COLS = 'id, group_id, title, starts_at, ends_at, all_day, place, note, 
 // deno-lint-ignore no-explicit-any
 export async function calendarWork(db: any, nowMs = Date.now()) {
   const hour = new Date(nowMs + KST).getUTCHours();
-  const out = { hour, events: 0, kit: 0, brief: 0, sent: 0 };
+  const out: { hour: number; events: number; kit: number; brief: number; sent: number; worship?: number } = { hour, events: 0, kit: 0, brief: 0, sent: 0 };
   const cache = new Map<string, Member[]>();
   await db.from('family_alert_log').delete().lt('sent_at', new Date(nowMs - 3 * 86400 * 1000).toISOString());
 
@@ -268,6 +268,27 @@ export async function calendarWork(db: any, nowMs = Date.now()) {
       out.brief++;
       out.sent += await pushTo(db, targets, { title: `📅 오늘 가족 일정 ${evs.length}개`, body: shown.join('\n'), url: './?tab=cal', tag: `brief-${day}` });
     }
+  }
+  // 4) 주 1회 가정 예배: 정한 요일·시각 5~15분 전에 가족 모두에게 (10분마다 도는 작업 중 한 번)
+  const wd = new Date(nowMs + KST).getUTCDay();
+  const { data: ws } = await db.from('family_worship').select('group_id, weekday, at_time, alert').eq('alert', true).eq('weekday', wd);
+  for (const w of (ws ?? []) as { group_id: string; weekday: number; at_time: string; alert: boolean }[]) {
+    const [hh, mm] = String(w.at_time).split(':').map(Number);
+    const at = kstDayStart(nowMs) + (hh * 60 + mm) * 60000;
+    if (nowMs < at - 15 * 60000 || nowMs >= at - 4 * 60000) continue;
+    const members = await membersOf(db, cache, w.group_id);
+    const targets = members.filter((m) => m.alert).map((m) => m.id);
+    const day = kstYmd(nowMs);
+    if (!targets.length || !(await claim(db, `worship:${w.group_id}:${day}`))) continue;
+    const { count } = await db.from('family_prayers').select('id', { count: 'exact', head: true })
+      .eq('group_id', w.group_id).is('answered_at', null).gt('created_at', new Date(nowMs - 120 * 86400000).toISOString());
+    const hm = `${hh < 12 ? '오전' : hh < 18 ? '오후' : '저녁'} ${hh % 12 || 12}:${String(mm).padStart(2, '0')}`;
+    out.worship = (out.worship || 0) + 1;
+    out.sent += await pushTo(db, targets, {
+      title: '🙏 곧 가정 예배 시간이에요',
+      body: `오늘 ${hm}에 함께 모여요${count ? ` · 기도 제목 ${count}개` : ''}`,
+      url: './?qt=worship', tag: `worship-${day}`,
+    });
   }
   return out;
 }

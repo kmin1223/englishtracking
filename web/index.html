@@ -775,6 +775,22 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
 .qt-steps .qt-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--accent-soft, rgba(0,0,0,.06)); }
 .qt-steps .qt-h { font-weight: 700; font-size: 17px; }
 .qt-steps .qt-p { line-height: 1.55; }
+.qt-ws-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 12px; background: var(--seg-bg); }
+.qt-ws-home { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+.pr-mini { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+.pr-mini li, .pr-row { overflow-wrap: anywhere; }
+.cdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.qt-order { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.qt-rd { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 999px; color: #fff; background: var(--c, var(--tag0)); white-space: nowrap; }
+.qt-vlist .qt-v { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; padding: 3px 0; }
+.qt-fold { margin-top: 10px; }
+.qt-fold > summary { cursor: pointer; font-weight: 700; color: var(--muted); padding: 6px 0; }
+.pr-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pr-row { display: flex; align-items: center; gap: 6px; }
+.pr-row.done > div > span { text-decoration: line-through; opacity: .7; }
+.pr-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.qt-big .qt-rd { font-size: 15px; }
+.qt-big .qt-vlist .qt-v, .qt-big .pr-row { font-size: 19px; }
 .qt-big .qt-ref-big { font-size: 34px; }
 .qt-big .qt-title-big { font-size: 24px; }
 .qt-big .qt-steps .qt-h { font-size: 22px; }
@@ -959,6 +975,12 @@ class LocalStore {
   async calDelete(id) { return localCal('delete', { id }); }
   async calSearch(gid, q) { return localCal('search', { q }); }
   async qtNoteGet(gid, day) { const m = LS.get('qtn', {}); return m[day] || { day, body: '' }; }
+  async worshipGet() { return LS.get('worship', null); }
+  async worshipSet(gid, w) { if (!w) { LS.del('worship'); return null; } LS.set('worship', w); return w; }
+  async prayerList() { const cut = Date.now() - 14 * 86400000; return LS.get('prayers', []).filter((x) => !x.answered_at || Date.parse(x.answered_at) > cut); }
+  async prayerAdd(gid, person, body) { const l = LS.get('prayers', []); l.push({ id: Date.now(), person: person || null, body: String(body).trim().slice(0, 200), answered_at: null, created_at: new Date().toISOString() }); LS.set('prayers', l.slice(-60)); return this.prayerList(); }
+  async prayerAnswer(id, on) { LS.set('prayers', LS.get('prayers', []).map((x) => (x.id === id ? { ...x, answered_at: on ? new Date().toISOString() : null } : x))); return this.prayerList(); }
+  async prayerDelete(id) { LS.set('prayers', LS.get('prayers', []).filter((x) => x.id !== id)); return this.prayerList(); }
   async qtNoteSet(gid, day, body) { const m = LS.get('qtn', {}); m[day] = { day, body: String(body || '').trim().slice(0, 1000), at: new Date().toISOString(), by: '나' }; const ks = Object.keys(m).sort().reverse(); ks.slice(60).forEach((k) => delete m[k]); LS.set('qtn', m); return m[day]; }
   async calSeriesCreate(gid, ev, starts, durSec) { const sid = uuid(); starts.forEach((st) => localCal('save', { ...ev, id: null, start: st, end: durSec == null ? null : new Date(new Date(st).getTime() + durSec * 1000).toISOString(), series: sid })); return { series: sid, count: starts.length }; }
   async calSeriesUpdate(id, ev) { return localCal('seriesUpdate', { id, ev }); }
@@ -1050,6 +1072,12 @@ class SupaStore {
   async qtInfo(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'info' } }); if (error) throw error; return data; }
   async qtContent(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'content' } }); if (error) throw error; return data; }
   async qtNoteGet(gid, day) { const { data, error } = await this.db.rpc('qt_note_get', { p_group: gid, p_day: day }); if (error) throw error; return data; }
+  async worshipGet(gid) { const { data, error } = await this.db.rpc('worship_get', { p_group: gid }); if (error) throw error; return data; }
+  async worshipSet(gid, w) { const { data, error } = await this.db.rpc('worship_set', { p_group: gid, p_weekday: w ? w.weekday : null, p_time: w ? w.time : null, p_alert: w ? w.alert : null }); if (error) throw error; return data; }
+  async prayerList(gid) { const { data, error } = await this.db.rpc('prayer_list', { p_group: gid }); if (error) throw error; return data || []; }
+  async prayerAdd(gid, person, body) { const { data, error } = await this.db.rpc('prayer_add', { p_group: gid, p_person: person || null, p_body: body }); if (error) throw error; return data || []; }
+  async prayerAnswer(id, on) { const { data, error } = await this.db.rpc('prayer_answer', { p_id: id, p_on: !!on }); if (error) throw error; return data || []; }
+  async prayerDelete(id) { const { data, error } = await this.db.rpc('prayer_delete', { p_id: id }); if (error) throw error; return data || []; }
   async qtNoteSet(gid, day, body) { const { data, error } = await this.db.rpc('qt_note_set', { p_group: gid, p_day: day, p_body: body }); if (error) throw error; return data; }
   async calKeyMake(gid) { const { data, error } = await this.db.rpc('cal_key_make', { p_group: gid }); if (error) throw error; return data; }
   async calKeyDrop(gid) { const { error } = await this.db.rpc('cal_key_drop', { p_group: gid }); if (error) throw error; }
@@ -1261,6 +1289,8 @@ const S = {
   member: null,        // 방장이 보는 멤버 기록: { id, name, day, list, adding, editId, delId, error, busy }
   askStill: false,     // '아직 공부 중이에요?' 확인 창
   pickTag: null,       // 공부 시작 전 종류 고르기 창: { tag }
+  worship: null,       // 가정 예배 요일·시간 { gid, v: { weekday, time, alert } | null }
+  prayers: null,       // 가족 기도 제목 { gid, list }
   chat: null,          // 열린 채팅: { gid, list, error, sending, selId, draft }
   chatUnread: {},      // 그룹별 안 읽은 메시지 수
   chatUrls: {},        // 채팅 사진 임시 주소: { path: { url, exp } }
@@ -1436,7 +1466,8 @@ async function loadData() {
     const tab = new URLSearchParams(location.search).get('tab');
     if (['group', 'cal', 'chat', 'stats'].includes(tab)) LS.set('openTab', tab);
     if (new URLSearchParams(location.search).get('chat')) LS.set('openTab', 'chat');
-    if (code || tab) history.replaceState(null, '', location.pathname);
+    if (new URLSearchParams(location.search).get('qt') === 'worship') LS.set('openWorship', true);
+    if (code || tab || new URLSearchParams(location.search).get('qt')) history.replaceState(null, '', location.pathname);
   } catch (e) {}
 })();
 
@@ -1472,6 +1503,7 @@ async function afterAuth() {
     const code = LS.get('pendingJoin', null);
     if (code) { S.tab = 'group'; checkInvite(code); }
     if (LS.get('openTab', null)) { S.tab = LS.get('openTab', 'home'); LS.del('openTab'); }
+    if (LS.get('openWorship', false)) { LS.del('openWorship'); S.tab = 'home'; setTimeout(() => qtOpen(null, 'worship'), 300); }
     loadCheers(); checkPush();
     loadGroups();
   } else loadCalHome();
@@ -3597,6 +3629,7 @@ function calCachePut(kind, key, d) {
 function staleText(at) { const d = new Date(at); const same = ymd(d) === ymd(new Date()); return `${same ? '' : `${d.getMonth() + 1}/${d.getDate()} `}${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 async function loadCalHome() {
   const gid = calGid();
+  loadWorship();
   calLive(gid);
   if (!S.store || !S.store.calList || !gid) { S.calHome = null; return; }
   const from = dayStart(new Date()), to = new Date(from.getTime() + 3 * 86400000);
@@ -3665,6 +3698,68 @@ async function qtLoad(day) {
   if (qtLoading[day] === true) delete qtLoading[day];
   if (S.screen === 'app' && !typing() && (S.qt || S.tab === 'home')) render();
 }
+// ── 주 1회 가정 예배: 예배 요일·시간, 읽기 순서, 주마다 바뀌는 아이 질문, 가족 기도 제목 ──
+const WS_EPOCH = new Date('2026-01-05T00:00:00').getTime();   // 월요일
+const qtWeekIdx = (day) => Math.floor((new Date(`${day}T00:00:00`).getTime() - WS_EPOCH) / (7 * 86400000));
+const KID_QS = [
+  ['오늘 말씀에 누가 나왔고, 무슨 일이 있었나요?', '하나님은 어떤 분으로 나왔나요?', '이번 주에 해 볼 한 가지는 뭘까요?'],
+  ['가장 기억에 남는 구절은 어디예요? 왜요?', '그 구절로 하나님이 나에게 하시는 말씀은 뭘까요?', '이번 주에 가족을 위해 할 수 있는 일은?'],
+  ['오늘 말씀을 한 문장으로 말해 보면?', '말씀 속 사람들은 어떤 마음이었을까요?', '나라면 어떻게 했을까요?'],
+  ['오늘 말씀에서 감사할 것을 하나 찾아볼까요?', '하나님이 기뻐하신 행동은 무엇이었나요?', '이번 주에 고맙다고 말할 사람은 누구예요?'],
+  ['오늘 말씀에서 하지 말라고 하신 것이 있나요?', '왜 그렇게 말씀하셨을까요?', '이번 주에 조심할 한 가지는 뭘까요?'],
+  ['하나님이 하신 약속을 찾아볼까요?', '그 약속이 나에게 어떤 힘이 되나요?', '이번 주에 그 약속이 필요한 때는 언제일까요?'],
+  ['오늘 말씀을 그림으로 그린다면 어떤 장면이에요?', '그 장면에서 하나님은 무엇을 하고 계실까요?', '이 이야기를 누구에게 들려주고 싶어요?'],
+  ['오늘 말씀에서 궁금한 점은 뭐예요?', '엄마 아빠는 어떻게 생각하세요?', '우리 가족이 함께 해 볼 일은 뭘까요?'],
+];
+const kidQs = (day) => KID_QS[((qtWeekIdx(day) % KID_QS.length) + KID_QS.length) % KID_QS.length];
+function wsTimeText(t) { const [h, m] = String(t || '').split(':').map(Number); if (isNaN(h)) return ''; return `${h < 12 ? '오전' : h < 18 ? '오후' : '저녁'} ${h % 12 || 12}:${pad(m || 0)}`; }
+// 다음 예배 날(오늘 예배 시간이 안 지났으면 오늘)
+function wsNext(w, now = new Date()) {
+  if (!w) return null;
+  const [h, m] = String(w.time).split(':').map(Number);
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, h, m);
+    if (d.getDay() === w.weekday && d.getTime() + 90 * 60000 > now.getTime()) return d;
+  }
+  return null;
+}
+function wsWhenText(w) {
+  const d = wsNext(w); if (!d) return '';
+  const t0 = dayStart(new Date()).getTime(), dd = dayStart(d).getTime();
+  const lead = dd === t0 ? '오늘' : dd === t0 + 86400000 ? '내일' : `${d.getMonth() + 1}/${d.getDate()} ${WEEKDAYS[d.getDay()]}요일`;
+  return `${lead} ${wsTimeText(w.time)}`;
+}
+function qtMembers() { const H = S.calHome; return (H && H.gid === calGid() && H.members) || calMembers() || []; }
+function qtPersonName(id) { if (!id) return '가족 모두'; const m = qtMembers().find((x) => x.id === id); return m ? (calGiven(m.name) || m.name) : '가족'; }
+function qtPersonColor(id) { return id ? calMemberColor(id, qtMembers()) : 'var(--tag0)'; }
+async function loadWorship() {
+  const gid = calGid(); if (!S.store || !S.store.worshipGet || !gid) { S.worship = null; S.prayers = null; return; }
+  const c = LS.get('ws_' + gid, null);
+  if (!S.worship || S.worship.gid !== gid) { S.worship = { gid, v: c ? c.v : null, ok: false }; S.prayers = { gid, list: c ? c.p : null }; }
+  try {
+    const [v, list] = await Promise.all([S.store.worshipGet(gid), S.store.prayerList(gid)]);
+    if (calGid() !== gid) return;
+    S.worship = { gid, v: v || null, ok: true }; S.prayers = { gid, list: list || [] };
+    LS.set('ws_' + gid, { v: v || null, p: list || [] });
+  } catch (e) { if (S.worship && S.worship.gid === gid) S.worship.err = true; }
+  if (S.screen === 'app' && !typing() && (S.tab === 'home' || S.qt)) render();
+}
+const prayErrText = (e) => { const m = String((e && (e.message || e.details)) || ''); if (/too_many/.test(m)) return '기도 제목이 너무 많아요. 응답된 것을 표시해 주세요.'; if (/too_long/.test(m)) return '기도 제목은 200자까지 쓸 수 있어요.'; if (/prayer_|worship_|does not exist|PGRST20/.test(m + (e && e.code))) return '서버 준비가 아직 안 됐어요. 잠시 뒤에 다시 해 주세요.'; return '저장하지 못했어요. 잠시 뒤에 다시 해 주세요.'; };
+async function prayerDo(fn) {
+  const gid = calGid(); if (!gid || !S.store || !S.store.prayerList) return false;
+  try { const list = await fn(gid); if (calGid() === gid) { S.prayers = { gid, list: list || [] }; const c = LS.get('ws_' + gid, {}) || {}; LS.set('ws_' + gid, { ...c, p: list || [] }); } return true; }
+  catch (e) { toast(prayErrText(e)); return false; }
+  finally { if (!typing()) render(); }
+}
+function viewHomeWorship() {
+  const w = S.worship && S.worship.gid === calGid() ? S.worship.v : null;
+  const open = ((S.prayers && S.prayers.gid === calGid() && S.prayers.list) || []).filter((x) => !x.answered_at);
+  if (!w && !open.length) return '';
+  return `<div class="qt-ws-home">
+    ${w ? `<div class="qt-ws-when">🙏 가정 예배 <b>${esc(wsWhenText(w))}</b></div>` : ''}
+    ${open.length ? `<div class="eyebrow" style="margin-top:4px">우리 가족 기도 제목</div><ul class="pr-mini">${open.slice(0, 5).map((x) => `<li><i class="cdot" style="background:${qtPersonColor(x.person)}"></i><b>${esc(qtPersonName(x.person))}</b> ${esc(x.body)}</li>`).join('')}${open.length > 5 ? `<li class="eyebrow">외 ${open.length - 5}개</li>` : ''}</ul>` : ''}
+  </div>`;
+}
 function qtDayLabel(day) { const d = new Date(`${day}T00:00:00`); const t = qtToday(); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}요일${day === t ? ' · 오늘' : ''}`; }
 function viewHomeQT() {
   if (LS.get('qtOff', false)) return '';
@@ -3677,11 +3772,12 @@ function viewHomeQT() {
     <div class="qt-btns">
       <button class="btn small primary" data-action="qtOpen">오늘 큐티 읽기</button>
       <button class="btn small ghost" data-action="qtOpen" data-go="worship">가정 예배</button>
-    </div></div>`;
+    </div>${viewHomeWorship()}</div>`;
 }
 async function qtOpen(day, go) {
   day = day || qtToday();
-  S.qt = { day, note: null, draft: null, dirty: false, saving: false, noteErr: '' };
+  S.qt = { day, note: null, draft: null, dirty: false, saving: false, noteErr: '', rot: 0, prPerson: null, prDraft: '', wsEdit: null };
+  loadWorship();
   if (qtLoading[day] === 'fail') delete qtLoading[day];
   qtLoadContent(day);
   render();
@@ -3728,27 +3824,38 @@ function qtParts(Q) {
     return { read: `<div class="eyebrow">${msg}</div>`, think: '', pray: '', song: '' };
   }
   let lastC = 0;
-  const verses = L(C.verses).map((v) => { const head = v.c && v.c !== lastC ? `${v.c}장 ` : ''; lastC = v.c || lastC; return `<sup>${head}${esc(v.v || '')}</sup>${esc(v.t)}`; }).join(' ');
+  // 읽기 순서: 가족이 돌아가며 한 절씩. 주마다 첫 사람이 바뀌고, '다음 사람부터'로 한 칸씩 밀 수 있어요
+  const mem = qtMembers(); const order = mem.length > 1 ? mem.map((_, i) => mem[(((qtWeekIdx(Q.day) + (Q.rot || 0)) % mem.length) + mem.length + i) % mem.length]) : [];
+  const vs = L(C.verses);
+  const verses = order.length
+    ? vs.map((v, i) => { const head = v.c && v.c !== lastC ? `${v.c}장 ` : ''; lastC = v.c || lastC; const p = order[i % order.length]; return `<div class="qt-v"><span class="qt-rd" style="--c:${calMemberColor(p.id, mem)}">${esc(calGiven(p.name) || p.name)}</span><span><sup>${head}${esc(v.v || '')}</sup>${esc(v.t)}</span></div>`; }).join('')
+    : vs.map((v) => { const head = v.c && v.c !== lastC ? `${v.c}장 ` : ''; lastC = v.c || lastC; return `<sup>${head}${esc(v.v || '')}</sup>${esc(v.t)}`; }).join(' ');
+  const orderLine = order.length && vs.length ? `<div class="qt-order"><span class="eyebrow">읽는 순서</span> ${order.map((p) => `<span class="qt-rd" style="--c:${calMemberColor(p.id, mem)}">${esc(calGiven(p.name) || p.name)}</span>`).join('<span class="eyebrow">→</span>')}<button type="button" class="btn small ghost" data-action="qtRot">다음 사람부터</button></div>` : '';
   const own = L(C.sections).filter((x) => x && x.t && !isFile(x.t));
   const alt = C.alt && L(C.alt.sections).length ? C.alt : null;
   const all = alt ? L(alt.sections) : own;
   const talk = all.filter((x) => !isPray(x)); const pray = all.filter(isPray);
   const read = `${C.summary ? `<div class="qt-sum">${esc(C.summary)}</div>` : ''}
-    ${verses ? `<div class="qt-verses" style="margin-top:8px">${verses}</div>` : '<div class="eyebrow">성경 본문을 받지 못했어요. 성경책에서 위의 범위를 함께 찾아 읽어요.</div>'}`;
+    ${verses ? `${orderLine}<div class="qt-verses${order.length ? ' qt-vlist' : ''}" style="margin-top:8px">${verses}</div>` : '<div class="eyebrow">성경 본문을 받지 못했어요. 성경책에서 위의 범위를 함께 찾아 읽어요.</div>'}`;
   let think = '';
   if (talk.length) {
-    think = `<div class="qt-h" style="margin-top:10px">오늘의 해설${alt ? ' <span class="eyebrow" style="font-weight:400">· 매일성경 기본판</span>' : ''}</div>
+    think = `<details class="qt-fold"${LS.get('qtFoldOpen', false) ? ' open' : ''}><summary>부모님용 해설 펼치기${alt ? ' <span class="eyebrow" style="font-weight:400">· 매일성경 기본판</span>' : ''}</summary>
       ${alt ? `<p class="notice qt-alt-note" style="margin:4px 0 8px">고학년판 해설은 그림으로만 나와서, 같은 날 기본판(어른용) 해설을 대신 보여 줘요.${alt.ref && alt.ref !== C.ref ? ` 기본판 본문 범위(${esc(alt.ref)})는 고학년 본문과 조금 달라요.` : ''}</p>` : ''}
       ${alt && alt.title ? `<div class="qt-h">${esc(alt.title)}</div>` : ''}
-      ${talk.map(sec).join('')}`;
+      ${talk.map(sec).join('')}</details>`;
   } else if (C.altNote) {
     think = `<div class="eyebrow" style="margin-top:10px">오늘 해설을 불러오지 못했어요. <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 해설 보기</a><br><span style="font-size:11px;opacity:.7">(원인: ${esc(C.altNote)})</span></div>`;
   }
   const prayHTML = pray.map((x) => `<p class="qt-para" style="margin-top:6px">${esc(x.t)}</p>`).join('');
   const song = /^\d{1,3}$/.test(String(C.song || '')) ? `<div class="qt-p" style="margin-top:4px">매일성경이 고른 오늘 찬송: <b>찬송가 ${esc(C.song)}장</b></div>` : '';
-  return { read, think, pray: prayHTML ? `<div class="qt-h" style="margin-top:8px">오늘의 기도 제목${alt ? ' <span class="eyebrow" style="font-weight:400">· 기본판</span>' : ''}</div>${prayHTML}` : '', song };
+  return { read, think, pray: prayHTML ? `<details class="qt-fold"><summary>매일성경 기도 제목 보기${alt ? ' <span class="eyebrow" style="font-weight:400">· 기본판</span>' : ''}</summary>${prayHTML}</details>` : '', song };
 }
-function qtReadNote() { const el = document.getElementById('qtNote'); if (el && S.qt) S.qt.draft = el.value; }
+function qtReadNote() {
+  const el = document.getElementById('qtNote'); if (el && S.qt) S.qt.draft = el.value;
+  const pr = document.getElementById('prInput'); if (pr && S.qt) S.qt.prDraft = pr.value;
+  const E = S.qt && S.qt.wsEdit;
+  if (E) { const wd = document.getElementById('wsDay'), tm = document.getElementById('wsTime'), al = document.getElementById('wsAlert'); if (wd) E.weekday = +wd.value; if (tm && tm.value) E.time = tm.value; if (al) E.alert = al.checked; }
+}
 async function qtNoteSave() {
   const Q = S.qt; if (!Q || Q.saving) return; qtReadNote();
   const body = String(Q.draft ?? (Q.note && Q.note.body) ?? '').trim();
@@ -3757,6 +3864,50 @@ async function qtNoteSave() {
   try { const n = await S.store.qtNoteSet(calGid(), Q.day, body); if (S.qt === Q) { Q.note = n || { day: Q.day, body }; Q.draft = null; Q.dirty = false; Q.noteErr = ''; } toast('가족 메모를 남겼어요.'); }
   catch (e) { toast('메모를 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.'); }
   if (S.qt === Q) { Q.saving = false; render(); }
+}
+function viewWsSetting() {
+  const Q = S.qt; const W = S.worship && S.worship.gid === calGid() ? S.worship : null; const w = W && W.v; const E = Q.wsEdit;
+  if (E) {
+    return `<div class="card qt-ws" style="gap:8px">
+      <div style="font-weight:700">가정 예배 요일과 시간</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <select class="input" id="wsDay" aria-label="요일" style="width:auto">${WEEKDAYS.map((d, i) => `<option value="${i}" ${E.weekday === i ? 'selected' : ''}>${d}요일</option>`).join('')}</select>
+        <input class="input" type="time" id="wsTime" step="600" value="${esc(E.time)}" aria-label="시간" style="width:auto">
+      </div>
+      <label class="row" style="gap:8px"><input type="checkbox" id="wsAlert" ${E.alert ? 'checked' : ''}> 예배 15분쯤 전에 가족 모두에게 알림</label>
+      <div class="row" style="gap:6px">
+        <button type="button" class="btn small primary" data-action="wsSave" ${E.busy ? 'disabled' : ''}>${E.busy ? '저장 중…' : '저장'}</button>
+        <button type="button" class="btn small" data-action="wsCancel">취소</button>
+        ${w ? `<button type="button" class="btn small ghost" data-action="wsClear" style="margin-left:auto;color:var(--danger)">예배 요일 지우기</button>` : ''}
+      </div>
+    </div>`;
+  }
+  return `<div class="qt-ws-row">${w
+      ? `<span>🙏 매주 <b>${WEEKDAYS[w.weekday]}요일 ${esc(wsTimeText(w.time))}</b>${w.alert ? ' · 가족 알림' : ''}</span>`
+      : `<span class="eyebrow">예배 요일을 정하면 그 시간에 가족에게 알림이 가요.</span>`}
+    <button type="button" class="btn small ghost" data-action="wsEdit">${w ? '바꾸기' : '정하기'}</button></div>`;
+}
+function viewPrayers() {
+  const Q = S.qt; const P = S.prayers && S.prayers.gid === calGid() ? S.prayers.list : null;
+  const mem = qtMembers();
+  const list = P || [];
+  const open = list.filter((x) => !x.answered_at), done = list.filter((x) => x.answered_at);
+  const row = (x) => `<li class="pr-row${x.answered_at ? ' done' : ''}">
+      <i class="cdot" style="background:${qtPersonColor(x.person)}"></i>
+      <div style="min-width:0;flex:1"><b>${esc(qtPersonName(x.person))}</b> <span>${esc(x.body)}</span>
+        <div class="eyebrow" style="font-size:12px">${(() => { const d = new Date(x.created_at); return `${d.getMonth() + 1}/${d.getDate()}에 적음`; })()}${x.answered_at ? ' · 🙌 응답됐어요' : ''}</div></div>
+      <button type="button" class="btn small ${x.answered_at ? '' : 'ghost'}" data-action="prAnswer" data-id="${x.id}" data-on="${x.answered_at ? 0 : 1}" aria-pressed="${!!x.answered_at}">${x.answered_at ? '되돌리기' : '응답됐어요'}</button>
+      <button type="button" class="iconbtn" data-action="prDel" data-id="${x.id}" aria-label="기도 제목 지우기">${ICON.close}</button>
+    </li>`;
+  return `<div class="pr-box">
+    <div class="qt-h" style="margin-top:8px;font-size:16px">우리 가족 기도 제목</div>
+    ${P === null ? '<div class="eyebrow">불러오는 중…</div>' : list.length ? `<ul class="pr-list">${open.map(row).join('')}${done.map(row).join('')}</ul>` : '<div class="eyebrow">아직 적은 기도 제목이 없어요.</div>'}
+    <form id="prForm" class="pr-form" novalidate>
+      ${mem.length > 1 ? `<div class="chips" aria-label="누구의 기도 제목">${mem.map((m) => `<button type="button" class="chip" data-action="prPerson" data-id="${m.id}" aria-pressed="${Q.prPerson === m.id}"><i class="cdot" style="background:${calMemberColor(m.id, mem)}"></i>${esc(calGiven(m.name) || m.name)}</button>`).join('')}<button type="button" class="chip" data-action="prPerson" data-id="" aria-pressed="${!Q.prPerson}">가족 모두</button></div>` : ''}
+      <div class="row" style="gap:6px"><input class="input" id="prInput" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${Q.prPerson ? `${esc(qtPersonName(Q.prPerson))}의 기도 제목` : '기도 제목을 적어요'}" value="${esc(Q.prDraft || '')}" aria-label="기도 제목">
+      <button type="submit" class="btn small primary" ${Q.prBusy ? 'disabled' : ''}>추가</button></div>
+    </form>
+  </div>`;
 }
 function viewQT() {
   const Q = S.qt; const c = qtCacheGet(Q.day); const big = LS.get('qtBig', false); const P = qtParts(Q);
@@ -3771,6 +3922,7 @@ function viewQT() {
       <div class="qt-day"><button type="button" class="iconbtn" data-action="qtDay" data-n="-1" aria-label="전날">‹</button>
         <div class="eyebrow" style="font-size:15px;text-align:center">${qtDayLabel(Q.day)}<br>매일성경 초등 고학년</div>
         <button type="button" class="iconbtn" data-action="qtDay" data-n="1" aria-label="다음날" ${Q.day >= qtToday() ? 'disabled' : ''}>›</button></div>
+      ${viewWsSetting()}
       <h3 id="qtWorship" style="margin:6px 0 0">가정 예배 순서</h3>
       <ol class="qt-steps qt-read">
         <li><span class="qt-n">1</span><div><div class="qt-h">찬양</div><div class="qt-p">함께 찬양 한 곡으로 마음을 모아요.</div></div></li>
@@ -3778,11 +3930,10 @@ function viewQT() {
           ${c ? `<div class="qt-ref-big" style="margin-top:8px">${esc(c.ref || '')}</div>${c.title && !qtBadTitle(c.title) ? `<div class="qt-title-big">${esc(c.title)}</div>` : ''}` : ''}
           ${P.read}</div></li>
         <li><span class="qt-n">3</span><div><div class="qt-h">생각 나누기</div>
-          <p class="qt-q">• 오늘 말씀에서 하나님은 어떤 분이세요?</p>
-          <p class="qt-q">• 오늘 말씀이 나에게 하라고 하시는 건 뭘까요?</p>
-          <p class="qt-q">• 이번 주에 한 가지 해 볼 일은?</p>
+          <div class="eyebrow">이번 주 질문 · 돌아가며 한 사람씩 답해요</div>
+          ${kidQs(Q.day).map((q) => `<p class="qt-q">• ${esc(q)}</p>`).join('')}
           ${P.think}</div></li>
-        <li><span class="qt-n">4</span><div><div class="qt-h">기도</div><div class="qt-p">나눈 이야기를 떠올리며 한 사람씩 짧게 기도해요.</div>${P.pray}</div></li>
+        <li><span class="qt-n">4</span><div><div class="qt-h">기도</div><div class="qt-p">지난 기도 제목에 응답이 있었는지 나누고, 이번 주 기도 제목을 한 사람씩 적어요.</div>${viewPrayers()}${P.pray}</div></li>
       </ol>
       <div class="eyebrow qt-credit">출처: 성서유니온선교회 매일성경 초등 고학년${Q.content && Q.content.alt ? "·기본판" : ""} · 성서유니온에서 그때그때 받아 보여 줘요${big ? '' : ' · 글자가 작으면 위의 "글자 크게"를 눌러요'}</div>
       <div class="qt-note">
@@ -5744,6 +5895,25 @@ document.addEventListener('click', async (e) => {
     case 'qtDay': { if (!S.qt) break; qtReadNote(); if (S.qt.dirty && !confirm('저장하지 않은 메모가 있어요. 다른 날로 갈까요?')) break; const d = new Date(`${S.qt.day}T00:00:00`); d.setDate(d.getDate() + (+el.dataset.n || 0)); qtOpen(ymd(d)); break; }
     case 'qtRetry': if (S.qt) { S.qt.contentErr = ''; delete qtLoading[S.qt.day]; qtLoadContent(S.qt.day); qtLoad(S.qt.day); render(); } break;
     case 'qtBig': LS.set('qtBig', !LS.get('qtBig', false)); qtReadNote(); render(); break;
+    case 'qtRot': if (S.qt) { qtReadNote(); S.qt.rot = (S.qt.rot || 0) + 1; render(); } break;
+    case 'wsEdit': if (S.qt) { qtReadNote(); const w = S.worship && S.worship.v; S.qt.wsEdit = { weekday: w ? w.weekday : 0, time: w ? w.time : '20:00', alert: w ? w.alert !== false : true }; render(); } break;
+    case 'wsCancel': if (S.qt) { S.qt.wsEdit = null; render(); } break;
+    case 'wsSave': case 'wsClear': {
+      const Q = S.qt; if (!Q || !Q.wsEdit || Q.wsEdit.busy) break; qtReadNote();
+      const E = Q.wsEdit; const gid = calGid(); const clear = a === 'wsClear';
+      if (!clear && !/^([01]\d|2[0-3]):[0-5]\d$/.test(E.time || '')) { toast('시간을 골라 주세요.'); break; }
+      E.busy = true; render();
+      try {
+        const v = await S.store.worshipSet(gid, clear ? null : { weekday: E.weekday, time: E.time, alert: E.alert });
+        S.worship = { gid, v: v || null, ok: true }; const c = LS.get('ws_' + gid, {}) || {}; LS.set('ws_' + gid, { ...c, v: v || null });
+        if (S.qt === Q) Q.wsEdit = null;
+        toast(clear ? '예배 요일을 지웠어요.' : `매주 ${WEEKDAYS[E.weekday]}요일 ${wsTimeText(E.time)}로 정했어요.`);
+      } catch (err) { E.busy = false; toast(prayErrText(err)); }
+      render(); break;
+    }
+    case 'prPerson': if (S.qt) { qtReadNote(); S.qt.prPerson = el.dataset.id || null; render(); setTimeout(() => document.getElementById('prInput')?.focus(), 30); } break;
+    case 'prAnswer': { qtReadNote(); const id = +el.dataset.id, on = el.dataset.on === '1'; if (await prayerDo((gid) => S.store.prayerAnswer(id, on)) && on) toast('🙌 응답됐어요!'); break; }
+    case 'prDel': { qtReadNote(); const id = +el.dataset.id; if (!confirm('이 기도 제목을 지울까요?')) break; await prayerDo((gid) => S.store.prayerDelete(id)); break; }
     case 'qtNoteSave': qtNoteSave(); break;
     case 'calSearchOpen': S.calSearch = { q: '', res: null }; render(); setTimeout(() => { const i = document.getElementById('calSearchInput'); if (i) i.focus(); }, 30); break;
     case 'calSearchClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.calSearch = null; render(); break;
@@ -5904,6 +6074,15 @@ document.addEventListener('change', async (e) => {
 
 document.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (e.target.id === 'prForm') {
+    const Q = S.qt; if (!Q || Q.prBusy) return;
+    const inp = document.getElementById('prInput'); const body = (inp ? inp.value : '').trim();
+    if (!body) { inp && inp.focus(); return; }
+    Q.prBusy = true; Q.prDraft = body; qtReadNote();
+    const ok = await prayerDo((gid) => S.store.prayerAdd(gid, Q.prPerson, body));
+    Q.prBusy = false; if (ok) { Q.prDraft = ''; Q.prPerson = null; } render();
+    return;
+  }
   if (e.target.id === 'addForm') {
     const date = document.getElementById('addDate').value;
     const st = document.getElementById('addStart').value;
