@@ -4264,16 +4264,16 @@ async function calGcalSave() {
 function calFind(id) { return [(S.calData && S.calData.events) || [], (S.calHome && S.calHome.events) || []].flat().find((x) => x.id === id) || null; }
 
 function viewTabbar() {
-  // '기록' 탭 = 내 기록(stats) + 함께(group). 누르면 마지막에 본 칸으로 열려요.
+  // '기록' 탭 = 함께(group) + 내 기록(stats). 누르면 항상 '함께'로 열려요 (아이들이 늘 보는 화면).
   const inRec = S.tab === 'stats' || S.tab === 'group';
-  const recTab = inRec ? S.tab : (LS.get('recSeg', 'stats') === 'group' ? 'group' : 'stats');
+  const recTab = inRec ? S.tab : 'group';
   const tabs = [['home', '홈', ICON.home], ['cal', '일정', ICON.cal], [recTab, '기록', ICON.stats], ['chat', '채팅', ICON.chat], ['hero', '아바타', ICON.shield], ['settings', '설정', ICON.gear]];
   const unread = Object.values(S.chatUnread || {}).reduce((a, n) => a + (n || 0), 0);
   const cur = (k) => S.tab === k || (k === recTab && inRec);
   return `<div class="tabbar"><nav aria-label="주요 메뉴">${tabs.map(([k, l, i]) => `<button class="tab" data-action="tab" data-tab="${k}" ${cur(k) ? 'aria-current="page"' : ''}><span class="tabicon">${i}${k === 'chat' && unread ? `<span class="badge-dot" aria-label="안 읽은 메시지 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : ''}</span><span>${l}</span></button>`).join('')}</nav></div>`;
 }
 function recSeg() {
-  return `<div class="seg" role="tablist" aria-label="기록 보기" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[['stats', '내 기록'], ['group', '함께']].map(([k, l]) => `<button role="tab" aria-selected="${S.tab === k}" data-action="tab" data-tab="${k}">${l}</button>`).join('')}</div>`;
+  return `<div class="seg" role="tablist" aria-label="기록 보기" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[['group', '함께'], ['stats', '내 기록']].map(([k, l]) => `<button role="tab" aria-selected="${S.tab === k}" data-action="tab" data-tab="${k}">${l}</button>`).join('')}</div>`;
 }
 
 function bonusLine() {
@@ -5603,7 +5603,7 @@ document.addEventListener('click', async (e) => {
       render(); toast(first ? `월 ${S.draftGoal}시간, 시작해 볼까요?` : `월 목표를 ${S.draftGoal}시간으로 바꿨어요.`);
       break;
     }
-    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.calCompact = false; S.puzzleWeek = null; S.memberArt = null; S.memberAv = null; S.avClassSheet = false; S.avGalleryOpen = false; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'stats' || S.tab === 'group') LS.set('recSeg', S.tab); if (S.tab === 'group') refreshBoard(); if (S.tab === 'cal') { S.calEdit = null; loadCal(); } if (S.tab === 'home') loadCalHome(); if (S.tab === 'hero') loadAvatar(); if (S.tab === 'stats') { loadStarHist(); if (!S.avatar) loadAvatar(); } break;
+    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.calCompact = false; S.puzzleWeek = null; S.memberArt = null; S.memberAv = null; S.avClassSheet = false; S.avGalleryOpen = false; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); if (S.tab === 'cal') { S.calEdit = null; loadCal(); } if (S.tab === 'home') loadCalHome(); if (S.tab === 'hero') loadAvatar(); if (S.tab === 'stats') { loadStarHist(); if (!S.avatar) loadAvatar(); } break;
     case 'groupPick': if (S.chat) closeChat(); S.member = null; S.cheersToday = null; S.cheerListFor = null; S.groupId = el.dataset.id; LS.set('group_' + S.store.uid, S.groupId); S.board = null; S.confirmLeave = false; S.groupForm = null; render(); refreshBoard(); break;
     case 'groupForm': S.groupForm = el.dataset.form || null; S.groupError = ''; render(); document.getElementById(S.groupForm === 'join' ? 'joinCode' : 'groupName')?.focus(); break;
     case 'invite': S.inviteSheet = true; render(); break;
