@@ -180,10 +180,11 @@ h1, h2 { text-wrap: balance; margin: 0; }
   .cal-screen.compact { min-height: calc(100vh + 320px); }
   .cal-screen.compact .fcal > button:not(.wsel) { display: none; }
   .cal-screen.compact .cal-handle { display: block; margin-top: -4px; }
-  .cal-fab { display: flex; align-items: center; justify-content: center; position: fixed; z-index: 4; width: 56px; height: 56px; border-radius: 50%; border: 0;
-    right: max(16px, calc(50vw - 224px)); bottom: calc(80px + max(8px, env(safe-area-inset-bottom, 0px)));
+  .cal-fab { display: flex; align-items: center; justify-content: center; position: fixed; z-index: 4; width: 48px; height: 48px; border-radius: 50%; border: 0;
+    right: max(12px, calc(50vw - 228px)); bottom: calc(80px + max(8px, env(safe-area-inset-bottom, 0px)));
     background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 18px rgba(0, 0, 0, .22); cursor: pointer; }
-  .cal-fab svg { width: 26px; height: 26px; }
+  .cal-fab svg { width: 24px; height: 24px; }
+  .cal-right > .card { padding-right: 52px; }   /* 떠 있는 + 버튼이 글자를 가리지 않게 */
   .cal-screen { padding-bottom: 168px; }
 }
 @media (min-width: 900px) and (orientation: landscape) {
@@ -3589,7 +3590,7 @@ function viewCal() {
   const band = D && !local ? viewCalBand(D) : '';
   return `<div class="screen cal-screen${S.calCompact ? ' compact' : ''}">
     <div class="between">
-      <div style="display:flex;flex-direction:column;gap:2px"><div class="eyebrow">${esc(g.name)}</div><h1 class="title">가족 일정</h1></div>
+      <div style="display:flex;flex-direction:column;gap:2px">${!local && (S.groups || []).length > 1 ? `<div class="eyebrow">${esc(g.name)}</div>` : ''}<h1 class="title">가족 일정</h1></div>
       <button class="btn primary small cal-add-top" data-action="calNew" style="min-height:40px">${ICON.plus}<span>일정</span></button>
     </div>
     ${!local && (S.groups || []).length > 1 ? `<div class="chips" aria-label="그룹 고르기">${S.groups.map((x) => `<button class="chip" aria-pressed="${x.id === g.id}" data-action="calGroup" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
