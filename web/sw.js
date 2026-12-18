@@ -1,4 +1,4 @@
-// 영어 공부 타이머 서비스 워커: 앱 화면을 캐시해 두고, 연결이 끊겨도 열리게 합니다.
+// 우리 가족 앱 서비스 워커: 앱 화면을 캐시해 두고, 연결이 끊겨도 열리게 합니다.
 // 앱 파일을 고친 뒤 배포할 때는 CACHE 이름의 숫자를 올려주세요.
 const CACHE = 'eh-shell-dev';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
@@ -46,11 +46,11 @@ self.addEventListener('fetch', (e) => {
   // Supabase API 요청은 건드리지 않음
 });
 
-// 폰 알림: 응원 받기, 그룹 멤버 공부 시작
+// 폰 알림: 가족 일정, 응원 받기, 그룹 멤버 공부 시작
 self.addEventListener('push', (e) => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: e.data ? e.data.text() : '영어 공부 타이머' }; }
-  e.waitUntil(self.registration.showNotification(d.title || '영어 공부 타이머', {
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: e.data ? e.data.text() : '우리 가족' }; }
+  e.waitUntil(self.registration.showNotification(d.title || '우리 가족', {
     body: d.body || '',
     icon: './icon-192.png',
     badge: './icon-192.png',

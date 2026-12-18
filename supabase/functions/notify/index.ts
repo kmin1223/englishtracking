@@ -1,4 +1,4 @@
-// 영어 공부 타이머: 폰 알림 보내기 (Supabase Edge Function 'notify')
+// 우리 가족 앱: 폰 알림 보내기 (Supabase Edge Function 'notify')
 // - { type: 'study' }            → 같은 그룹 멤버들에게 "OO님이 공부를 시작했어요" (한 사람당 30분에 한 번)
 // - { type: 'cheer', cheer_id }  → 응원을 받은 사람에게 "OO님이 👏 응원을 보냈어요" + 한마디
 // - { type: 'chat', message_id } → 그룹 채팅 새 메시지. 그룹별로 30분에 한 번, 밤 10시~아침 8시 제외 (대상은 SQL이 고름)

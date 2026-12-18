@@ -759,6 +759,8 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
   .home > .notice { order: 2; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.install-hint { gap: 8px; border-color: var(--accent, #2F5BEA); }
+.install-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; line-height: 1.5; }
 </style>
 
 </head>
@@ -1002,6 +1004,7 @@ class SupaStore {
   async calList(gid, from, to) { const { data, error } = await this.db.rpc('cal_list', { p_group: gid, p_from: from, p_to: to }); if (error) throw error; return data; }
   async calSave(gid, ev) { const { data, error } = await this.db.rpc('cal_save', { p_group: gid, p_id: ev.id || null, p_title: ev.title, p_start: ev.start, p_end: ev.end, p_all_day: ev.allDay, p_place: ev.place || null, p_note: ev.note || null, p_who: ev.who || [] }); if (error) throw error; return data; }
   async calDelete(id) { const { error } = await this.db.rpc('cal_delete', { p_id: id }); if (error) throw error; }
+  async calAlertStatus() { const { data, error } = await this.db.rpc('cal_alert_status'); if (error) throw error; return data; }
   async calKeyMake(gid) { const { data, error } = await this.db.rpc('cal_key_make', { p_group: gid }); if (error) throw error; return data; }
   async calKeyDrop(gid) { const { error } = await this.db.rpc('cal_key_drop', { p_group: gid }); if (error) throw error; }
   async calGcalSet(gid, cal) { const { error } = await this.db.rpc('cal_gcal_set', { p_group: gid, p_cal: cal }); if (error) throw error; }
@@ -3371,6 +3374,7 @@ function viewHome() {
     </div>
 
     ${start}
+    ${viewInstallHint()}
     ${viewHomeCal()}
 
     <div class="card h-month">
@@ -3500,20 +3504,42 @@ async function loadCal(silent) {
   const m = S.calMonth;
   const from = new Date(m.getFullYear(), m.getMonth(), 1 - CAL_PAST), to = new Date(m.getFullYear(), m.getMonth() + 1, 1 + CAL_AHEAD);
   const key = `${gid}|${ymd(from)}`;
+  // 신호가 약해도 바로 보이게: 이 기기에 저장해 둔 같은 달 일정을 먼저 보여 줌
+  if (!S.calData || S.calData.key !== key) {
+    const c = calCacheGet('m', key);
+    if (c) { S.calData = { gid, key, from: from.getTime(), to: to.getTime(), cachedAt: c.at, ...c.d }; S.calStale = 0; if (!silent && S.screen === 'app' && S.tab === 'cal' && !S.calEdit) render(); }
+  }
   S.calBusy = true;
   try {
     const d = await S.store.calList(gid, from.toISOString(), to.toISOString());
-    if (calGid() === gid) { S.calData = { gid, key, from: from.getTime(), to: to.getTime(), ...d }; S.calError = ''; }
-  } catch (err) { S.calError = calErrorText(err); }
+    if (calGid() === gid) { S.calData = { gid, key, from: from.getTime(), to: to.getTime(), ...d }; S.calError = ''; S.calStale = 0; calCachePut('m', key, d); }
+  } catch (err) {
+    const have = S.calData && S.calData.key === key;
+    if (have) { S.calStale = S.calData.cachedAt || S.calStale || Date.now(); S.calError = ''; } else S.calError = calErrorText(err);
+  }
   S.calBusy = false;
   if (S.screen === 'app' && !typing() && !S.calEdit) render();
 }
+// 이 기기에 일정 저장 (최근 6개 묶음만). 로그아웃하면 지움
+function calCacheGet(kind, key) { const all = LS.get('calc', {}); const c = all[kind + '|' + key]; return c && c.d ? c : null; }
+function calCachePut(kind, key, d) {
+  const all = LS.get('calc', {}); all[kind + '|' + key] = { at: Date.now(), d };
+  const ks = Object.keys(all).sort((a, b) => all[b].at - all[a].at);
+  ks.slice(6).forEach((k) => delete all[k]);
+  LS.set('calc', all);
+}
+function staleText(at) { const d = new Date(at); const same = ymd(d) === ymd(new Date()); return `${same ? '' : `${d.getMonth() + 1}/${d.getDate()} `}${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 async function loadCalHome() {
   const gid = calGid();
   if (!S.store || !S.store.calList || !gid) { S.calHome = null; return; }
   const from = dayStart(new Date()), to = new Date(from.getTime() + 3 * 86400000);
-  try { const d = await S.store.calList(gid, from.toISOString(), to.toISOString()); S.calHome = { gid, at: Date.now(), ...d }; }
-  catch (e) { S.calHome = null; }
+  if (!S.calHome || S.calHome.gid !== gid) { const c = calCacheGet('h', gid); if (c) S.calHome = { gid, at: 0, ...c.d }; }
+  try { const d = await S.store.calList(gid, from.toISOString(), to.toISOString()); S.calHome = { gid, at: Date.now(), ...d }; calCachePut('h', gid, d); }
+  catch (e) {
+    // 연결이 안 되면 마지막으로 받은 일정을 보여 줌
+    const c = calCacheGet('h', gid);
+    S.calHome = c ? { gid, at: Date.now(), stale: c.at, ...c.d } : (S.calHome && S.calHome.gid === gid ? S.calHome : null);
+  }
   if (S.screen === 'app' && S.tab === 'home' && !typing()) render();
 }
 function calErrorText(err) {
@@ -3531,6 +3557,26 @@ function calErrorText(err) {
   return '일정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 
+// 홈 화면에 추가 안내: 아이폰은 홈 화면 앱이어야 알림이 오고, 안드로이드는 설치 버튼을 보여 줌
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (S.screen === 'app' && S.tab === 'home') render(); });
+window.addEventListener('appinstalled', () => { installEvt = null; LS.set('installHintOff', true); if (S.screen === 'app') render(); });
+function isStandalone() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function viewInstallHint() {
+  if (!S.store || S.store.kind === 'local' || isStandalone() || LS.get('installHintOff', false)) return '';
+  if (isIOS()) return `<div class="card install-hint" role="note">
+      <div class="between"><div style="font-weight:700">📲 홈 화면에 추가해 주세요</div><button class="iconbtn" data-action="installHintOff" aria-label="안내 닫기">${ICON.close}</button></div>
+      <p class="muted" style="margin:0;line-height:1.55">아이폰은 홈 화면에 추가해야 가족 일정 알림이 와요.</p>
+      <ol class="install-steps"><li>Safari 아래쪽 <b>공유</b> 버튼(네모에 위쪽 화살표)을 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li><li>홈 화면의 <b>우리 가족</b> 아이콘으로 열고, 설정 › 알림을 켜요.</li></ol>
+    </div>`;
+  if (installEvt) return `<div class="card install-hint" role="note">
+      <div class="between"><div style="font-weight:700">📲 앱처럼 설치할 수 있어요</div><button class="iconbtn" data-action="installHintOff" aria-label="안내 닫기">${ICON.close}</button></div>
+      <p class="muted" style="margin:0;line-height:1.55">홈 화면에서 바로 열고, 알림도 더 잘 받아요.</p>
+      <button class="btn primary" data-action="installApp" style="align-self:flex-start">설치하기</button>
+    </div>`;
+  return '';
+}
 function viewHomeCal() {
   const H = S.calHome; if (!H || !H.events) return '';
   const today = dayStart(new Date()), tmr = new Date(today.getTime() + 86400000);
@@ -3546,6 +3592,7 @@ function viewHomeCal() {
   const kit = kitEv ? { when: calEventsOn(today, [kitEv]).length ? '오늘' : '내일', wear: wearOf(kitEv) } : null;
   return `<div class="card hc">
     <div class="between"><div style="font-weight:700">📅 오늘 가족 일정</div><button class="btn small ghost" data-action="tab" data-tab="cal">달력 ›</button></div>
+    ${H.stale ? `<div class="eyebrow">연결이 안 돼서 ${staleText(H.stale)}에 받아 둔 일정이에요.</div>` : ''}
     ${t.length ? t.map((ev) => row(ev, today)).join('') : `<div class="eyebrow">오늘은 일정이 없어요.</div>`}
     ${kit ? `<div class="hc-kit">👕 ${kit.when} 축구 복장: ${esc(kit.wear)}</div>` : ''}
     ${n.length ? `<div class="eyebrow" style="margin-top:2px">내일</div>${n.map((ev) => row(ev, tmr)).join('')}` : ''}
@@ -3607,6 +3654,7 @@ function viewCal() {
       <button class="cal-handle" data-action="calExpand">한 달 전체 보기 <span aria-hidden="true">⌄</span></button>
     </div>
     ${S.calError ? `<p class="err" role="alert" style="margin:0">${esc(S.calError)}</p>` : ''}
+    ${S.calStale && D ? `<p class="notice" role="status" style="margin:0">${ICON.info}<span>연결이 안 돼서 ${staleText(S.calStale)}에 받아 둔 일정을 보여 드려요.</span></p>` : ''}
     </div><div class="cal-right">
     <div class="between"><div style="font-weight:700">${sel.getMonth() + 1}월 ${sel.getDate()}일 ${WEEKDAYS[sel.getDay()]}요일</div><span class="eyebrow">${list.length ? `${list.length}개` : ''}</span></div>
     ${list.length ? list.map((ev) => evCard(ev, sel)).join('') : `<button class="card ce empty-day" data-action="calNew">이날은 일정이 없어요. <b>+ 일정 추가</b></button>`}
@@ -4618,10 +4666,20 @@ async function pushOff() {
   } catch (e) {}
   S.push = 'off'; render(); toast('이 기기 알림을 껐어요.');
 }
+// 일정 알림이 서버에서 제때 확인되는지 (10분마다면 정상, 1시간마다면 늦을 수 있음)
+function viewAlertStatus() {
+  if (S.calAlertSt === undefined) { S.calAlertSt = null; if (S.store.calAlertStatus) S.store.calAlertStatus().then((d) => { S.calAlertSt = d || { known: false }; if (S.tab === 'settings' && !typing()) render(); }).catch(() => { S.calAlertSt = { known: false }; }); }
+  const a = S.calAlertSt;
+  if (!a || !a.known) return '';
+  const last = a.last ? ` · 마지막 확인 ${staleText(new Date(a.last).getTime())}` : '';
+  if (a.ten) return `<div class="eyebrow">✅ 일정 알림은 10분마다 확인해요${last}</div>`;
+  if (a.hourly) return `<p class="notice" style="margin:0">${ICON.info}<span>일정 알림을 지금은 1시간마다만 확인해서, 일정 시작 직전에 올 수도 있어요${last}.</span></p>`;
+  return `<p class="notice" style="margin:0">${ICON.info}<span>일정 알림 예약이 아직 서버에 없어요. 알림이 오지 않을 수 있어요.</span></p>`;
+}
 function viewNotifyCard() {
   if (!S.store || S.store.kind === 'local') return '';
   const st = S.push;
-  const ios = /iPhone|iPad/.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches;
+  const ios = isIOS() && !isStandalone();
   let ctl;
   if (st === 'unsupported') ctl = `<p class="notice" style="margin:0">${ICON.info}<span>${ios ? '아이폰은 Safari에서 공유 › 홈 화면에 추가한 뒤, 홈 화면 아이콘으로 열어야 알림을 받을 수 있어요.' : '이 브라우저는 알림을 지원하지 않아요. 최신 Chrome으로 열어 주세요.'}</span></p>`;
   else if (st === 'denied') ctl = `<p class="notice" style="margin:0">${ICON.info}<span>알림이 차단돼 있어요. 브라우저(또는 폰) 설정 › 사이트 설정 › 알림에서 이 사이트를 허용해 주세요.</span></p>`;
@@ -4632,7 +4690,8 @@ function viewNotifyCard() {
       <input type="checkbox" id="calAlertInput" ${S.profile.calAlert !== false ? 'checked' : ''} ${calOff ? 'disabled' : ''}></label>
     <label class="switch" for="calBriefInput"><span><span style="font-weight:600;display:block">아침 7시 오늘 일정 요약</span><span class="eyebrow">오늘 가족 일정이 있는 날만 한 번 보내요</span></span>
       <input type="checkbox" id="calBriefInput" ${S.profile.calBrief !== false ? 'checked' : ''} ${calOff ? 'disabled' : ''}></label>
-    ${st === 'on' && !calOff ? `<button class="btn small ghost" data-action="calTestPush" style="align-self:flex-start">${ICON.bell || ''}<span>이 기기로 시험 알림 보내기</span></button>` : ''}`;
+    ${st === 'on' && !calOff ? `<button class="btn small ghost" data-action="calTestPush" style="align-self:flex-start">${ICON.bell || ''}<span>이 기기로 시험 알림 보내기</span></button>` : ''}
+    ${calOff ? '' : viewAlertStatus()}`;
   return `<div class="card">
     <span style="font-weight:600">알림</span>
     ${ctl}
@@ -5314,6 +5373,8 @@ document.addEventListener('click', async (e) => {
     case 'calDel': calReadForm(); S.calEdit.confirmDel = true; render(); break;
     case 'calDelNo': S.calEdit.confirmDel = false; render(); break;
     case 'calDelYes': calDelete(); break;
+    case 'installHintOff': LS.set('installHintOff', true); render(); break;
+    case 'installApp': if (installEvt) { const ev = installEvt; installEvt = null; try { ev.prompt(); const r = await ev.userChoice; if (r && r.outcome === 'accepted') LS.set('installHintOff', true); } catch (err) {} render(); } break;
     case 'calKeyMake': {
       if (S.calData && S.calData.band && S.calData.band.on && !confirm('키를 새로 만들면 지금 Apps Script에 넣은 코드는 더 이상 일정을 보내지 못해요. 새 코드를 다시 붙여 넣어야 해요. 새로 만들까요?')) break;
       try { await S.store.calKeyMake(calGid()); await loadCal(); toast('연결 키를 만들었어요. 코드를 복사해 Apps Script에 붙여 넣어 주세요.'); } catch (err) { toast(calErrorText(err)); }
@@ -5411,7 +5472,7 @@ document.addEventListener('click', async (e) => {
     case 'logout': {
       // 이 기기에 다음 사람이 로그인했을 때 이전 사람 알림이 오지 않게
       try { if (pushSupported()) { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { await S.store.deletePushSub(sub.endpoint); await sub.unsubscribe(); } } } catch (err) {}
-      S.cheersIn = []; S.push = 'unknown';
+      S.cheersIn = []; S.push = 'unknown'; LS.del('calc'); S.calData = null; S.calHome = null;
       await S.client.auth.signOut(); break;
     }
   }
