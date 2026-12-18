@@ -154,6 +154,21 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .fcal button .dots { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; max-width: 30px; }
 .fcal button .dots i { width: 6px; height: 6px; border-radius: 50%; display: block; }
 .fcal button .ball { position: absolute; top: 2px; right: 3px; font-size: 9px; line-height: 1; }
+.fcal button { min-height: 64px; padding: 3px 1px; align-items: stretch; }
+.fcal button .d { text-align: center; }
+.fcal .ebs { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; }
+.fcal .eb { position: relative; display: block; min-width: 0; font-size: 10px; line-height: 14px; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: clip;
+  padding: 0 2px 0 5px; border-radius: 3px; color: var(--fg); background: color-mix(in srgb, var(--c) 24%, transparent); letter-spacing: -0.4px; }
+.fcal .eb::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--g); }
+.fcal .eb-more { font-size: 10px; line-height: 12px; color: var(--muted); font-weight: 700; text-align: center; }
+.fcal .eb.x3, .fcal .eb-more.m3 { display: none; }
+@media (min-width: 720px) {
+  .fcal button { min-height: 84px; padding: 4px 3px; }
+  .fcal .eb { font-size: 11px; line-height: 16px; text-overflow: ellipsis; }
+  .fcal .eb.x3 { display: block; }
+  .fcal .eb-more.m2 { display: none; }
+  .fcal .eb-more.m3 { display: block; }
+}
 .fcal .blank { min-height: 52px; }
 .ce { text-align: left; gap: 6px; border-left: 5px solid var(--c, var(--accent)); padding: 14px 14px 12px; font: inherit; color: inherit; width: 100%; cursor: pointer; }
 .ce.empty-day { border-left-color: var(--line); color: var(--muted); display: block; font-size: 14px; }
@@ -3529,6 +3544,21 @@ function calWhoHTML(ev) {
 }
 function calEvColors(ev, members) { const who = calWho(ev, members); return who.length ? who.map((id) => calMemberColor(id, members)) : [ev.kind === 'soccer' ? 'var(--cal-soccer)' : 'var(--tag0)']; }
 function calEvColor(ev) { return calEvColors(ev)[0]; }
+// 달력 칸 안의 짧은 일정 막대: 사람 색, 이름은 색으로 보이니 제목에서 빼요. 폰 2개, 넓은 화면 3개, 나머지는 +N
+function calShortTitle(ev) {
+  let t = String(ev.title || '').trim();
+  const names = calWho(ev).map((id) => calGiven(calMemberName(id))).filter((g) => g && g.length >= 2);
+  if (ev.kind === 'soccer') { const r = t.replace(/^\[[^\]]*\]\s*/, ''); if (r) t = r; }
+  names.forEach((g) => { if (!t.includes(g)) return; const r = t.split(g).join(' ').replace(/^[\s,·:/()\[\]-]+|[\s,·:/()\[\]-]+$/g, '').replace(/\s{2,}/g, ' '); if (r.length >= 2) t = r; });
+  return (ev.kind === 'soccer' ? '⚽' : '') + t;
+}
+function calBarsHTML(evs) {
+  if (!evs.length) return '';
+  const bar = (ev, i) => { const cs = calEvColors(ev); const g = cs.length > 1 ? `linear-gradient(${cs.map((c, k) => `${c} ${k * 100 / cs.length}% ${(k + 1) * 100 / cs.length}%`).join(',')})` : cs[0];
+    return `<span class="eb${i === 2 ? ' x3' : ''}" style="--c:${cs[0]};--g:${g}" aria-hidden="true">${esc(calShortTitle(ev))}</span>`; };
+  const n = evs.length;
+  return `<span class="ebs">${evs.slice(0, 3).map(bar).join('')}${n > 2 ? `<span class="eb-more m2" aria-hidden="true">+${n - 2}</span>` : ''}${n > 3 ? `<span class="eb-more m3" aria-hidden="true">+${n - 3}</span>` : ''}</span>`;
+}
 function calFiltered(list) { const f = S.calWhoFilter; if (!f) return list || []; return (list || []).filter((ev) => { const w = calWho(ev); return !w.length || w.includes(f); }); }
 function calEventsOn(day, list) { return (list || []).filter((ev) => calOn(ev, day)).sort((a, b) => (b.allDay - a.allDay) || (new Date(a.start) - new Date(b.start))); }
 
@@ -3990,9 +4020,8 @@ function viewCal() {
   for (let i = 0; i < total; i++) {
     const day = new Date(y, mo, 1 - lead + i), key = ymd(day), d = day.getDate(), out = day.getMonth() !== mo;
     const evs = D ? calEventsOn(day, calFiltered(D.events)) : [];
-    const dots = [...new Set(evs.flatMap((ev) => calEvColors(ev)))].slice(0, 4).map((c) => `<i style="background:${c}"></i>`).join('');
-    const ball = evs.some((ev) => ev.kind === 'soccer');
-    cells.push(`<button class="${out ? 'out ' : ''}${Math.floor(i / 7) === selW ? 'wsel ' : ''}${key === todayKey ? 'today' : ''}${key === S.calSel ? ' sel' : ''}${day.getDay() === 0 ? ' sun' : day.getDay() === 6 ? ' sat' : ''}" data-action="calDay" data-key="${key}" aria-label="${day.getMonth() + 1}월 ${d}일 일정 ${evs.length}개" aria-pressed="${key === S.calSel}"><span class="d">${d}</span>${ball ? '<span class="ball" aria-hidden="true">⚽</span>' : ''}<span class="dots">${dots}</span></button>`);
+    const bars = calBarsHTML(evs);
+    cells.push(`<button class="${out ? 'out ' : ''}${Math.floor(i / 7) === selW ? 'wsel ' : ''}${key === todayKey ? 'today' : ''}${key === S.calSel ? ' sel' : ''}${day.getDay() === 0 ? ' sun' : day.getDay() === 6 ? ' sat' : ''}" data-action="calDay" data-key="${key}" aria-label="${day.getMonth() + 1}월 ${d}일 일정 ${evs.length}개" aria-pressed="${key === S.calSel}"><span class="d">${d}</span>${bars}</button>`);
   }
   const sel = new Date(S.calSel + 'T00:00:00');
   const list = D ? calEventsOn(sel, calFiltered(D.events)) : [];
