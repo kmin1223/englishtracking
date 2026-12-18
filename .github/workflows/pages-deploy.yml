@@ -31,7 +31,9 @@ jobs:
 
       # 배포마다 서비스 워커 캐시 이름을 커밋 번호로 바꿔서, 폰에 새 버전이 바로 반영되게 해요
       - name: 캐시 이름 바꾸기
-        run: sed -i "s/eh-shell-dev/eh-shell-${GITHUB_SHA}/" web/sw.js
+        run: |
+          sed -i "s/eh-shell-dev/eh-shell-${GITHUB_SHA}/" web/sw.js
+          sed -i "s/const APP_BUILD = 'dev';/const APP_BUILD = '$(TZ=Asia\/Seoul date +%m.%d\ %H:%M) · ${GITHUB_SHA::7}';/" web/index.html
 
       # GitHub Pages가 _로 시작하는 파일을 숨기지 않게
       - name: Jekyll 끄기

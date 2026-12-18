@@ -4716,6 +4716,7 @@ function groupErrorText(err) {
 }
 const currentGroup = () => (S.groups || []).find((g) => g.id === S.groupId) || null;
 // 입력 중에는 화면을 다시 그리지 않음 (쓰던 글자가 지워지지 않게)
+const APP_BUILD = 'dev'; // 배포할 때 커밋 번호로 바뀌어요
 const typing = () => { const a = document.activeElement; return a && ((a.tagName === 'INPUT' && a.type !== 'checkbox') || a.tagName === 'TEXTAREA'); };
 
 async function loadGroups() {
@@ -5546,6 +5547,7 @@ function viewSettings() {
              : `<button class="btn danger" data-action="resetAsk">체험 데이터 지우기</button>`}`
         : `<p class="muted" style="margin:0">${esc(S.store.user.email || '로그인됨')}</p><button class="btn" data-action="logout">로그아웃</button>`}
     </div>
+    <p class="muted" style="text-align:center;font-size:12px;margin:4px 0 0">앱 버전 ${esc(APP_BUILD)}</p>
   </div>`;
 }
 
@@ -5947,8 +5949,25 @@ window.addEventListener('online', async () => {
 });
 window.addEventListener('storage', (e) => { if (e.key === 'eh_timer') { S.timer = LS.get('timer', null); render(); syncWakeLock(); } });
 
+// 새 버전 받기: 앱을 열거나 다시 앞으로 가져올 때마다 새 버전이 있는지 확인하고,
+// 새 버전이 자리를 잡으면 한 번만 새로고침해요 (글을 쓰는 중이면 다음에 열 때).
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+  try {
+    const hadSW = !!navigator.serviceWorker.controller;
+    let reloaded = false, pendingReload = false;
+    const doReload = () => { if (reloaded) return; if (typing()) { pendingReload = true; return; } reloaded = true; location.reload(); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) doReload(); });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      const check = () => { try { reg.update().catch(() => {}); } catch (e) {} };
+      check();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        if (pendingReload && !typing()) { doReload(); return; }
+        check();
+      });
+      setInterval(check, 30 * 60 * 1000);
+    }).catch(() => {});
+  } catch (e) {}
 }
 
 boot().catch((err) => {
