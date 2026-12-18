@@ -382,6 +382,8 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .chathead { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 4; background: var(--bg); padding: 8px 0; margin-top: -8px; }
 .clist2 { display: flex; flex-direction: column; gap: 4px; }
 .cday { display: flex; justify-content: center; margin: 10px 0 6px; }
+.unread-line { display: flex; align-items: center; gap: 8px; margin: 12px 0 8px; color: var(--accent); font-size: 12px; font-weight: 700; }
+.unread-line::before, .unread-line::after { content: ''; flex: 1; height: 1px; background: var(--accent); opacity: .5; }
 .cday span { font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
 .cmsgrow { display: flex; gap: 8px; align-items: flex-start; }
 .cmsgrow.first { margin-top: 8px; }
@@ -1185,6 +1187,8 @@ class SupaStore {
     return data;
   }
   // 지금 이 채팅방을 보고 있음 (보고 있는 동안은 채팅 알림을 안 보냄)
+  async chatReads() { const { data, error } = await this.db.rpc('chat_reads_mine'); if (error) throw error; return data || []; }
+  chatReadMark(gid, at) { this.db.rpc('chat_read_mark', { p_group: gid, p_at: new Date(at).toISOString() }).then(() => {}, () => {}); }
   setChatOpen(gid) { this.db.from('profiles').upsert({ id: this.uid, chat_open_group: gid, chat_open_at: gid ? new Date().toISOString() : null }).then(() => {}, () => {}); }
   async deleteMessage(id) { const { error } = await this.db.rpc('delete_message', { p_id: id }); if (error) throw error; }
   async setChatEnabled(gid, on) { const { error } = await this.db.rpc('set_chat_enabled', { p_group: gid, p_on: on }); if (error) throw error; }
@@ -5338,13 +5342,23 @@ function countUnread(gid, list) {
   return list.filter((m) => !m.mine && Date.parse(m.created_at) > last).length;
 }
 function markChatRead(gid, list) {
-  const latest = list.reduce((a, m) => Math.max(a, Date.parse(m.created_at)), LS.get(chatReadKey(gid), 0));
+  const before = LS.get(chatReadKey(gid), 0);
+  const latest = list.reduce((a, m) => Math.max(a, Date.parse(m.created_at)), before);
   LS.set(chatReadKey(gid), latest);
   S.chatUnread[gid] = 0;
+  if (latest > before && S.store && S.store.chatReadMark) S.store.chatReadMark(gid, latest);
+}
+// 다른 기기에서 읽은 곳을 서버에서 받아 이 기기 기록과 합쳐요 (20초에 한 번만)
+let chatReadsSyncedAt = 0;
+async function syncChatReads(force) {
+  if (!S.store || !S.store.chatReads || (!force && Date.now() - chatReadsSyncedAt < 20000)) return;
+  chatReadsSyncedAt = Date.now();
+  try { (await S.store.chatReads()).forEach((r) => { const t = Date.parse(r.read_at); if (t > LS.get(chatReadKey(r.group_id), 0)) LS.set(chatReadKey(r.group_id), t); }); } catch (e) {}
 }
 // 그룹 현황을 새로 고칠 때 안 읽은 메시지도 확인
 async function refreshUnread(gid) {
   if (!S.store || !S.store.listMessages) return;
+  await syncChatReads();
   const g = (S.groups || []).find((x) => x.id === gid);
   if (g && g.chat_enabled === false) { S.chatUnread[gid] = 0; return; }
   try { const list = await S.store.listMessages(gid, 30); S.chatUnread[gid] = S.chat && S.chat.gid === gid ? 0 : countUnread(gid, list); }
@@ -5382,6 +5396,7 @@ function chatRender(scroll) {
   render();
   const el = document.getElementById('chatInput');
   if (el && focused) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) {} }
+  if (scroll === 'unread') { const ln = document.getElementById('unreadLine'); if (ln) { window.scrollTo(0, Math.max(0, ln.getBoundingClientRect().top + window.scrollY - 110)); return; } scroll = true; }
   if (scroll) window.scrollTo(0, document.body.scrollHeight);
 }
 let chatLoading = false;
@@ -5389,15 +5404,19 @@ async function loadChat(first) {
   const c = S.chat; if (!c || chatLoading) return;
   chatLoading = true;
   const stick = first || nearBottom();
+  const initial = !c.list;
   try {
+    if (initial) await syncChatReads(true);
     const list = await S.store.listMessages(c.gid, 100);
     if (S.chat !== c) { chatLoading = false; return; }
     const changed = !c.list || list.length !== c.list.length || (list.length && c.list.length && list[list.length - 1].id !== c.list[c.list.length - 1].id);
     c.list = list; c.error = '';
+    // 처음 열 때: 마지막으로 읽은 뒤 다른 사람이 보낸 첫 메시지 위에 '여기부터 안 읽음' 줄
+    if (initial) { const last = LS.get(chatReadKey(c.gid), 0); const u = last ? list.find((m) => !m.mine && Date.parse(m.created_at) > last) : null; c.unreadFrom = u ? u.id : null; c.unreadMore = !!(u && u === list[0] && list.length >= 100); }
     const gotUrls = await ensurePhotoUrls(list);
     markChatRead(c.gid, list);
     S.store.setChatOpen(c.gid);
-    if (changed || first || gotUrls) chatRender(stick);
+    if (changed || first || gotUrls) chatRender(initial && c.unreadFrom ? 'unread' : stick);
   } catch (err) { if (S.chat === c) { c.list = c.list || []; c.error = chatErrorText(err); chatRender(false); } }
   chatLoading = false;
 }
@@ -5523,6 +5542,7 @@ function viewChat() {
   for (const m of c.list || []) {
     const d = new Date(m.created_at); const dk = ymd(d);
     if (dk !== lastDay) { html += `<div class="cday"><span>${dayLabel(d)}</span></div>`; lastDay = dk; lastUser = ''; }
+    if (c.unreadFrom && m.id === c.unreadFrom) { html += `<div class="unread-line" id="unreadLine"><span>${c.unreadMore ? '이전 메시지부터 안 읽음' : '여기부터 안 읽음'}</span></div>`; lastUser = ''; }
     const first = m.user_id !== lastUser; lastUser = m.user_id;
     const sel = c.selId === m.id;
     html += `<div class="cmsgrow ${m.mine ? 'mine' : ''}${first ? ' first' : ''}">
