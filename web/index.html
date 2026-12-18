@@ -376,6 +376,15 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .cphoto img { display: block; width: 100%; max-width: 220px; max-height: 300px; object-fit: cover; }
 .cphoto-ph { display: flex; align-items: center; justify-content: center; width: 180px; height: 120px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 16px; }
 .cphoto-ph.expired { height: 64px; }
+.modal.cal-modal { padding: 12px; }
+.cal-sheet { align-items: stretch; text-align: left; padding: 0; gap: 0; max-height: calc(100dvh - 24px); overflow: hidden; }
+.cal-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 10px 10px 20px; border-bottom: 1px solid var(--line); flex: none; }
+.cal-sheet-head h2 { font-size: 19px; margin: 0; }
+.cal-sheet-x { width: 44px; height: 44px; border: 0; background: transparent; color: var(--fg); border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.cal-sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 14px 20px; display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; min-height: 0; }
+.cal-sheet-foot { display: flex; gap: 8px; padding: 10px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); flex: none; }
+.cal-sheet-foot .btn { flex: 1; }
+@media (max-width: 520px) { .modal.cal-modal { align-items: flex-end; padding: 0; } .cal-sheet { max-width: none; border-radius: 22px 22px 0 0; max-height: 92dvh; } }
 .modal.photoview { background: rgba(0, 0, 0, .94); padding: 0; align-items: stretch; }
 .pv-bar .btn { color: var(--fg); }
 .pv-bar .btn.danger.solid { color: #fff; }
@@ -3224,7 +3233,9 @@ function render() {
     if (S.game) html += viewGame();
     if (S.calEdit && S.tab === 'cal') html += viewCalEdit();
   }
+  const calBody = document.querySelector('.cal-sheet-body'); const calTop = calBody ? calBody.scrollTop : 0;
   app.innerHTML = html;
+  if (calTop) { const nb = document.querySelector('.cal-sheet-body'); if (nb) nb.scrollTop = calTop; }
   if (document.getElementById('avLive')) av3MountLive();
   document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu || (S.calEdit && S.tab === 'cal') ? 'hidden' : '';
 }
@@ -3691,8 +3702,9 @@ function viewCalEdit() {
   const rec = E.source === 'gcal' && E.recurring;
   const lock = band || rec;
   const gcalOn = !!(S.calData && S.calData.gcal && S.calData.gcal.on);
-  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="calEditTitle" data-action="calClose"><div class="modal-card" style="align-items:stretch;text-align:left;max-height:calc(100dvh - 40px);overflow-y:auto" data-stop="1">
-    <h2 id="calEditTitle" style="font-size:19px;margin:0">${band ? '⚽ 축구 일정' : rec ? '🔁 반복 일정' : E.id ? '일정 고치기' : '새 일정'}</h2>
+  return `<div class="modal cal-modal" role="dialog" aria-modal="true" aria-labelledby="calEditTitle" data-action="calClose"><div class="modal-card cal-sheet" data-stop="1">
+    <div class="cal-sheet-head"><h2 id="calEditTitle">${band ? '⚽ 축구 일정' : rec ? '🔁 반복 일정' : E.id ? '일정 고치기' : '새 일정'}</h2><button type="button" class="cal-sheet-x" data-action="calClose" aria-label="닫기">${ICON.close}</button></div>
+    <div class="cal-sheet-body">
     ${band ? `<p class="notice" style="margin:0">${ICON.info}<span>밴드에서 온 축구 일정이에요. 내용은 밴드 글을 따라가고, 여기서는 누가 가는지만 정할 수 있어요. 밴드에서 글이 지워지면 여기서도 사라져요.</span></p>` : ''}
     ${rec ? `<p class="notice" style="margin:0">${ICON.info}<span>가족 공유 캘린더의 반복 일정이에요. 시간이나 내용은 구글 캘린더에서 고쳐 주세요. 여기서는 누구 일정인지만 정할 수 있어요.</span></p>` : ''}
     <form id="calForm" novalidate style="display:flex;flex-direction:column;gap:10px">
@@ -3709,13 +3721,13 @@ function viewCalEdit() {
       <div class="f">${band ? '누가 가나요' : '누구 일정인가요'}
         <div class="chips"><button type="button" class="chip" aria-pressed="${!E.who.length}" data-action="calWho" data-id="">가족 모두</button>${members.map((mm) => `<button type="button" class="chip" aria-pressed="${E.who.includes(mm.id)}" data-action="calWho" data-id="${mm.id}"><i class="cdot" style="background:${avatarColor(mm.id)}"></i>${esc(mm.name)}</button>`).join('')}</div></div>
       ${E.error ? `<p class="err" role="alert" style="margin:0">${esc(E.error)}</p>` : ''}
-      <button type="submit" class="btn big primary" ${E.busy ? 'disabled' : ''}>${E.busy ? '저장하는 중…' : '저장'}</button>
-      ${gcalOn && !lock ? '<p class="eyebrow" style="margin:0;text-align:center">저장하면 5분 안에 가족 공유 캘린더에도 반영돼요.</p>' : ''}
+      ${gcalOn && !lock ? '<p class="eyebrow" style="margin:0">저장하면 5분 안에 가족 공유 캘린더에도 반영돼요.</p>' : ''}
     </form>
     ${E.id && !lock ? (E.confirmDel
       ? `<div class="between"><span style="font-weight:600">${gcalOn ? '공유 캘린더에서도 지울까요?' : '이 일정을 지울까요?'}</span><span style="display:flex;gap:6px"><button class="btn small" data-action="calDelNo">아니요</button><button class="btn small danger solid" data-action="calDelYes">지우기</button></span></div>`
       : `<button class="btn danger" data-action="calDel">일정 지우기</button>`) : ''}
-    <button class="btn ghost" data-action="calClose">닫기</button>
+    </div>
+    <div class="cal-sheet-foot"><button type="button" class="btn ghost" data-action="calClose">닫기</button><button type="submit" form="calForm" class="btn primary" ${E.busy ? 'disabled' : ''}>${E.busy ? '저장하는 중…' : '저장'}</button></div>
   </div></div>`;
 }
 function calReadForm() { // 쓰던 글자를 화면을 다시 그려도 잃지 않게
