@@ -781,6 +781,9 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
 .qt-big .qt-steps .qt-p, .qt-big .qt-q { font-size: 20px; }
 .qt-q { font-size: 17px; line-height: 1.5; margin: 4px 0 0; }
 .qt-read h4 { margin: 14px 0 6px; font-size: 16px; }
+.qt-pages { display: flex; flex-direction: column; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.qt-page { display: block; width: 100%; height: auto; border-radius: 10px; }
+.qt-pages.zoom .qt-page { width: 170%; max-width: none; }
 .qt-sum { line-height: 1.6; white-space: pre-line; }
 .qt-verses { line-height: 1.75; font-size: 17px; }
 .qt-verses sup { font-size: 11px; opacity: .6; margin-right: 3px; }
@@ -3723,7 +3726,9 @@ function viewQTContent(Q) {
   const verses = L(C.verses).map((v) => { const head = v.c && v.c !== lastC ? `${v.c}장 ` : ''; lastC = v.c || lastC; return `<sup>${head}${esc(v.v || '')}</sup>${esc(v.t)}`; }).join(' ');
   return `${C.summary ? `<div class="qt-sum">${esc(C.summary)}</div>` : ''}
     ${verses ? `<h4>말씀</h4><div class="qt-verses">${verses}</div>` : ''}
-    ${L(C.sections).length ? `<h4>해설</h4>${L(C.sections).map((x) => `${x.h ? `<div class="qt-h" style="margin-top:8px">${esc(x.h)}</div>` : ''}<p class="qt-para">${esc(x.t)}</p>`).join('')}` : ''}`;
+    ${L(C.sections).filter((x) => x && x.t && !/^[\w-]+\.(jpe?g|png|gif)$/i.test(String(x.t).trim())).length ? `<h4>해설</h4>${L(C.sections).filter((x) => x && x.t && !/^[\w-]+\.(jpe?g|png|gif)$/i.test(String(x.t).trim())).map((x) => `${x.h ? `<div class="qt-h" style="margin-top:8px">${esc(x.h)}</div>` : ''}<p class="qt-para">${esc(x.t)}</p>`).join('')}` : ''}
+    ${L(C.pages).filter((x) => /^data:image\//.test(x)).length ? `<h4>해설</h4><div class="qt-pages${LS.get('qtBig', false) ? ' zoom' : ''}">${L(C.pages).filter((x) => /^data:image\//.test(x)).map((src, i) => `<img class="qt-page" src="${src}" alt="매일성경 고학년 해설 ${i + 1}쪽">`).join('')}</div>`
+      : C.pagesNote ? `<h4>해설</h4><div class="eyebrow">고학년판 해설은 성서유니온에서 그림 지면으로만 나와서 앱 안에서는 열지 못했어요. <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 해설 보기</a><br><span style="font-size:11px;opacity:.7">(원인: ${esc(C.pagesNote)})</span></div>` : ''}`;
 }
 function qtReadNote() { const el = document.getElementById('qtNote'); if (el && S.qt) S.qt.draft = el.value; }
 async function qtNoteSave() {

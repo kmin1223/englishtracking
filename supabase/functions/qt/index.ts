@@ -21,6 +21,7 @@ type Verse = { c: number; v: number; t: string };
 type Content = {
   ok: true; day: string; edition: string; title: string; ref: string; summary: string;
   verses: Verse[]; sections: { h: string; t: string }[]; song: string;
+  pages: string[]; pagesNote: string;
 };
 
 const json = (body: unknown, status = 200) =>
@@ -70,6 +71,40 @@ function makeRef(book: unknown, chapter: unknown) {
   return [b, range].filter(Boolean).join(' ');
 }
 
+// 지면 그림이 있을 만한 곳을 몇 군데 찾아봐요. 받은 그림은 화면용으로만 넘겨요.
+const PAGE_BASES = [
+  'https://sum.su.or.kr:8888/Upload/Bible/',
+  'https://sum.su.or.kr:8888/upload/bible/',
+  'https://sum.su.or.kr:8888/bible/upload/',
+  'https://su.or.kr/bible/daily/pages/qt3/',
+];
+async function getPages(files: string[], diag: string[]) {
+  const tryOne = async (url: string) => {
+    try {
+      const r = await timed(url, { headers: { 'User-Agent': UA, Referer: 'https://sum.su.or.kr:8888/bible/today' } }, 6000);
+      const type = r.headers.get('content-type') || '';
+      const buf = new Uint8Array(await r.arrayBuffer());
+      if (r.ok && /^image\//.test(type) && buf.length > 8000) {
+        let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        return `data:${type.split(';')[0]};base64,${btoa(bin)}`;
+      }
+      return `x${r.status} ${buf.length}B`;
+    } catch (e) { return `x${errText(e).slice(0, 40)}`; }
+  };
+  const notes: string[] = [];
+  for (const base of PAGE_BASES) {
+    const first = await tryOne(base + files[0]);
+    if (first.startsWith('data:')) {
+      const rest = await Promise.all(files.slice(1).map((f) => tryOne(base + f)));
+      return { pages: [first, ...rest.filter((x) => x.startsWith('data:'))], note: '' };
+    }
+    notes.push(`${new URL(base).host}${new URL(base).pathname} ${first.slice(1)}`);
+  }
+  const note = `지면 ${files[0]}: ${notes.join(', ')}`;
+  diag.push(note);
+  return { pages: [] as string[], note };
+}
+
 async function getContent(day: string): Promise<Content | { ok: false; day: string; error: string; none?: boolean }> {
   const hit = cache.get(day);
   if (hit && Date.now() - hit.at < TTL) return hit.v;
@@ -86,10 +121,15 @@ async function getContent(day: string): Promise<Content | { ok: false; day: stri
     c: Number(x.Chapter) || 0, v: Number(x.Verse) || 0, t: line(x.Bible_Cn, 600),
   })).filter((x) => x.t);
   // 해설은 소제목(Qt_qN_str)과 그 내용(Qt_aN)이 짝이에요
-  const sections = [1, 2, 3, 4].map((i) => ({ h: line(d[`Qt_q${i}_str`], 120), t: text(d[`Qt_a${i}`], 4000) })).filter((x) => x.t);
+  const raw = [1, 2, 3, 4].map((i) => ({ h: line(d[`Qt_q${i}_str`], 120), t: text(d[`Qt_a${i}`], 4000) })).filter((x) => x.t);
+  // 어린이판은 해설 자리에 글 대신 지면 그림 파일 이름(G20261218-1.jpg 같은)이 와요
+  const isFile = (t: string) => /^[\w-]+\.(jpe?g|png|gif)$/i.test(t.trim());
+  const sections = raw.filter((x) => !isFile(x.t));
+  const files = raw.map((x) => x.t.trim()).filter(isFile).slice(0, 4);
+  const { pages, note } = files.length ? await getPages(files, diag) : { pages: [] as string[], note: '' };
   const v: Content = {
     ok: true, day, edition: '매일성경 초등 고학년', title, ref, summary: text(d.Qt_Brf, 600),
-    verses, sections, song: d.Bible_song ? String(d.Bible_song).slice(0, 6) : '',
+    verses, sections, pages, pagesNote: files.length && !pages.length ? `${note} (Pay_ty ${String(d.Pay_ty ?? '-')})` : '', song: d.Bible_song ? String(d.Bible_song).slice(0, 6) : '',
   };
   cache.set(day, { at: Date.now(), v });
   if (cache.size > 6) cache.delete(cache.keys().next().value!);
