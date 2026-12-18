@@ -166,7 +166,31 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .ce.multi { border-left-color: transparent; background: var(--cbar) 0 0 / 5px 100% no-repeat border-box, var(--surface); }
 .hc-dots { display: inline-flex; gap: 3px; margin-right: 6px; vertical-align: middle; }
 .hc-dots i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.cal-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.chips.cal-filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -4px; padding-inline: 4px; }
+.chips.cal-filter::-webkit-scrollbar { display: none; }
+.chips.cal-filter > * { flex-shrink: 0; }
+.fcal { touch-action: pan-y; }
+.fcal button.out { opacity: .4; }
+.cal-split, .cal-left, .cal-right { display: contents; }
+.cal-handle { display: none; align-self: center; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 4px 12px; min-height: 32px; cursor: pointer; }
+.cal-fab { display: none; }
+@media (max-width: 719px) {
+  .cal-add-top { display: none; }
+  .cal-card { position: sticky; top: 8px; z-index: 3; box-shadow: 0 0 0 8px var(--bg); }
+  .cal-screen.compact { min-height: calc(100vh + 320px); }
+  .cal-screen.compact .fcal > button:not(.wsel) { display: none; }
+  .cal-screen.compact .cal-handle { display: block; margin-top: -4px; }
+  .cal-fab { display: flex; align-items: center; justify-content: center; position: fixed; z-index: 4; width: 56px; height: 56px; border-radius: 50%; border: 0;
+    right: max(16px, calc(50vw - 224px)); bottom: calc(80px + max(8px, env(safe-area-inset-bottom, 0px)));
+    background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 18px rgba(0, 0, 0, .22); cursor: pointer; }
+  .cal-fab svg { width: 26px; height: 26px; }
+  .cal-screen { padding-bottom: 168px; }
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .cal-split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+  .cal-left, .cal-right { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .cal-left { position: sticky; top: 16px; }
+}
 .cw.band { background: transparent; border: 1px solid var(--line); color: var(--muted); }
 .hc { gap: 8px; }
 .hc-row { display: flex; gap: 10px; align-items: baseline; text-align: left; border: 0; background: transparent; padding: 4px 0; font: inherit; color: inherit; width: 100%; cursor: pointer; }
@@ -3241,6 +3265,7 @@ function render() {
   app.innerHTML = html;
   if (calTop) { const nb = document.querySelector('.cal-sheet-body'); if (nb) nb.scrollTop = calTop; }
   if (document.getElementById('avLive')) av3MountLive();
+  if (S.tab === 'cal' && S.screen === 'app') calCompactCheck();
   document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu || (S.calEdit && S.tab === 'cal') ? 'hidden' : '';
 }
 
@@ -3431,6 +3456,41 @@ function localCal(op, a = {}) {
   return { events: all.filter((ev) => new Date(ev.start).getTime() < t && new Date(ev.end || ev.start).getTime() >= f), members: [me], role: 'owner', band: { on: false }, local: true };
 }
 
+/* 일정 화면: 폰에서 접히는 달력, 밀어서 넘기기 */
+function calShiftMonth(d) {
+  S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + d, 1);
+  const t = new Date(); S.calSel = ymKey(S.calMonth) === ymKey(t) ? ymd(t) : ymd(S.calMonth);
+  render(); loadCal();
+}
+function calShiftWeek(d) {
+  const n = addDays(new Date(S.calSel + 'T00:00:00'), 7 * d); S.calSel = ymd(n);
+  if (ymKey(n) !== ymKey(S.calMonth)) { S.calMonth = new Date(n.getFullYear(), n.getMonth(), 1); render(); loadCal(); } else render();
+}
+const calPhone = () => window.matchMedia('(max-width: 719px)').matches;
+function calCompactCheck() {
+  const scr = document.querySelector('.cal-screen'), split = scr && scr.querySelector('.cal-split');
+  if (!split || !split.previousElementSibling) { S.calCompact = false; return; }
+  const top = split.previousElementSibling.getBoundingClientRect().bottom + window.scrollY;   // 달력 카드가 원래 있는 자리
+  let c = S.calCompact;
+  if (!calPhone() || S.calEdit) c = S.calEdit ? c : false;
+  else if (!c && window.scrollY > top + 24) c = true;
+  else if (c && window.scrollY < Math.max(4, top - 32)) c = false;
+  if (c !== !!S.calCompact) { S.calCompact = c; scr.classList.toggle('compact', c); }
+}
+let calScrollRaf = 0, calTouch = null, calSwipedAt = 0;
+window.addEventListener('scroll', () => { if (calScrollRaf || S.tab !== 'cal') return; calScrollRaf = requestAnimationFrame(() => { calScrollRaf = 0; calCompactCheck(); }); }, { passive: true });
+window.addEventListener('resize', () => { if (S.tab === 'cal') calCompactCheck(); });
+document.addEventListener('touchstart', (e) => {
+  const g = e.target.closest && e.target.closest('.fcal');
+  calTouch = g && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (!calTouch) return;
+  const t = e.changedTouches[0], dx = t.clientX - calTouch.x, dy = t.clientY - calTouch.y; calTouch = null;
+  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  calSwipedAt = Date.now();
+  if (S.calCompact) calShiftWeek(dx < 0 ? 1 : -1); else calShiftMonth(dx < 0 ? 1 : -1);
+}, { passive: true });
 async function loadCal(silent) {
   const gid = calGid();
   if (!S.store || !gid) { S.calData = null; if (!silent) render(); return; }
@@ -3503,13 +3563,15 @@ function viewCal() {
   const lead = (new Date(y, mo, 1).getDay() + 6) % 7;
   const todayKey = ymd(new Date());
   const cells = [];
-  for (let k = 0; k < lead; k++) cells.push('<span class="blank"></span>');
-  for (let d = 1; d <= days; d++) {
-    const day = new Date(y, mo, d), key = ymd(day);
+  const total = Math.ceil((lead + days) / 7) * 7;
+  const selIdx = Math.round((new Date(S.calSel + 'T00:00:00') - new Date(y, mo, 1 - lead)) / 86400000);
+  const selW = selIdx >= 0 && selIdx < total ? Math.floor(selIdx / 7) : -1;
+  for (let i = 0; i < total; i++) {
+    const day = new Date(y, mo, 1 - lead + i), key = ymd(day), d = day.getDate(), out = day.getMonth() !== mo;
     const evs = D ? calEventsOn(day, calFiltered(D.events)) : [];
     const dots = [...new Set(evs.flatMap((ev) => calEvColors(ev)))].slice(0, 4).map((c) => `<i style="background:${c}"></i>`).join('');
     const ball = evs.some((ev) => ev.kind === 'soccer');
-    cells.push(`<button class="${key === todayKey ? 'today' : ''}${key === S.calSel ? ' sel' : ''}${day.getDay() === 0 ? ' sun' : day.getDay() === 6 ? ' sat' : ''}" data-action="calDay" data-key="${key}" aria-label="${mo + 1}월 ${d}일 일정 ${evs.length}개" aria-pressed="${key === S.calSel}"><span class="d">${d}</span>${ball ? '<span class="ball" aria-hidden="true">⚽</span>' : ''}<span class="dots">${dots}</span></button>`);
+    cells.push(`<button class="${out ? 'out ' : ''}${Math.floor(i / 7) === selW ? 'wsel ' : ''}${key === todayKey ? 'today' : ''}${key === S.calSel ? ' sel' : ''}${day.getDay() === 0 ? ' sun' : day.getDay() === 6 ? ' sat' : ''}" data-action="calDay" data-key="${key}" aria-label="${day.getMonth() + 1}월 ${d}일 일정 ${evs.length}개" aria-pressed="${key === S.calSel}"><span class="d">${d}</span>${ball ? '<span class="ball" aria-hidden="true">⚽</span>' : ''}<span class="dots">${dots}</span></button>`);
   }
   const sel = new Date(S.calSel + 'T00:00:00');
   const list = D ? calEventsOn(sel, calFiltered(D.events)) : [];
@@ -3525,26 +3587,31 @@ function viewCal() {
       <div class="ce-who">${calWhoHTML(ev)}${ev.source === 'band' ? '<span class="cw band">밴드</span>' : ''}</div>
     </button>`; };
   const band = D && !local ? viewCalBand(D) : '';
-  return `<div class="screen cal-screen">
+  return `<div class="screen cal-screen${S.calCompact ? ' compact' : ''}">
     <div class="between">
       <div style="display:flex;flex-direction:column;gap:2px"><div class="eyebrow">${esc(g.name)}</div><h1 class="title">가족 일정</h1></div>
-      <button class="btn primary small" data-action="calNew" style="min-height:40px">${ICON.plus}<span>일정</span></button>
+      <button class="btn primary small cal-add-top" data-action="calNew" style="min-height:40px">${ICON.plus}<span>일정</span></button>
     </div>
     ${!local && (S.groups || []).length > 1 ? `<div class="chips" aria-label="그룹 고르기">${S.groups.map((x) => `<button class="chip" aria-pressed="${x.id === g.id}" data-action="calGroup" data-id="${x.id}">${esc(x.name)}</button>`).join('')}</div>` : ''}
     ${D && D.members && D.members.length > 1 ? `<div class="chips cal-filter" aria-label="누구 일정 볼까요"><button class="chip" aria-pressed="${!S.calWhoFilter}" data-action="calFilter" data-id="">모두</button>${D.members.map((mm) => `<button class="chip" aria-pressed="${S.calWhoFilter === mm.id}" data-action="calFilter" data-id="${mm.id}"><i class="cdot" style="background:${calMemberColor(mm.id, D.members)}"></i>${esc(calGiven(mm.name) || mm.name)}</button>`).join('')}</div>` : ''}
-    <div class="card" style="gap:10px;padding:14px">
+    <div class="cal-split"><div class="cal-left">
+    <div class="card cal-card" style="gap:10px;padding:14px">
       <div class="pnav"><button class="iconbtn" data-action="calMonth" data-d="-1" aria-label="지난달">${ICON.left}</button>
         <div class="mid"><div style="font-weight:700">${y}년 ${mo + 1}월</div>${ymKey(m) !== ymKey(new Date()) ? `<button class="btn small ghost" data-action="calToday" style="min-height:24px">오늘로</button>` : ''}</div>
         <button class="iconbtn" data-action="calMonth" data-d="1" aria-label="다음 달">${ICON.right}</button></div>
       <div class="cal fcal">${['월', '화', '수', '목', '금', '토', '일'].map((w) => `<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>
       ${S.calBusy && !D ? '<div class="eyebrow">불러오는 중…</div>' : ''}
+      <button class="cal-handle" data-action="calExpand">한 달 전체 보기 <span aria-hidden="true">⌄</span></button>
     </div>
     ${S.calError ? `<p class="err" role="alert" style="margin:0">${esc(S.calError)}</p>` : ''}
+    </div><div class="cal-right">
     <div class="between"><div style="font-weight:700">${sel.getMonth() + 1}월 ${sel.getDate()}일 ${WEEKDAYS[sel.getDay()]}요일</div><span class="eyebrow">${list.length ? `${list.length}개` : ''}</span></div>
     ${list.length ? list.map((ev) => evCard(ev, sel)).join('') : `<button class="card ce empty-day" data-action="calNew">이날은 일정이 없어요. <b>+ 일정 추가</b></button>`}
     ${upcoming.length ? `<div class="card hc" style="gap:4px"><div style="font-weight:700;margin-bottom:2px">다음 7일</div>${upcoming.map(upRow).join('')}</div>` : ''}
     ${band}
+    </div></div>
     ${local ? modeNotice() : ''}
+    <button class="cal-fab" data-action="calNew" aria-label="고른 날에 일정 추가">${ICON.plus}</button>
   </div>`;
 }
 
@@ -5104,7 +5171,7 @@ document.addEventListener('click', async (e) => {
       render(); toast(first ? `월 ${S.draftGoal}시간, 시작해 볼까요?` : `월 목표를 ${S.draftGoal}시간으로 바꿨어요.`);
       break;
     }
-    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.puzzleWeek = null; S.memberArt = null; S.memberAv = null; S.avClassSheet = false; S.avGalleryOpen = false; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); if (S.tab === 'cal') { S.calEdit = null; loadCal(); } if (S.tab === 'home') loadCalHome(); if (S.tab === 'hero') loadAvatar(); if (S.tab === 'stats') { loadStarHist(); if (!S.avatar) loadAvatar(); } break;
+    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.calCompact = false; S.puzzleWeek = null; S.memberArt = null; S.memberAv = null; S.avClassSheet = false; S.avGalleryOpen = false; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); if (S.tab === 'cal') { S.calEdit = null; loadCal(); } if (S.tab === 'home') loadCalHome(); if (S.tab === 'hero') loadAvatar(); if (S.tab === 'stats') { loadStarHist(); if (!S.avatar) loadAvatar(); } break;
     case 'groupPick': if (S.chat) closeChat(); S.member = null; S.cheersToday = null; S.cheerListFor = null; S.groupId = el.dataset.id; LS.set('group_' + S.store.uid, S.groupId); S.board = null; S.confirmLeave = false; S.groupForm = null; render(); refreshBoard(); break;
     case 'groupForm': S.groupForm = el.dataset.form || null; S.groupError = ''; render(); document.getElementById(S.groupForm === 'join' ? 'joinCode' : 'groupName')?.focus(); break;
     case 'invite': S.inviteSheet = true; render(); break;
@@ -5214,9 +5281,10 @@ document.addEventListener('click', async (e) => {
     case 'avSlot': S.avSlot = el.dataset.slot; render(); break;
     case 'readDoneClose': S.readDone = null; render(); break;
     case 'readAgain': S.readDone = null; startTimer('소리내어 읽기'); break;
-    case 'calMonth': S.calMonth = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + Number(el.dataset.d), 1); { const t = new Date(); S.calSel = ymKey(S.calMonth) === ymKey(t) ? ymd(t) : ymd(S.calMonth); } render(); loadCal(); break;
+    case 'calMonth': calShiftMonth(Number(el.dataset.d)); break;
+    case 'calExpand': window.scrollTo({ top: 0, behavior: 'smooth' }); break;
     case 'calToday': { const t = new Date(); S.calMonth = new Date(t.getFullYear(), t.getMonth(), 1); S.calSel = ymd(t); render(); loadCal(); break; }
-    case 'calDay': S.calSel = el.dataset.key; render(); break;
+    case 'calDay': { if (Date.now() - calSwipedAt < 450) break; const k = el.dataset.key, n = new Date(k + 'T00:00:00'); S.calSel = k; if (ymKey(n) !== ymKey(S.calMonth)) { S.calMonth = new Date(n.getFullYear(), n.getMonth(), 1); render(); loadCal(); } else render(); break; }
     case 'calGroup': S.groupId = el.dataset.id; LS.set('group_' + S.store.uid, S.groupId); S.board = null; S.calData = null; render(); loadCal(); loadCalHome(); break;
     case 'calNew': if (!S.calData) { toast('일정을 불러온 뒤에 다시 눌러 주세요.'); break; } calOpenEdit(null, S.calSel); break;
     case 'calOpen': { const ev = calFind(el.dataset.id); if (ev) calOpenEdit(ev); break; }
