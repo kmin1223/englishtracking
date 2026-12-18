@@ -926,6 +926,7 @@ const ICON = {
   left: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
   google: '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>',
   share: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
+  chat: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.1A8 8 0 1 1 21 12z"/></svg>',
   send: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>',
   copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
   shield: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M12 8v8"/><path d="M9 11h6"/></svg>',
@@ -1433,8 +1434,8 @@ async function loadData() {
     const code = new URLSearchParams(location.search).get('join');
     if (code) LS.set('pendingJoin', code.replace(/[^0-9a-z]/gi, '').toUpperCase().slice(0, 12));
     const tab = new URLSearchParams(location.search).get('tab');
-    if (tab === 'group' || tab === 'cal') LS.set('openTab', tab);
-    if (new URLSearchParams(location.search).get('chat')) LS.set('openChat', true);
+    if (['group', 'cal', 'chat', 'stats'].includes(tab)) LS.set('openTab', tab);
+    if (new URLSearchParams(location.search).get('chat')) LS.set('openTab', 'chat');
     if (code || tab) history.replaceState(null, '', location.pathname);
   } catch (e) {}
 })();
@@ -1529,7 +1530,7 @@ document.addEventListener('visibilitychange', async () => {
   syncWakeLock();
   if (document.visibilityState !== 'visible') return;
   tick();
-  if (S.screen === 'app' && S.tab === 'group') refreshBoard();
+  if (S.screen === 'app' && (S.tab === 'group' || S.tab === 'chat')) refreshBoard();
   if (S.screen === 'app') loadCheers();
   if (S.screen === 'app' && Date.now() - ((S.calHome && S.calHome.at) || 0) > 60000) { loadCalHome(); if (S.tab === 'cal' && !S.calEdit) loadCal(true); }
   // 방장이 내 기록을 고쳤을 수 있으니, 1분 넘게 지나 돌아오면 기록을 다시 불러옴
@@ -1681,7 +1682,7 @@ function tick() {
 }
 setInterval(tick, 1000);
 // 그룹 탭을 보고 있는 동안 20초마다 현황 새로고침
-setInterval(() => { if (S.screen === 'app' && S.tab === 'group' && document.visibilityState === 'visible') refreshBoard(); }, 20000);
+setInterval(() => { if (S.screen === 'app' && (S.tab === 'group' || S.tab === 'chat') && document.visibilityState === 'visible') refreshBoard(); }, 20000);
 
 /* ---------------- 그림 퍼즐 (명화, 축구 스타 …) ----------------
    공부 시간(보너스 포함) '조각 기준 시간'마다 조각 1개, 하루 최대 3개.
@@ -3295,7 +3296,7 @@ function render() {
   else if (S.screen === 'login') html = viewLogin();
   else if (S.screen === 'onboarding') html = viewOnboarding();
   else {
-    html = ({ home: viewHome, cal: viewCal, stats: viewStats, hero: viewHero, art: viewHero, group: viewGroup, settings: viewSettings }[S.tab] || viewHome)() + viewTabbar();
+    html = ({ home: viewHome, cal: viewCal, stats: viewStats, hero: viewHero, art: viewHero, group: viewGroup, chat: viewChatTab, settings: viewSettings }[S.tab] || viewHome)() + viewTabbar();
     if (S.timer && S.timerOpen) html += viewTimer();
     if (S.cheerTo) html += viewCheerSheet();
     if (S.photoView && S.chat) html += viewPhoto();
@@ -4263,9 +4264,16 @@ async function calGcalSave() {
 function calFind(id) { return [(S.calData && S.calData.events) || [], (S.calHome && S.calHome.events) || []].flat().find((x) => x.id === id) || null; }
 
 function viewTabbar() {
-  const tabs = [['home', '홈', ICON.home], ['cal', '일정', ICON.cal], ['stats', '통계', ICON.stats], ['hero', '아바타', ICON.shield], ['group', '그룹', ICON.group], ['settings', '설정', ICON.gear]];
+  // '기록' 탭 = 내 기록(stats) + 함께(group). 누르면 마지막에 본 칸으로 열려요.
+  const inRec = S.tab === 'stats' || S.tab === 'group';
+  const recTab = inRec ? S.tab : (LS.get('recSeg', 'stats') === 'group' ? 'group' : 'stats');
+  const tabs = [['home', '홈', ICON.home], ['cal', '일정', ICON.cal], [recTab, '기록', ICON.stats], ['chat', '채팅', ICON.chat], ['hero', '아바타', ICON.shield], ['settings', '설정', ICON.gear]];
   const unread = Object.values(S.chatUnread || {}).reduce((a, n) => a + (n || 0), 0);
-  return `<div class="tabbar"><nav aria-label="주요 메뉴">${tabs.map(([k, l, i]) => `<button class="tab" data-action="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}><span class="tabicon">${i}${k === 'group' && unread ? `<span class="badge-dot" aria-label="안 읽은 메시지 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : ''}</span><span>${l}</span></button>`).join('')}</nav></div>`;
+  const cur = (k) => S.tab === k || (k === recTab && inRec);
+  return `<div class="tabbar"><nav aria-label="주요 메뉴">${tabs.map(([k, l, i]) => `<button class="tab" data-action="tab" data-tab="${k}" ${cur(k) ? 'aria-current="page"' : ''}><span class="tabicon">${i}${k === 'chat' && unread ? `<span class="badge-dot" aria-label="안 읽은 메시지 ${unread}개">${unread > 99 ? '99+' : unread}</span>` : ''}</span><span>${l}</span></button>`).join('')}</nav></div>`;
+}
+function recSeg() {
+  return `<div class="seg" role="tablist" aria-label="기록 보기" style="grid-template-columns:repeat(2,minmax(0,1fr))">${[['stats', '내 기록'], ['group', '함께']].map(([k, l]) => `<button role="tab" aria-selected="${S.tab === k}" data-action="tab" data-tab="${k}">${l}</button>`).join('')}</div>`;
 }
 
 function bonusLine() {
@@ -4668,7 +4676,8 @@ function viewStats() {
 
   const ranges = [['day', '일'], ['week', '주'], ['month', '월'], ['year', '연']];
   return `<div class="screen">
-    <h1 class="title">통계</h1>
+    <h1 class="title">기록</h1>
+    ${recSeg()}
     <div class="seg" role="tablist" aria-label="기간">${ranges.map(([k, l]) => `<button role="tab" aria-selected="${S.statsRange === k}" data-action="range" data-range="${k}">${l}</button>`).join('')}</div>
     ${body}
     ${tags}
@@ -4725,13 +4734,13 @@ async function loadGroups() {
     S.groups = await S.store.listGroups();
     if (!currentGroup()) S.groupId = S.groups.length ? S.groups[0].id : null;
     // 채팅 알림을 눌러 들어왔으면 채팅방 바로 열기
-    if (LS.get('openChat', false)) { LS.del('openChat'); if (S.groupId && S.tab === 'group' && !S.chat) { setTimeout(openChat, 0); } }
+    LS.del('openChat');
     if (S.groupId) LS.set('group_' + S.store.uid, S.groupId);
     S.groupError = '';
   } catch (err) { S.groups = S.groups || []; S.groupError = groupErrorText(err); }
   if (!S.calHome || S.calHome.gid !== S.groupId) loadCalHome();
   if (S.tab === 'cal') loadCal();
-  if ((S.tab === 'group' || S.tab === 'cal') && !typing()) render();
+  if ((S.tab === 'group' || S.tab === 'cal' || S.tab === 'chat') && !typing() && !(S.tab === 'chat' && S.chat)) render();
   if (S.tab === 'group') refreshBoard();
 }
 let boardBusy = false;
@@ -5261,9 +5270,22 @@ function viewPhoto() {
   </div>`;
 }
 
+function viewChatTab() {
+  const head = '<h1 class="title">채팅</h1>';
+  if (!S.store || S.store.kind === 'local') return `<div class="screen">${head}<p class="notice">${ICON.info}<span>채팅은 Google로 로그인한 상태에서만 쓸 수 있어요.</span></p></div>`;
+  if (S.groups === null) return `<div class="screen">${head}<div class="empty">불러오는 중…</div></div>`;
+  if (!currentGroup()) return `<div class="screen">${head}<div class="card" style="gap:12px"><p class="muted" style="margin:0;line-height:1.6">그룹에 들어가면 가족과 채팅할 수 있어요.</p><button class="btn primary" data-action="tab" data-tab="group">그룹 만들러 가기</button></div></div>`;
+  if (!S.chat || S.chat.gid !== S.groupId) {
+    // 화면을 그린 뒤 채팅방을 열어요 (탭을 누를 때, 그룹을 바꿀 때, 알림으로 들어올 때 모두)
+    setTimeout(() => { if (S.tab === 'chat' && currentGroup() && (!S.chat || S.chat.gid !== S.groupId)) { if (S.chat) closeChat(); openChat(); refreshBoard(); } }, 0);
+    return `<div class="screen">${head}<div class="empty">불러오는 중…</div></div>`;
+  }
+  return viewChat();
+}
 function viewChat() {
   const c = S.chat; const g = currentGroup();
-  if (!g) { S.chat = null; return viewGroup(); }
+  if (!g) { S.chat = null; return S.tab === 'chat' ? viewChatTab() : viewGroup(); }
+  const inTab = S.tab === 'chat';
   const rows = boardRows() || [];
   const amOwner = rows.some((r) => r.me && r.owner);
   const on = g.chat_enabled !== false;
@@ -5296,9 +5318,10 @@ function viewChat() {
   }
   return `<div class="screen chat">
     <div class="chathead">
-      <button class="iconbtn" data-action="chatClose" aria-label="그룹으로 돌아가기">${ICON.left}</button>
+      ${inTab ? '' : `<button class="iconbtn" data-action="chatClose" aria-label="그룹으로 돌아가기">${ICON.left}</button>`}
       <div style="min-width:0;flex:1"><div style="font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(g.name)}</div><div class="eyebrow" style="font-size:12px">그룹 채팅 · 멤버 ${rows.length || ''}명</div></div>
     </div>
+    ${inTab && S.groups && S.groups.length > 1 ? `<div class="chips" role="tablist" aria-label="채팅할 그룹">${S.groups.map((x) => `<button class="chip" role="tab" data-action="groupPick" data-id="${x.id}" aria-pressed="${x.id === S.groupId}">${esc(x.name)}${S.chatUnread[x.id] && x.id !== S.groupId ? ` · ${S.chatUnread[x.id]}` : ''}</button>`).join('')}</div>` : ''}
     ${amOwner ? `<div class="ownerbar"><span class="eyebrow" style="font-size:12px">방장 설정</span>
       <button class="btn small ${on ? '' : 'primary'}" data-action="chatToggle" data-on="${on ? 0 : 1}">${on ? '채팅 끄기' : '채팅 켜기'}</button>
       <button class="btn small ${photosOn ? '' : 'primary'}" data-action="photosToggle" data-on="${photosOn ? 0 : 1}">${photosOn ? '사진 끄기' : '사진 켜기'}</button>
@@ -5324,7 +5347,8 @@ function viewGroup() {
   if (S.chat) return viewChat();
   if (!S.store || S.store.kind === 'local') {
     return `<div class="screen">
-      <h1 class="title">그룹</h1>
+      <h1 class="title">기록</h1>
+      ${recSeg()}
       <div class="card" style="gap:14px">
         <div style="font-weight:700;font-size:17px">친구와 함께 공부하기</div>
         <p class="muted" style="margin:0;line-height:1.6">그룹을 만들어 초대 링크를 보내면, 서로의 이번 달 목표 달성률과 지금 누가 공부 중인지 볼 수 있어요.</p>
@@ -5334,11 +5358,12 @@ function viewGroup() {
   }
   if (S.member) return viewMemberRecords();
   const err = S.groupError ? `<p class="err" role="alert" style="margin:0">${esc(S.groupError)}</p>` : '';
-  if (S.groups === null) return `<div class="screen"><h1 class="title">그룹</h1>${viewInvite()}<div class="empty">불러오는 중…</div></div>`;
+  if (S.groups === null) return `<div class="screen"><h1 class="title">기록</h1>${recSeg()}${viewInvite()}<div class="empty">불러오는 중…</div></div>`;
 
   if (!S.groups.length) {
     return `<div class="screen">
-      <h1 class="title">그룹</h1>
+      <h1 class="title">기록</h1>
+      ${recSeg()}
       ${viewInvite()}
       <p class="muted" style="margin:0;line-height:1.6">그룹을 만들고 초대 링크를 보내거나, 받은 초대 코드로 참여하세요. 순위 대신 각자 목표 대비 달성률로 함께 봐요.</p>
       ${err}
@@ -5354,7 +5379,8 @@ function viewGroup() {
   const switcher = S.groups.length > 1
     ? `<div class="chips" role="tablist" aria-label="내 그룹">${S.groups.map((x) => `<button class="chip" role="tab" data-action="groupPick" data-id="${x.id}" aria-pressed="${x.id === S.groupId}">${esc(x.name)}</button>`).join('')}</div>` : '';
   return `<div class="screen">
-    <div class="between"><h1 class="title">그룹</h1><button class="refresh" data-action="boardRefresh" aria-label="새로고침">${S.board ? `<span>${hhmm(S.board.at)}</span>` : ''}${ICON.refresh}</button></div>
+    <div class="between"><h1 class="title">기록</h1><button class="refresh" data-action="boardRefresh" aria-label="새로고침">${S.board ? `<span>${hhmm(S.board.at)}</span>` : ''}${ICON.refresh}</button></div>
+    ${recSeg()}
     ${viewInvite()}
     ${switcher}
     <div class="card">
@@ -5364,7 +5390,7 @@ function viewGroup() {
           <div class="eyebrow" style="margin-top:3px">${rows ? `멤버 ${rows.length}명${studying ? ` · <span class="studying-txt"><span class="dot" style="margin-right:4px"></span>지금 ${studying}명 공부 중</span>` : ''}` : '현황을 불러오는 중…'}</div>
         </div>
         <div class="row" style="gap:6px;flex-shrink:0">
-          <button class="btn small chatbtn" data-action="chatOpen">💬 채팅${S.chatUnread[g.id] ? `<span class="badge-dot">${S.chatUnread[g.id] > 99 ? '99+' : S.chatUnread[g.id]}</span>` : ''}</button>
+          <button class="btn small chatbtn" data-action="tab" data-tab="chat">💬 채팅${S.chatUnread[g.id] ? `<span class="badge-dot">${S.chatUnread[g.id] > 99 ? '99+' : S.chatUnread[g.id]}</span>` : ''}</button>
           <button class="btn small primary" data-action="invite">${ICON.share}<span>초대</span></button>
         </div>
       </div>
@@ -5577,7 +5603,7 @@ document.addEventListener('click', async (e) => {
       render(); toast(first ? `월 ${S.draftGoal}시간, 시작해 볼까요?` : `월 목표를 ${S.draftGoal}시간으로 바꿨어요.`);
       break;
     }
-    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.calCompact = false; S.puzzleWeek = null; S.memberArt = null; S.memberAv = null; S.avClassSheet = false; S.avGalleryOpen = false; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'group') refreshBoard(); if (S.tab === 'cal') { S.calEdit = null; loadCal(); } if (S.tab === 'home') loadCalHome(); if (S.tab === 'hero') loadAvatar(); if (S.tab === 'stats') { loadStarHist(); if (!S.avatar) loadAvatar(); } break;
+    case 'tab': S.inviteSheet = false; if (S.chat) closeChat(); S.member = null; S.profileDraft = null; S.profileError = ''; S.tab = el.dataset.tab; S.calCompact = false; S.puzzleWeek = null; S.memberArt = null; S.memberAv = null; S.avClassSheet = false; S.avGalleryOpen = false; S.adding = false; S.confirmDelete = null; S.confirmReset = false; S.goalEditing = false; S.confirmLeave = false; S.groupError = ''; render(); window.scrollTo(0, 0); if (S.tab === 'stats' || S.tab === 'group') LS.set('recSeg', S.tab); if (S.tab === 'group') refreshBoard(); if (S.tab === 'cal') { S.calEdit = null; loadCal(); } if (S.tab === 'home') loadCalHome(); if (S.tab === 'hero') loadAvatar(); if (S.tab === 'stats') { loadStarHist(); if (!S.avatar) loadAvatar(); } break;
     case 'groupPick': if (S.chat) closeChat(); S.member = null; S.cheersToday = null; S.cheerListFor = null; S.groupId = el.dataset.id; LS.set('group_' + S.store.uid, S.groupId); S.board = null; S.confirmLeave = false; S.groupForm = null; render(); refreshBoard(); break;
     case 'groupForm': S.groupForm = el.dataset.form || null; S.groupError = ''; render(); document.getElementById(S.groupForm === 'join' ? 'joinCode' : 'groupName')?.focus(); break;
     case 'invite': S.inviteSheet = true; render(); break;
