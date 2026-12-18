@@ -780,9 +780,13 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
 .qt-big .qt-steps .qt-h { font-size: 22px; }
 .qt-big .qt-steps .qt-p, .qt-big .qt-q { font-size: 20px; }
 .qt-q { font-size: 17px; line-height: 1.5; margin: 4px 0 0; }
-.qt-pages { display: flex; flex-direction: column; gap: 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.qt-page { display: block; width: 100%; height: auto; border-radius: 10px; background: var(--surface-2, rgba(0,0,0,.04)); }
-.qt-pages.zoom .qt-page { width: 170%; max-width: none; }
+.qt-read h4 { margin: 14px 0 6px; font-size: 16px; }
+.qt-sum { line-height: 1.6; white-space: pre-line; }
+.qt-verses { line-height: 1.75; font-size: 17px; }
+.qt-verses sup { font-size: 11px; opacity: .6; margin-right: 3px; }
+.qt-para { line-height: 1.65; margin: 0 0 10px; white-space: pre-line; }
+.qt-big .qt-sum, .qt-big .qt-para, .qt-big .qt-verses { font-size: 21px; }
+.qt-big .qt-read h4 { font-size: 20px; }
 .qt-credit { margin-top: 6px; font-size: 12px; }
 .qt-note textarea { width: 100%; min-height: 84px; resize: vertical; font: inherit; }
 .install-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; line-height: 1.5; }
@@ -1043,7 +1047,7 @@ class SupaStore {
   async calSeriesDelete(id) { const { data, error } = await this.db.rpc('cal_series_delete', { p_id: id }); if (error) throw error; return data; }
   async calAlertStatus() { const { data, error } = await this.db.rpc('cal_alert_status'); if (error) throw error; return data; }
   async qtInfo(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'info' } }); if (error) throw error; return data; }
-  async qtPages(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'pages' } }); if (error) throw error; return data; }
+  async qtContent(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'content' } }); if (error) throw error; return data; }
   async qtNoteGet(gid, day) { const { data, error } = await this.db.rpc('qt_note_get', { p_group: gid, p_day: day }); if (error) throw error; return data; }
   async qtNoteSet(gid, day, body) { const { data, error } = await this.db.rpc('qt_note_set', { p_group: gid, p_day: day, p_body: body }); if (error) throw error; return data; }
   async calKeyMake(gid) { const { data, error } = await this.db.rpc('cal_key_make', { p_group: gid }); if (error) throw error; return data; }
@@ -3643,12 +3647,10 @@ function viewInstallHint() {
 // 본문과 해설은 우리 서버에 복사·저장하지 않아요. 성서유니온 사이트에 올라온 그날 지면 그림을
 // 가족의 폰이 성서유니온에서 직접 불러와 앱 안에서 보여 줘요(출처 표시). 안 되면 원래 페이지로 안내해요.
 const QT_SRC = 'https://su.or.kr/03bible/daily/qt3View.do?qtType=QT3';
-const QT_PAGES = 6;
-const qtImg = (day, n) => `https://su.or.kr/bible/daily/pages/qt3/G${day.replace(/-/g, '')}-${n}.jpg`;
 const qtToday = () => ymd(new Date());
 function qtCacheGet(day) { const c = LS.get('qt2', {})[day]; return c && c.ok && Date.now() - (c.got || 0) < 7 * 86400000 ? c : null; }
 function qtCachePut(day, v) { const m = LS.get('qt2', {}); m[day] = { ...v, got: Date.now() }; Object.keys(m).sort().reverse().slice(10).forEach((k) => delete m[k]); LS.set('qt2', m); LS.del('qt'); }
-let qtLoading = {}; const qtErr = {}; const qtPagesMem = {};
+let qtLoading = {}; const qtErr = {}; const qtMem = {};
 const qtErrText = (e) => String((e && (e.message || e.error)) || e || '').replace(/\s+/g, ' ').slice(0, 300);
 async function qtLoad(day) {
   if (qtCacheGet(day) || qtLoading[day] || !S.store || !S.store.qtInfo) return;
@@ -3677,9 +3679,9 @@ function viewHomeQT() {
 }
 async function qtOpen(day, go) {
   day = day || qtToday();
-  S.qt = { day, note: null, draft: null, dirty: false, saving: false, noteErr: '', imgFail: 0, imgOk: 0 };
+  S.qt = { day, note: null, draft: null, dirty: false, saving: false, noteErr: '' };
   if (qtLoading[day] === 'fail') delete qtLoading[day];
-  qtLoadPages(day);
+  qtLoadContent(day);
   render();
   if (go === 'worship') setTimeout(() => { const el = document.getElementById('qtWorship'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 60);
   qtLoad(day);
@@ -3690,19 +3692,38 @@ async function qtOpen(day, go) {
   } catch (e) { if (S.qt && S.qt.day === day) { S.qt.note = { day, body: '' }; S.qt.noteErr = '가족 메모를 불러오지 못했어요.'; } }
   if (S.qt && !typing()) render();
 }
-async function qtLoadPages(day) {
+// 그날 말씀과 해설은 성서유니온에서 그때그때 받아 화면에만 보여 줘요(폰에 저장하지 않아요)
+async function qtLoadContent(day) {
   const Q = S.qt; if (!Q || Q.day !== day) return;
-  if (qtPagesMem[day]) { Q.pages = qtPagesMem[day]; return; }
-  if (!S.store || !S.store.qtPages) return;
-  Q.pagesLoading = true;
+  if (qtMem[day]) { Q.content = qtMem[day]; return; }
+  if (!S.store || !S.store.qtContent) return;
+  Q.contentLoading = true;
   try {
-    const v = await S.store.qtPages(day);
-    if (v && v.ok && Array.isArray(v.pages) && v.pages.length) { qtPagesMem[day] = v.pages.filter((x) => /^data:image\//.test(x)).slice(0, 6); Object.keys(qtPagesMem).filter((k) => k !== day).slice(0, -2).forEach((k) => delete qtPagesMem[k]); }
-    else if (S.qt === Q) Q.pagesErr = qtErrText(v && v.error) || '지면이 없어요';
-  } catch (e) { if (S.qt === Q) Q.pagesErr = qtErrText(e); }
+    const v = await S.store.qtContent(day);
+    if (v && v.ok && (v.title || v.ref)) {
+      qtMem[day] = v; Object.keys(qtMem).filter((k) => k !== day).slice(0, -2).forEach((k) => delete qtMem[k]);
+      qtCachePut(day, { ok: true, title: String(v.title || '').slice(0, 80), ref: String(v.ref || '').slice(0, 40) });
+      delete qtErr[day]; if (qtLoading[day] === 'fail') delete qtLoading[day];
+    } else if (S.qt === Q) { Q.contentErr = v && v.none ? 'none' : (qtErrText(v && v.error) || '빈 응답'); }
+  } catch (e) { if (S.qt === Q) Q.contentErr = qtErrText(e); }
   if (S.qt !== Q) return;
-  Q.pagesLoading = false; if (qtPagesMem[day]) Q.pages = qtPagesMem[day];
+  Q.contentLoading = false; if (qtMem[day]) Q.content = qtMem[day];
   qtReadNote(); render();
+}
+function viewQTContent(Q) {
+  const C = Q.content;
+  if (!C) {
+    if (Q.contentLoading) return '<div class="eyebrow">오늘 말씀과 해설을 불러오는 중이에요…</div>';
+    if (!S.store || !S.store.qtContent) return `<div class="eyebrow">가족 그룹에 들어오면 말씀과 해설을 볼 수 있어요. <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 보기</a></div>`;
+    if (Q.contentErr === 'none') return '<div class="eyebrow">이 날짜에는 큐티 본문이 없어요. 다른 날을 눌러 보세요.</div>';
+    return `<div class="eyebrow">말씀과 해설을 불러오지 못했어요. <button type="button" class="btn small ghost" data-action="qtRetry">다시 불러오기</button> <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 보기</a>${Q.contentErr ? `<br><span style="font-size:11px;opacity:.7">(원인: ${esc(Q.contentErr)})</span>` : ''}</div>`;
+  }
+  const L = (a) => (Array.isArray(a) ? a : []);
+  let lastC = 0;
+  const verses = L(C.verses).map((v) => { const head = v.c && v.c !== lastC ? `${v.c}장 ` : ''; lastC = v.c || lastC; return `<sup>${head}${esc(v.v || '')}</sup>${esc(v.t)}`; }).join(' ');
+  return `${C.summary ? `<div class="qt-sum">${esc(C.summary)}</div>` : ''}
+    ${verses ? `<h4>말씀</h4><div class="qt-verses">${verses}</div>` : ''}
+    ${L(C.sections).length ? `<h4>해설</h4>${L(C.sections).map((x) => `${x.h ? `<div class="qt-h" style="margin-top:8px">${esc(x.h)}</div>` : ''}<p class="qt-para">${esc(x.t)}</p>`).join('')}` : ''}`;
 }
 function qtReadNote() { const el = document.getElementById('qtNote'); if (el && S.qt) S.qt.draft = el.value; }
 async function qtNoteSave() {
@@ -3728,13 +3749,10 @@ function viewQT() {
         <div class="eyebrow" style="font-size:15px;text-align:center">${qtDayLabel(Q.day)}<br>매일성경 초등 고학년</div>
         <button type="button" class="iconbtn" data-action="qtDay" data-n="1" aria-label="다음날" ${Q.day >= qtToday() ? 'disabled' : ''}>›</button></div>
       <div>${c ? `<div class="qt-ref-big">${esc(c.ref || '')}</div>${c.title ? `<div class="qt-title-big">${esc(c.title)}</div>` : ''}`
-        : `<div class="eyebrow">${qtLoading[Q.day] === true ? '본문 위치를 불러오는 중이에요…' : '본문 위치는 아래 지면에서 볼 수 있어요.'}${qtErr[Q.day] ? `<br><span style="font-size:11px;opacity:.7">(원인: ${esc(qtErr[Q.day])})</span>` : ''}</div>`}</div>
+        : `<div class="eyebrow">${qtLoading[Q.day] === true ? '본문 위치를 불러오는 중이에요…' : '본문 위치를 아직 못 불러왔어요.'}${qtErr[Q.day] ? `<br><span style="font-size:11px;opacity:.7">(원인: ${esc(qtErr[Q.day])})</span>` : ''}</div>`}</div>
       <section class="qt-read" aria-label="오늘의 말씀과 해설">
-        ${Q.pages ? `<div id="qtPages" class="qt-pages${big ? ' zoom' : ''}">${Q.pages.map((src, i) => `<img class="qt-page" src="${src}" alt="매일성경 고학년 ${qtDayLabel(Q.day)} ${i + 1}쪽">`).join('')}</div>`
-          : Q.pagesLoading ? '<div class="eyebrow">오늘 지면을 불러오는 중이에요…</div>'
-          : `<div id="qtPages" class="qt-pages${big ? ' zoom' : ''}">${Array.from({ length: QT_PAGES }, (_, i) => `<img class="qt-page" src="${qtImg(Q.day, i + 1)}" alt="매일성경 고학년 ${qtDayLabel(Q.day)} ${i + 1}쪽" loading="${i < 2 ? 'eager' : 'lazy'}" referrerpolicy="no-referrer" data-qtimg="${i + 1}">`).join('')}</div>`}
-        <div id="qtPagesMsg" class="eyebrow" ${Q.pages || Q.pagesLoading || Q.imgOk || Q.imgFail < QT_PAGES ? 'hidden' : ''}>이 날짜의 지면을 불러오지 못했어요. <a href="${QT_SRC}" target="_blank" rel="noopener">성서유니온 페이지에서 보기</a>${Q.pagesErr ? `<br><span style="font-size:11px;opacity:.7">(원인: ${esc(Q.pagesErr)})</span>` : ''}</div>
-        <div class="eyebrow qt-credit">출처: 성서유니온선교회 매일성경 고학년 · 성서유니온 사이트에서 바로 불러와 보여 줘요${big ? '' : ' · 글자가 작으면 위의 "글자 크게"를 눌러요'}</div>
+        ${viewQTContent(Q)}
+        <div class="eyebrow qt-credit">출처: 성서유니온선교회 매일성경 초등 고학년 · 성서유니온에서 그때그때 받아 보여 줘요${big ? '' : ' · 글자가 작으면 위의 "글자 크게"를 눌러요'}</div>
       </section>
       <h3 id="qtWorship" style="margin:6px 0 0">가정 예배 순서</h3>
       <ol class="qt-steps">
@@ -5676,6 +5694,7 @@ document.addEventListener('click', async (e) => {
     case 'qtOpen': qtOpen(el.dataset.day || null, el.dataset.go || null); break;
     case 'qtClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; qtReadNote(); if (S.qt && S.qt.dirty && !confirm('저장하지 않은 메모가 있어요. 그냥 닫을까요?')) break; S.qt = null; render(); break;
     case 'qtDay': { if (!S.qt) break; qtReadNote(); if (S.qt.dirty && !confirm('저장하지 않은 메모가 있어요. 다른 날로 갈까요?')) break; const d = new Date(`${S.qt.day}T00:00:00`); d.setDate(d.getDate() + (+el.dataset.n || 0)); qtOpen(ymd(d)); break; }
+    case 'qtRetry': if (S.qt) { S.qt.contentErr = ''; delete qtLoading[S.qt.day]; qtLoadContent(S.qt.day); qtLoad(S.qt.day); render(); } break;
     case 'qtBig': LS.set('qtBig', !LS.get('qtBig', false)); qtReadNote(); render(); break;
     case 'qtNoteSave': qtNoteSave(); break;
     case 'calSearchOpen': S.calSearch = { q: '', res: null }; render(); setTimeout(() => { const i = document.getElementById('calSearchInput'); if (i) i.focus(); }, 30); break;
@@ -5785,13 +5804,6 @@ document.addEventListener('click', async (e) => {
     }
   }
 });
-
-document.addEventListener('error', (e) => {
-  const t = e.target; if (!t || !t.dataset || !t.dataset.qtimg || !S.qt) return;
-  t.remove(); S.qt.imgFail = (S.qt.imgFail || 0) + 1;
-  const m = document.getElementById('qtPagesMsg'); if (m && !S.qt.imgOk && !document.querySelector('[data-qtimg]')) m.hidden = false;
-}, true);
-document.addEventListener('load', (e) => { const t = e.target; if (t && t.dataset && t.dataset.qtimg && S.qt) S.qt.imgOk = (S.qt.imgOk || 0) + 1; }, true);
 
 document.addEventListener('input', (e) => {
   if (e.target.id === 'calSearchInput' && S.calSearch) { S.calSearch.q = e.target.value; calSearchRun(); return; }
