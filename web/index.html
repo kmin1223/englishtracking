@@ -3646,16 +3646,16 @@ const QT_SRC = 'https://su.or.kr/03bible/daily/qt3View.do?qtType=QT3';
 const QT_PAGES = 6;
 const qtImg = (day, n) => `https://su.or.kr/bible/daily/pages/qt3/G${day.replace(/-/g, '')}-${n}.jpg`;
 const qtToday = () => ymd(new Date());
-function qtCacheGet(day) { const c = LS.get('qt', {})[day]; return c && c.ok && Date.now() - (c.got || 0) < 7 * 86400000 ? c : null; }
-function qtCachePut(day, v) { const m = LS.get('qt', {}); m[day] = { ...v, got: Date.now() }; Object.keys(m).sort().reverse().slice(10).forEach((k) => delete m[k]); LS.set('qt', m); }
+function qtCacheGet(day) { const c = LS.get('qt2', {})[day]; return c && c.ok && Date.now() - (c.got || 0) < 7 * 86400000 ? c : null; }
+function qtCachePut(day, v) { const m = LS.get('qt2', {}); m[day] = { ...v, got: Date.now() }; Object.keys(m).sort().reverse().slice(10).forEach((k) => delete m[k]); LS.set('qt2', m); LS.del('qt'); }
 let qtLoading = {}; const qtErr = {}; const qtPagesMem = {};
-const qtErrText = (e) => String((e && (e.message || e.error)) || e || '').replace(/\s+/g, ' ').slice(0, 120);
+const qtErrText = (e) => String((e && (e.message || e.error)) || e || '').replace(/\s+/g, ' ').slice(0, 300);
 async function qtLoad(day) {
   if (qtCacheGet(day) || qtLoading[day] || !S.store || !S.store.qtInfo) return;
   qtLoading[day] = true;
   try {
     const v = await S.store.qtInfo(day);
-    if (v && v.ok && (v.title || v.ref)) qtCachePut(day, { ok: true, title: String(v.title || '').slice(0, 80), ref: String(v.ref || '').slice(0, 40) });
+    if (v && v.ok && (v.title || v.ref) && !/^\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}$/.test(String(v.ref || '').trim())) qtCachePut(day, { ok: true, title: String(v.title || '').slice(0, 80), ref: String(v.ref || '').slice(0, 40) });
     else { qtLoading[day] = 'fail'; qtErr[day] = qtErrText(v && v.error); }
   } catch (e) { qtLoading[day] = 'fail'; qtErr[day] = qtErrText(e); }
   if (qtLoading[day] === true) delete qtLoading[day];

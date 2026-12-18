@@ -11,7 +11,7 @@ const CORS = {
 };
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const APIS = ['https://sum.su.or.kr:8888/Ajax/Bible/', 'http://sum.su.or.kr:8888/Ajax/Bible/'];
-const SU_HOSTS = ['https://su.or.kr', 'http://su.or.kr', 'https://www.su.or.kr', 'http://www.su.or.kr'];
+const SU_HOSTS = ['https://su.or.kr', 'http://su.or.kr'];
 const PAGE_PATH = '/03bible/daily/qt3View.do?qtType=QT3';
 const EDITION = 'QT3'; // 초등 고학년
 const MAX_PAGES = 4;
@@ -44,13 +44,8 @@ function findKey(o: unknown, re: RegExp, depth = 0): string {
   return '';
 }
 
-async function getInfo(day: string) {
-  const diag: string[] = [];
-  const tries: [string, Record<string, string>][] = [
-    ['BodyBibleCont', { qt_ty: EDITION, Base_de: day, Bibletype: '1' }],
-    ['BodyTop', { qt_ty: EDITION, Base_de: day }],
-  ];
-  for (const api of APIS) for (const [ep, f] of tries) {
+async function postApi(ep: string, f: Record<string, string>, diag: string[]): Promise<unknown> {
+  for (const api of APIS) {
     try {
       const r = await timed(api + ep, {
         method: 'POST',
@@ -59,19 +54,45 @@ async function getInfo(day: string) {
       });
       const txt = await r.text();
       if (!r.ok) { diag.push(`${ep} ${r.status}`); continue; }
-      let data: unknown = null;
+      let data: unknown;
       try { data = JSON.parse(txt); } catch { diag.push(`${ep} not json`); continue; }
       if (typeof data === 'string') { try { data = JSON.parse(data); } catch { /* 그대로 */ } }
-      const title = clean(findKey(data, /^qt_sj$/i));
-      const book = clean(findKey(data, /^bible_name$/i), 20);
-      const chapter = clean(findKey(data, /^bible_chapter$/i), 30);
-      const day2 = clean(findKey(data, /^bibleday$/i), 40);
-      const ref = [book, chapter].filter(Boolean).join(' ') || day2;
-      if (title || ref) return { ok: true, day, title, ref };
-      diag.push(`${ep} empty`);
+      return data;
     } catch (e) { diag.push(`${api.slice(0, 5)} ${ep} ${errText(e)}`); }
   }
-  return { ok: false, day, error: diag.join(' / ') };
+  return null;
+}
+
+// 절 목록(BodyBible)에서 본문 위치만 만들어요. 절 내용은 쓰지 않아요.
+function refFromVerses(data: unknown): string {
+  const rows = Array.isArray(data) ? data : (data && typeof data === 'object' ? Object.values(data as Record<string, unknown>).find(Array.isArray) : null);
+  if (!Array.isArray(rows) || !rows.length) return '';
+  const pick = (o: Record<string, unknown>, re: RegExp) => { for (const [k, v] of Object.entries(o)) if (re.test(k) && v != null && String(v).trim()) return String(v).trim(); return ''; };
+  const first = rows[0] as Record<string, unknown>, last = rows[rows.length - 1] as Record<string, unknown>;
+  const book = clean(pick(first, /^bible_name$/i), 20);
+  const c1 = pick(first, /^chapter$/i), v1 = pick(first, /^verse$/i), c2 = pick(last, /^chapter$/i), v2 = pick(last, /^verse$/i);
+  if (!book || !c1) return '';
+  const range = c1 === c2 ? `${c1}:${v1}${v2 && v2 !== v1 ? `-${v2}` : ''}` : `${c1}:${v1}-${c2}:${v2}`;
+  return clean(`${book} ${range}`, 40);
+}
+
+async function getInfo(day: string) {
+  const diag: string[] = [];
+  const cont = await postApi('BodyBibleCont', { qt_ty: EDITION, Base_de: day, Bibletype: '1' }, diag);
+  let title = clean(findKey(cont, /^qt_sj$/i));
+  let ref = '';
+  const book = clean(findKey(cont, /^bible_name$/i), 20);
+  const chapter = clean(findKey(cont, /^bible_chapter$/i), 30);
+  if (book && chapter) ref = `${book} ${chapter}`;
+  if (!ref) ref = refFromVerses(await postApi('BodyBible', { qt_ty: EDITION, Base_de: day }, diag));
+  if (!title || !ref) {
+    const top = await postApi('BodyTop', { qt_ty: EDITION, Base_de: day }, diag);
+    if (!title) title = clean(findKey(top, /^qt_sj$/i));
+    if (!ref) { const b = clean(findKey(top, /^bible_name$/i), 20), c = clean(findKey(top, /^bible_chapter$/i), 30); if (b && c) ref = `${b} ${c}`; }
+  }
+  if (ref && /^\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2}$/.test(ref)) ref = '';
+  if (title || ref) return { ok: true, day, title, ref };
+  return { ok: false, day, error: diag.join(' / ') || 'no title or reference in response' };
 }
 
 function toBase64(buf: Uint8Array) {
@@ -80,25 +101,47 @@ function toBase64(buf: Uint8Array) {
   return btoa(s);
 }
 
+function cookiesOf(r: Response) {
+  const all = (r.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie?.() ?? [];
+  return all.map((c) => c.split(';')[0]).filter(Boolean).join('; ');
+}
+
 async function getPages(day: string) {
   const ymd = day.replace(/-/g, '');
   const diag: string[] = [];
   for (const host of SU_HOSTS) {
+    const pageUrl = host + PAGE_PATH;
+    let srcs: string[] = [];
+    let cookie = '';
+    try {
+      const r = await timed(pageUrl, { headers: { 'User-Agent': UA, Accept: 'text/html' } });
+      cookie = cookiesOf(r);
+      const html = await r.text();
+      if (!r.ok) { diag.push(`${host} page ${r.status}`); continue; }
+      const found = [...html.matchAll(/<img[^>]+src\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1])
+        .filter((u) => /\/daily\/pages\/|G\d{8}-\d+\.(jpe?g|png|gif)/i.test(u));
+      srcs = [...new Set(found)].map((u) => new URL(u.replace(/&amp;/g, '&'), pageUrl).href)
+        .map((u) => u.replace(/\d{8}(?=-\d+\.(jpe?g|png|gif))/i, ymd));
+      if (!srcs.length) { diag.push(`${host} page: no page images`); }
+    } catch (e) { diag.push(`${host} page ${errText(e)}`); continue; }
+    if (!srcs.length) for (let n = 1; n <= MAX_PAGES; n++) srcs.push(`${host}/bible/daily/pages/qt3/G${ymd}-${n}.jpg`);
     const pages: string[] = [];
     let total = 0;
-    for (let n = 1; n <= MAX_PAGES; n++) {
-      const url = `${host}/bible/daily/pages/qt3/G${ymd}-${n}.jpg`;
+    for (const url of srcs.slice(0, MAX_PAGES)) {
       try {
-        const r = await timed(url, { headers: { 'User-Agent': UA, Referer: host + PAGE_PATH, Accept: 'image/*' } });
-        const type = r.headers.get('content-type') || '';
-        if (!r.ok || !/^image\//i.test(type)) { if (n === 1) diag.push(`${host} ${r.status} ${type.slice(0, 20)}`); await r.body?.cancel(); break; }
+        const headers: Record<string, string> = { 'User-Agent': UA, Referer: pageUrl, Accept: 'image/avif,image/webp,image/*,*/*;q=0.8' };
+        if (cookie) headers.Cookie = cookie;
+        const r = await timed(url, { headers });
+        const type = (r.headers.get('content-type') || '').split(';')[0];
         const buf = new Uint8Array(await r.arrayBuffer());
+        // 상태가 404여도 실제 지면 그림(충분히 큰 그림)을 주는 서버가 있어요
+        if (!/^image\//i.test(type) || (!r.ok && buf.length < 40000)) { if (!pages.length) diag.push(`${url.replace(/^https?:\/\//, '')} ${r.status} ${buf.length}B`); continue; }
         total += buf.length;
         if (total > MAX_BYTES) break;
-        pages.push(`data:${type.split(';')[0]};base64,${toBase64(buf)}`);
-      } catch (e) { if (n === 1) diag.push(`${host} ${errText(e)}`); break; }
+        pages.push(`data:${type};base64,${toBase64(buf)}`);
+      } catch (e) { if (!pages.length) diag.push(`${url.replace(/^https?:\/\//, '')} ${errText(e)}`); }
     }
-    if (pages.length) return { ok: true, day, pages, src: host + PAGE_PATH };
+    if (pages.length) return { ok: true, day, pages, src: pageUrl };
   }
   return { ok: false, day, error: diag.join(' / ') };
 }
