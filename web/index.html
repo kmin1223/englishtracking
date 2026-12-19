@@ -3240,7 +3240,8 @@ function viewGugu() {
         <div style="font-weight:600">연습할 단 고르기</div>
         <div class="pz-chips">${GUGU_DANS.map((a) => `<button class="chip" data-action="guguSel" data-a="${a}" aria-pressed="${sel.includes(a)}">${a}단</button>`).join('')}</div>
         <p class="eyebrow" style="margin:0;font-size:12px">추천 순서: 2단·5단 → 3단·4단 → 6단~9단</p>
-        <button class="btn primary" data-action="guguRecallHard">⭐ 어려운 15칸 떠올리기</button>
+        <button class="btn primary" data-action="guguLearn" data-a="${sel[0]}" data-m="beat">🥁 ${sel.length > 1 ? `${sel[0]}단부터 ` : `${sel[0]}단 `}박자로 외우기</button>
+        <button class="btn" data-action="guguRecallHard">⭐ 어려운 15칸 떠올리기</button>
         <button class="btn" data-action="guguPractice">✏️ 확인 문제 (10문제)</button>
         ${S.avatar && S.avatar.cls ? (left > 0 ? `<button class="btn" data-action="gmStartGugu" ${S.gmBusy ? 'disabled' : ''}>⚔️ 구구단 몬스터 사냥 (오늘 ${left}판 남음)</button>` : '<div class="pz-today">구구단 몬스터 사냥은 오늘 5판을 다 했어요. 내일 또 만나요!</div>')
           : '<p class="eyebrow" style="margin:0">아바타를 고르면 구구단 몬스터 사냥도 할 수 있어요.</p>'}
@@ -6333,7 +6334,7 @@ document.addEventListener('click', async (e) => {
     case 'guguOpen': S.gugu = { view: 'home' }; render(); loadGugu(); loadGuguVoice(); if (!S.avatar) loadAvatar(); break;
     case 'guguClose': guguRecRelease(); guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} S.gugu = null; render(); break;
     case 'guguHome': guguRecRelease(); guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} if (S.gugu && S.gugu.p && !S.gugu.p.done && S.gugu.p.res.length) guguEndPractice(); if (S.gugu && S.gugu.r && !S.gugu.r.done && S.gugu.r.res.length) guguRecallEnd(S.gugu.r); S.gugu = { view: 'home' }; render(); break;
-    case 'guguLearn': guguStopPlay(); guguRecRelease(); S.gugu = { view: 'learn', a: Number(el.dataset.a), mode: S.gugu && S.gugu.view === 'learn' ? S.gugu.mode : 'beat', rec: !!(S.gugu && S.gugu.rec), shown: [] }; render(); guguPreload().then(render); break;
+    case 'guguLearn': guguStopPlay(); guguRecRelease(); S.gugu = { view: 'learn', a: Number(el.dataset.a), mode: el.dataset.m || (S.gugu && S.gugu.view === 'learn' ? S.gugu.mode : 'beat'), rec: !!(S.gugu && S.gugu.rec), shown: [] }; render(); guguPreload().then(render); break;
     case 'guguVoice': guguStopPlay(); LS.set('guguVoiceWho', el.dataset.who); render(); guguPreload().then(render); break;
     case 'guguRec': guguStopPlay(); S.gugu.rec = true; render(); break;
     case 'guguRecLine': audioUnlock(false); guguRecStart(Number(el.dataset.b)); break;
