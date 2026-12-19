@@ -3405,10 +3405,15 @@ function guguSay(a, b, onend, rate) {
   if (clip) playClip(clip, onend, rate && rate > 1.05 ? 1.1 : 1); else sayKo(guguChant(a, b), onend, rate);
 }
 // 녹음
-let recStream = null, recNow = null;
+let recStream = null, recNow = null, recIdle = 0;
+// 마이크는 녹음할 때만: 줄 사이 15초 동안 녹음이 없거나 앱이 뒤로 가면 바로 꺼요 (폰의 마이크 표시가 남지 않게)
+function recStreamOff() { clearTimeout(recIdle); recIdle = 0; if (recStream) { recStream.getTracks().forEach((t) => t.stop()); recStream = null; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && (recStream || recNow)) guguRecRelease(); });
+window.addEventListener('pagehide', () => { if (recStream || recNow) guguRecRelease(); });
 const recMime = () => { if (!window.MediaRecorder) return null; for (const m of ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg']) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} } return ''; };
 async function guguRecStart(b) {
   const G = S.gugu; if (!G || recNow || G.recB) return;
+  clearTimeout(recIdle);
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast('이 기기·브라우저에서는 녹음을 할 수 없어요.'); return; }
   G.recB = b; G.recWait = true; render(); // 누르자마자 '마이크 준비 중…'
   // 아이폰: 소리 모드가 '재생 전용'이면 마이크가 막혀요. 녹음하는 동안만 '재생+녹음'으로 바꿔요
@@ -3430,13 +3435,13 @@ async function guguRecStart(b) {
   catch (e) { try { mr = new MediaRecorder(recStream); } catch (e2) { return fail('녹음을 시작하지 못했어요.', e2); } }
   const chunks = [];
   mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-  mr.onstop = () => { try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} guguRecSave(G.a, b, new Blob(chunks, { type: (mr.mimeType || mime || 'audio/mp4').split(';')[0] })); };
+  mr.onstop = () => { clearTimeout(recIdle); recIdle = setTimeout(recStreamOff, 15000); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} guguRecSave(G.a, b, new Blob(chunks, { type: (mr.mimeType || mime || 'audio/mp4').split(';')[0] })); };
   mr.onerror = (e) => fail('녹음 중에 문제가 생겼어요.', e && e.error);
   try { mr.start(); } catch (e) { return fail('녹음을 시작하지 못했어요.', e); }
   recNow = { b, mr, timer: setTimeout(() => guguRecStop(), 4500) }; G.recWait = false; render();
 }
 function guguRecStop() { if (!recNow) { if (S.gugu && !S.gugu.recWait) S.gugu.recB = null; return; } clearTimeout(recNow.timer); try { recNow.mr.stop(); } catch (e) {} recNow = null; }
-function guguRecRelease() { guguRecStop(); if (recStream) { recStream.getTracks().forEach((t) => t.stop()); recStream = null; } if (S.gugu) { S.gugu.recB = null; S.gugu.recWait = false; } try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} }
+function guguRecRelease() { guguRecStop(); recStreamOff(); if (S.gugu) { S.gugu.recB = null; S.gugu.recWait = false; } try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} }
 async function guguRecSave(a, b, blob) {
   const G = S.gugu; if (G) { G.recB = null; G.saving = b; render(); }
   if (!blob.size || blob.size > 500000) { if (G) G.saving = null; toast(blob.size ? '녹음이 너무 길어요. 한 줄만 짧게 읽어 주세요.' : '녹음된 소리가 없어요. 다시 해 볼래요?'); render(); return; }
