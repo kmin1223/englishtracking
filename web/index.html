@@ -825,6 +825,24 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
 .qt-para { line-height: 1.65; margin: 0 0 10px; white-space: pre-line; }
 .qt-big .qt-sum, .qt-big .qt-para, .qt-big .qt-verses { font-size: 21px; }
 .qt-big .qt-read h4 { font-size: 20px; }
+/* 태블릿·컴퓨터: 가정 예배 창을 화면에 맞게 크게 */
+@media (min-width: 720px) {
+  .modal-card.qt-sheet { max-width: min(920px, 94vw); width: 94vw; max-height: 94dvh; }
+  .qt-sheet .cal-sheet-head h2 { font-size: 24px; }
+  .qt-sheet .cal-sheet-body { padding: 20px 32px; gap: 18px; }
+  .qt-ref-big { font-size: 34px; }
+  .qt-title-big { font-size: 24px; }
+  .qt-steps .qt-h { font-size: 21px; }
+  .qt-steps .qt-p, .qt-q, .qt-sum, .qt-para { font-size: 19px; }
+  .qt-verses, .qt-vlist .qt-v, .pr-row { font-size: 21px; }
+  .qt-rd { font-size: 15px; }
+  .qt-big .qt-ref-big { font-size: 42px; }
+  .qt-big .qt-title-big { font-size: 30px; }
+  .qt-big .qt-steps .qt-h { font-size: 26px; }
+  .qt-big .qt-steps .qt-p, .qt-big .qt-q, .qt-big .qt-sum, .qt-big .qt-para { font-size: 23px; }
+  .qt-big .qt-verses, .qt-big .qt-vlist .qt-v, .qt-big .pr-row { font-size: 26px; }
+  .qt-big .qt-rd { font-size: 17px; }
+}
 .qt-credit { margin-top: 6px; font-size: 12px; }
 .qt-note textarea { width: 100%; min-height: 84px; resize: vertical; font: inherit; }
 .install-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; line-height: 1.5; }
