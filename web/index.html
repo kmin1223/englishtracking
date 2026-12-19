@@ -3298,7 +3298,7 @@ function guguPlayFrom(b) {
   const G = S.gugu; if (!G) return; const tok = ++guguPlayTok; const a = G.a || 2; const T = GUGU_TEMPO[guguTempo()];
   const alive = () => tok === guguPlayTok && S.gugu === G;
   const next = () => { if (!alive()) return; if (b < 9) guguPlayFrom(b + 1); else { G.playing = null; G.waiting = null; render(); } };
-  G.playing = b; G.waiting = null; render();
+  G.playing = b; G.waiting = null; render(); guguFollow();
   const rec = !!guguClip(a, b); // 가족 녹음은 박자 한 번(쿵)만 치고 바로 읽어요
   guguDrum('kick', 0); if (!rec) guguDrum('snap', T.beat);
   setTimeout(() => {
@@ -3309,11 +3309,19 @@ function guguPlayFrom(b) {
     // 가족 녹음이 있으면 앞부분은 화면으로만 보여 주고, 아이가 한 줄을 부른 뒤 가족 목소리로 확인해요
     const ask = (cb) => (clip ? setTimeout(cb, 50) : sayKo(front, cb, T.rate));
     ask(() => {
-      if (!alive()) return; G.playing = null; G.waiting = b; render();
+      if (!alive()) return; G.playing = null; G.waiting = b; render(); guguFollow();
       guguDrum('kick', 0); guguDrum('snap', T.beat);
       setTimeout(() => { if (!alive()) return; G.waiting = null; G.playing = b; G.shown = [...(G.shown || []), b]; render(); if (clip) playClip(clip, () => setTimeout(next, 200), T.rate > 1.05 ? 1.1 : 1); else sayKo(koNum(a * b), () => setTimeout(next, 200), T.rate); }, T.beat * (clip ? 2.8 : 2.4));
     });
   }, rec ? T.beat * 0.6 : T.beat * 2);
+}
+// 읽는 줄이 화면 가운데 오도록 따라 내려가요
+function guguFollow() {
+  const box = document.querySelector('.gg'); const el = box && box.querySelector('.gg-line.on, .gg-line.wait'); if (!el) return;
+  const br = box.getBoundingClientRect(), er = el.getBoundingClientRect();
+  const want = box.scrollTop + (er.top - br.top) - (box.clientHeight - er.height) / 2;
+  if (Math.abs(er.top - br.top - (box.clientHeight - er.height) / 2) < 40) return;
+  try { box.scrollTo({ top: Math.max(0, want), behavior: 'smooth' }); } catch (e) { box.scrollTop = Math.max(0, want); }
 }
 function guguStopPlay() { guguPlayTok++; if (guguSrc) { try { guguSrc.onended = null; guguSrc.stop(); } catch (e) {} guguSrc = null; } try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {} if (S.gugu) { S.gugu.playing = null; S.gugu.waiting = null; } }
 // ---- 가족 목소리 ----
@@ -3653,7 +3661,10 @@ function render() {
     else if (S.calSearch && S.tab === 'cal') html += viewCalSearch();
   }
   const calBody = document.querySelector('.cal-sheet-body'); const calTop = calBody ? calBody.scrollTop : 0;
+  const ggEl = document.querySelector('.gg'); const ggTop = ggEl ? ggEl.scrollTop : 0;
+  const ggKey = S.gugu ? `${S.gugu.view}|${S.gugu.a || ''}|${S.gugu.rec ? 1 : 0}|${S.gugu.mode || ''}` : ''; const ggSame = ggKey && ggKey === render.ggKey; render.ggKey = ggKey;
   app.innerHTML = html;
+  if (ggTop && ggSame) { const ng = document.querySelector('.gg'); if (ng) ng.scrollTop = ggTop; } // 같은 화면이면 보던 자리를 지켜요
   if (calTop) { const nb = document.querySelector('.cal-sheet-body'); if (nb) nb.scrollTop = calTop; }
   if (document.getElementById('avLive')) av3MountLive();
   if (S.tab === 'cal' && S.screen === 'app') calCompactCheck();
