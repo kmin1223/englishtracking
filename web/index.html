@@ -594,6 +594,9 @@ span.gg-dan { color: var(--muted); cursor: default; }
 @keyframes ggpulse { from { transform: scale(1); } to { transform: scale(1.03); } }
 .gg-tip { background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.5; }
 .gg-modes button { font-size: 14px; }
+.gg-voice { display: flex; flex-direction: column; gap: 6px; }
+.gg-recline { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 10px 12px; }
+.gg-recline.on { border-color: #E24B4A; box-shadow: 0 0 0 2px #E24B4A inset; }
 .gg-line.m .eq::after { content: ' ✓'; color: var(--accent); font-size: 16px; }
 .gg-q { display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center; }
 .gg-eq { font-size: 46px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
@@ -1193,6 +1196,27 @@ class SupaStore {
     if (error) { this.db.storage.from('chat-photos').remove([path]).then(() => {}, () => {}); throw error; }
     this.notify({ type: 'chat', message_id: data });
     return data;
+  }
+  // 구구단 가족 목소리
+  async guguVoiceList(gid) { const { data, error } = await this.db.rpc('gugu_voice_list', { p_group: gid }); if (error) throw error; return data || []; }
+  async guguVoiceUpload(gid, a, b, blob, ext, mime, oldPath) {
+    const path = `${gid}/${this.uid}/${a}-${b}.${ext}`;
+    const up = await this.db.storage.from('gugu-voice').upload(path, blob, { contentType: mime, upsert: true, cacheControl: '60' });
+    if (up.error) throw up.error;
+    const { error } = await this.db.rpc('gugu_voice_save', { p_group: gid, p_a: a, p_b: b, p_path: path });
+    if (error) throw error;
+    if (oldPath && oldPath !== path) this.db.storage.from('gugu-voice').remove([oldPath]).then(() => {}, () => {});
+    return path;
+  }
+  async guguVoiceDelete(gid, a, b) {
+    const { data, error } = await this.db.rpc('gugu_voice_delete', { p_group: gid, p_a: a, p_b: b == null ? null : b }); if (error) throw error;
+    const paths = (data || []).map((x) => (typeof x === 'string' ? x : x.gugu_voice_delete)).filter(Boolean);
+    if (paths.length) await this.db.storage.from('gugu-voice').remove(paths);
+  }
+  async guguVoiceUrls(paths) {
+    const { data, error } = await this.db.storage.from('gugu-voice').createSignedUrls(paths, 3600);
+    if (error) throw error;
+    const out = {}; (data || []).forEach((d) => { if (d.signedUrl) out[d.path] = d.signedUrl; }); return out;
   }
   async photoUrls(paths) {
     const { data, error } = await this.db.storage.from('chat-photos').createSignedUrls(paths, 3600);
@@ -3153,6 +3177,22 @@ function viewGugu() {
     const a = G.a || 2; const mode = G.mode || 'beat'; const tempo = guguTempo();
     const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => { const hid = mode === 'blank' && !(G.shown || []).includes(b); const wait = G.waiting === b;
       return `<button class="gg-line${G.playing === b ? ' on' : ''}${wait ? ' wait' : ''}${factMastered(F[factKey(a, b)]) ? ' m' : ''}" data-action="guguLine" data-b="${b}"><span class="eq">${a} × ${b} = <b>${hid ? (wait ? '🎤' : '?') : a * b}</b></span><span class="ch">${hid ? '' : esc(guguChant(a, b))}</span></button>`; }).join('');
+    const vs = guguVoicers(a); const who = guguVoiceWho(a); const canRec = !!(S.guguVoice && S.guguVoice.gid);
+    const voiceRow = `<div class="gg-voice"><span class="eyebrow">목소리</span><div class="pz-chips">
+      <button class="chip" data-action="guguVoice" data-who="tts" aria-pressed="${who === 'tts'}">기본 읽기</button>
+      ${vs.map((v) => `<button class="chip" data-action="guguVoice" data-who="${v.id}" aria-pressed="${who === v.id}">${esc(calGiven(v.name) || v.name)}${v.n < 9 ? ` <span class="eyebrow">${v.n}/9</span>` : ''}</button>`).join('')}
+      ${canRec ? `<button class="chip" data-action="guguRec" aria-pressed="false">🎙 ${vs.some((v) => v.mine) ? '내 녹음 고치기' : '내 목소리 녹음'}</button>` : ''}</div></div>`;
+    if (G.rec) {
+      const mineRow = (b) => ((S.guguVoice && S.guguVoice.list) || []).find((v) => v.mine && v.a === a && v.b === b);
+      const recLines = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => { const m = mineRow(b); const on = G.recB === b; const sv = G.saving === b;
+        return `<div class="gg-recline${on ? ' on' : ''}"><div><div class="eq" style="font-size:20px">${a} × ${b} = <b>${a * b}</b></div><div class="eyebrow" style="font-size:15px">"${esc(guguChant(a, b))}"</div></div>
+          <div class="row" style="gap:6px;flex:none">${m && !on ? `<button class="iconbtn" data-action="guguRecPlay" data-b="${b}" aria-label="${a} 곱하기 ${b} 내 녹음 듣기">▶</button>` : ''}
+          <button class="btn small ${on ? 'danger solid' : m ? '' : 'primary'}" data-action="${on ? 'guguRecStop' : 'guguRecLine'}" data-b="${b}" ${sv || (G.recB && !on) ? 'disabled' : ''}>${sv ? '저장 중…' : on ? '■ 멈춤' : m ? '다시' : '● 녹음'}</button></div></div>`; }).join('');
+      body = `<div class="pz-chips gg-tabs">${GUGU_DANS.map((x) => `<button class="chip" data-action="guguLearn" data-a="${x}" aria-pressed="${x === a}">${x}단</button>`).join('')}</div>
+        <div class="gg-tip">🎙 <b>${a}단 녹음</b> · 줄마다 '녹음'을 누르고 따옴표 안을 또박또박 읽은 다음 '멈춤'을 눌러요. 4초가 지나면 저절로 멈춰요. 녹음은 우리 가족만 들을 수 있어요.</div>
+        <div class="gg-lines">${recLines}</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-action="guguRecDone">다 했어요</button>${mineRow(1) || [2, 3, 4, 5, 6, 7, 8, 9].some((b) => mineRow(b)) ? `<button class="btn ghost" data-action="guguRecDel">${a}단 내 녹음 지우기</button>` : ''}</div>`;
+    } else {
     const modeSeg = `<div class="seg gg-modes" role="tablist" aria-label="외우는 방법" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['beat', '🥁 박자로'], ['blank', '✋ 답 비우기'], ['recall', '🔀 섞어서']].map(([k, l]) => `<button role="tab" aria-selected="${mode === k}" data-action="guguMode" data-m="${k}">${l}</button>`).join('')}</div>`;
     const tempoChips = `<div class="pz-chips">${[['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']].map(([k, l]) => `<button class="chip" data-action="guguTempo" data-t="${k}" aria-pressed="${tempo === k}">${l}</button>`).join('')}</div>`;
     const help = mode === 'beat' ? '쿵 짝 박자에 맞춰 읽어 줘요. 같이 따라 불러요. 익숙해지면 빠르게로 바꿔요.'
@@ -3168,7 +3208,9 @@ function viewGugu() {
         <button class="btn primary" data-action="guguPlay">${G.playing || G.waiting ? '⏹ 멈추기' : mode === 'blank' ? '▶ 답 비우고 부르기 시작' : '▶ 박자 맞춰 시작'}</button>
         <button class="btn" data-action="guguPractice" data-a="${a}">✏️ ${a}단 확인 문제</button>
       </div>
-      <p class="eyebrow" style="margin:0;font-size:12px">줄을 누르면 그 줄만 읽어 줘요.</p>`}`;
+      <p class="eyebrow" style="margin:0;font-size:12px">줄을 누르면 그 줄만 읽어 줘요.</p>`}
+      ${mode !== 'recall' ? voiceRow : ''}`;
+    }
   } else if (G.view === 'practice' && G.p) {
     const P = G.p; const q = P.qs[P.i];
     if (P.done) {
@@ -3260,16 +3302,107 @@ function guguPlayFrom(b) {
   guguDrum('kick', 0); guguDrum('snap', T.beat);
   setTimeout(() => {
     if (!alive()) return;
-    if (G.mode !== 'blank') { sayKo(guguChant(a, b), () => setTimeout(next, 120), T.rate); return; }
+    if (G.mode !== 'blank') { guguSay(a, b, () => setTimeout(next, 120), T.rate); return; }
     const full = guguChant(a, b); const front = full.slice(0, full.lastIndexOf(' '));
-    sayKo(front, () => {
+    const clip = guguClip(a, b);
+    // 가족 녹음이 있으면 앞부분은 화면으로만 보여 주고, 아이가 한 줄을 부른 뒤 가족 목소리로 확인해요
+    const ask = (cb) => (clip ? setTimeout(cb, 50) : sayKo(front, cb, T.rate));
+    ask(() => {
       if (!alive()) return; G.playing = null; G.waiting = b; render();
       guguDrum('kick', 0); guguDrum('snap', T.beat);
-      setTimeout(() => { if (!alive()) return; G.waiting = null; G.playing = b; G.shown = [...(G.shown || []), b]; render(); sayKo(koNum(a * b), () => setTimeout(next, 200), T.rate); }, T.beat * 2.4);
-    }, T.rate);
+      setTimeout(() => { if (!alive()) return; G.waiting = null; G.playing = b; G.shown = [...(G.shown || []), b]; render(); if (clip) playClip(clip, () => setTimeout(next, 200), T.rate > 1.05 ? 1.1 : 1); else sayKo(koNum(a * b), () => setTimeout(next, 200), T.rate); }, T.beat * (clip ? 3.2 : 2.4));
+    });
   }, T.beat * 2);
 }
-function guguStopPlay() { guguPlayTok++; try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {} if (S.gugu) { S.gugu.playing = null; S.gugu.waiting = null; } }
+function guguStopPlay() { guguPlayTok++; if (guguSrc) { try { guguSrc.onended = null; guguSrc.stop(); } catch (e) {} guguSrc = null; } try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {} if (S.gugu) { S.gugu.playing = null; S.gugu.waiting = null; } }
+// ---- 가족 목소리 ----
+const guguGid = () => (S.store && S.store.guguVoiceList ? (S.groupId || ((S.groups || [])[0] || {}).id || null) : null);
+const guguClips = {}; // path → AudioBuffer, 또는 false(못 읽음)
+const guguClipLoad = {}; // 불러오는 중인 것
+async function loadGuguVoice() {
+  const gid = guguGid(); if (!gid) { S.guguVoice = null; return; }
+  try { const list = await S.store.guguVoiceList(gid); S.guguVoice = { gid, list }; }
+  catch (e) { S.guguVoice = { gid, list: [], err: true }; }
+  if (S.gugu) { guguPreload(); render(); }
+}
+// 이 단을 녹음한 사람들 (줄 수가 많은 순)
+function guguVoicers(a) {
+  const L = (S.guguVoice && S.guguVoice.list) || []; const by = {};
+  L.filter((v) => v.a === a).forEach((v) => { (by[v.user_id] = by[v.user_id] || { id: v.user_id, name: v.name, mine: v.mine, n: 0 }).n++; });
+  return Object.values(by).sort((x, y) => y.n - x.n);
+}
+// 지금 쓸 목소리: 고른 사람 → 없으면 가장 많이 녹음한 사람 → 기본 읽기('tts')
+function guguVoiceWho(a) {
+  const pick = LS.get('guguVoiceWho', ''); const vs = guguVoicers(a);
+  if (pick === 'tts') return 'tts';
+  if (pick && vs.some((v) => v.id === pick)) return pick;
+  return vs.length ? vs[0].id : 'tts';
+}
+function guguVoiceRow(a, b) { const who = guguVoiceWho(a); if (who === 'tts') return null; const L = (S.guguVoice && S.guguVoice.list) || []; return L.find((v) => v.user_id === who && v.a === a && v.b === b) || L.find((v) => v.a === a && v.b === b) || null; } // 고른 사람이 안 읽은 줄은 다른 가족 녹음으로
+async function guguPreload() {
+  const G = S.gugu; if (!G || !S.guguVoice) return;
+  const as = G.view === 'learn' ? [G.a || 2] : G.r ? [...new Set(G.r.qs.map((q) => q.a))] : [];
+  const all = as.flatMap((a) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => guguVoiceRow(a, b)).filter(Boolean));
+  const rows = all.filter((v) => !(v.path + '|' + v.updated_at in guguClips) && !guguClipLoad[v.path + '|' + v.updated_at]);
+  const waits = all.map((v) => guguClipLoad[v.path + '|' + v.updated_at]).filter(Boolean);
+  if (!rows.length) { await Promise.all(waits); return; }
+  const job = (async () => {
+    try {
+      const urls = await S.store.guguVoiceUrls(rows.map((v) => v.path));
+      gmAudio = gmAudio || new (window.AudioContext || window.webkitAudioContext)();
+      await Promise.all(rows.map(async (v) => {
+        const k = v.path + '|' + v.updated_at;
+        try { const buf = await (await fetch(urls[v.path])).arrayBuffer(); guguClips[k] = await new Promise((ok, no) => { const pr = gmAudio.decodeAudioData(buf, ok, no); if (pr && pr.then) pr.then(ok, no); }); }
+        catch (e) { guguClips[k] = false; }
+      }));
+    } catch (e) {}
+  })();
+  rows.forEach((v) => { guguClipLoad[v.path + '|' + v.updated_at] = job; });
+  await Promise.all([job, ...waits]);
+  rows.forEach((v) => { delete guguClipLoad[v.path + '|' + v.updated_at]; });
+}
+const guguClip = (a, b) => { const v = guguVoiceRow(a, b); return v ? guguClips[v.path + '|' + v.updated_at] || null : null; };
+let guguSrc = null;
+function playClip(buf, onend, rate) {
+  try {
+    if (guguSrc) { try { guguSrc.onended = null; guguSrc.stop(); } catch (e) {} }
+    const src = gmAudio.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate || 1; src.connect(gmAudio.destination);
+    let done = false; const fin = () => { if (!done) { done = true; if (onend) onend(); } };
+    src.onended = fin; setTimeout(fin, buf.duration * 1000 / (rate || 1) + 800); src.start(); guguSrc = src;
+  } catch (e) { if (onend) setTimeout(onend, 300); }
+}
+// 한 줄 읽기: 가족 녹음이 있으면 그 목소리, 없으면 기본 읽기
+function guguSay(a, b, onend, rate) {
+  const clip = guguClip(a, b);
+  if (clip) playClip(clip, onend, rate && rate > 1.05 ? 1.1 : 1); else sayKo(guguChant(a, b), onend, rate);
+}
+// 녹음
+let recStream = null, recNow = null;
+const recMime = () => { if (!window.MediaRecorder) return null; for (const m of ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg']) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} } return ''; };
+async function guguRecStart(b) {
+  const G = S.gugu; if (!G || recNow) return;
+  if (!window.MediaRecorder || !navigator.mediaDevices) { toast('이 기기에서는 녹음을 할 수 없어요.'); return; }
+  try { recStream = recStream || await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { toast('마이크를 쓸 수 없어요. 마이크 권한을 허락해 주세요.'); return; }
+  const mime = recMime(); const mr = new MediaRecorder(recStream, mime ? { mimeType: mime } : undefined); const chunks = [];
+  mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  mr.onstop = () => guguRecSave(G.a, b, new Blob(chunks, { type: (mr.mimeType || mime || 'audio/mp4').split(';')[0] }));
+  recNow = { b, mr, timer: setTimeout(() => guguRecStop(), 4500) }; G.recB = b; mr.start(); render();
+}
+function guguRecStop() { if (!recNow) return; clearTimeout(recNow.timer); try { recNow.mr.stop(); } catch (e) {} recNow = null; }
+function guguRecRelease() { guguRecStop(); if (recStream) { recStream.getTracks().forEach((t) => t.stop()); recStream = null; } }
+async function guguRecSave(a, b, blob) {
+  const G = S.gugu; if (G) { G.recB = null; G.saving = b; render(); }
+  if (!blob.size || blob.size > 500000) { if (G) G.saving = null; toast(blob.size ? '녹음이 너무 길어요. 한 줄만 짧게 읽어 주세요.' : '녹음된 소리가 없어요. 다시 해 볼래요?'); render(); return; }
+  const type = blob.type || 'audio/mp4'; const ext = /webm/.test(type) ? 'webm' : /ogg/.test(type) ? 'ogg' : /mpeg/.test(type) ? 'mp3' : 'm4a';
+  const mine = ((S.guguVoice && S.guguVoice.list) || []).find((v) => v.mine && v.a === a && v.b === b);
+  try {
+    await S.store.guguVoiceUpload(S.guguVoice.gid, a, b, blob, ext, type === 'audio/x-m4a' ? 'audio/mp4' : type, mine && mine.path);
+    LS.set('guguVoiceWho', S.store.uid);
+    await loadGuguVoice();
+    if (S.gugu) { S.gugu.saving = null; await guguPreload(); render(); const c = guguClip(a, b); if (c) playClip(c); }
+  } catch (e) { if (S.gugu) S.gugu.saving = null; toast('녹음을 저장하지 못했어요. 잠시 후 다시 해 주세요.'); render(); }
+}
 // ---- 섞어서 떠올리기 ----
 const GUGU_HARD = (() => { const n = [3, 4, 6, 7, 8]; const out = []; n.forEach((x, i) => n.slice(i).forEach((y) => out.push([x, y]))); return out; })();
 function guguMakeRecall(pairs, extra) {
@@ -6149,20 +6282,27 @@ document.addEventListener('click', async (e) => {
       try { await navigator.clipboard.writeText(calScript(k)); toast('Apps Script 코드를 복사했어요.'); } catch (err) { toast('복사하지 못했어요. 브라우저에서 다시 시도해 주세요.'); }
       break;
     }
-    case 'guguOpen': S.gugu = { view: 'home' }; render(); loadGugu(); if (!S.avatar) loadAvatar(); break;
-    case 'guguClose': guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} S.gugu = null; render(); break;
-    case 'guguHome': guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} if (S.gugu && S.gugu.p && !S.gugu.p.done && S.gugu.p.res.length) guguEndPractice(); if (S.gugu && S.gugu.r && !S.gugu.r.done && S.gugu.r.res.length) guguRecallEnd(S.gugu.r); S.gugu = { view: 'home' }; render(); break;
-    case 'guguLearn': guguStopPlay(); S.gugu = { view: 'learn', a: Number(el.dataset.a), mode: S.gugu && S.gugu.view === 'learn' ? S.gugu.mode : 'beat', shown: [] }; render(); break;
+    case 'guguOpen': S.gugu = { view: 'home' }; render(); loadGugu(); loadGuguVoice(); if (!S.avatar) loadAvatar(); break;
+    case 'guguClose': guguRecRelease(); guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} S.gugu = null; render(); break;
+    case 'guguHome': guguRecRelease(); guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} if (S.gugu && S.gugu.p && !S.gugu.p.done && S.gugu.p.res.length) guguEndPractice(); if (S.gugu && S.gugu.r && !S.gugu.r.done && S.gugu.r.res.length) guguRecallEnd(S.gugu.r); S.gugu = { view: 'home' }; render(); break;
+    case 'guguLearn': guguStopPlay(); guguRecRelease(); S.gugu = { view: 'learn', a: Number(el.dataset.a), mode: S.gugu && S.gugu.view === 'learn' ? S.gugu.mode : 'beat', rec: !!(S.gugu && S.gugu.rec), shown: [] }; render(); guguPreload().then(render); break;
+    case 'guguVoice': guguStopPlay(); LS.set('guguVoiceWho', el.dataset.who); render(); guguPreload().then(render); break;
+    case 'guguRec': guguStopPlay(); S.gugu.rec = true; render(); break;
+    case 'guguRecLine': audioUnlock(false); guguRecStart(Number(el.dataset.b)); break;
+    case 'guguRecStop': guguRecStop(); break;
+    case 'guguRecPlay': { audioUnlock(false); const v = ((S.guguVoice && S.guguVoice.list) || []).find((x) => x.mine && x.a === S.gugu.a && x.b === Number(el.dataset.b)); const c = v && guguClips[v.path + '|' + v.updated_at]; if (c) playClip(c); else toast('녹음을 불러오는 중이에요. 잠시 후 다시 눌러 주세요.'); break; }
+    case 'guguRecDone': guguRecRelease(); S.gugu.rec = false; render(); break;
+    case 'guguRecDel': { const a = S.gugu.a; if (!confirm(`${a}단 내 녹음을 모두 지울까요?`)) break; S.store.guguVoiceDelete(S.guguVoice.gid, a).then(loadGuguVoice).catch(() => toast('지우지 못했어요.')); break; }
     case 'guguMode': guguStopPlay(); S.gugu.mode = el.dataset.m; S.gugu.shown = []; render(); break;
     case 'guguTempo': LS.set('guguTempo', el.dataset.t); render(); break;
-    case 'guguRecall': { audioUnlock(); guguStopPlay(); const a = Number(el.dataset.a) || (S.gugu && S.gugu.a) || 2; S.gugu = { view: 'recall', a, r: guguMakeRecall([1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => [a, b]), { a }) }; render(); break; }
-    case 'guguRecallHard': audioUnlock(); guguStopPlay(); S.gugu = { view: 'recall', r: guguMakeRecall(GUGU_HARD, { hard: true }) }; render(); break;
-    case 'guguReveal': { audioUnlock(false); const R = S.gugu && S.gugu.r; if (!R || R.show) break; R.show = true; render(); const q = R.qs[R.i]; sayKo(guguChant(q.a, q.b)); break; }
+    case 'guguRecall': { audioUnlock(); guguStopPlay(); const a = Number(el.dataset.a) || (S.gugu && S.gugu.a) || 2; S.gugu = { view: 'recall', a, r: guguMakeRecall([1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => [a, b]), { a }) }; render(); guguPreload(); break; }
+    case 'guguRecallHard': audioUnlock(); guguStopPlay(); S.gugu = { view: 'recall', r: guguMakeRecall(GUGU_HARD, { hard: true }) }; render(); guguPreload(); break;
+    case 'guguReveal': { audioUnlock(false); const R = S.gugu && S.gugu.r; if (!R || R.show) break; R.show = true; render(); const q = R.qs[R.i]; guguSay(q.a, q.b); break; }
     case 'guguSelf': {
       const R = S.gugu && S.gugu.r; if (!R || !R.show) break; const q = R.qs[R.i]; const k = factKey(q.a, q.b); const ok = el.dataset.ok === '1';
       R.res.push({ a: q.a, b: q.b, ok, first: !R.seen[k] }); if (!ok && !R.seen[k]) R.qs.push({ ...q }); R.seen[k] = true;
       R.i++; R.show = false; if (R.i >= R.qs.length) guguRecallEnd(R); else render(); break; }
-    case 'guguLine': { audioUnlock(false); const G = S.gugu; const b = Number(el.dataset.b); guguStopPlay(); if (G.mode === 'blank' && !(G.shown || []).includes(b)) G.shown = [...(G.shown || []), b]; G.playing = b; render(); sayKo(guguChant(G.a, b), () => { if (S.gugu === G && G.playing === b) { G.playing = null; render(); } }); break; }
+    case 'guguLine': { audioUnlock(false); const G = S.gugu; const b = Number(el.dataset.b); guguStopPlay(); if (G.mode === 'blank' && !(G.shown || []).includes(b)) G.shown = [...(G.shown || []), b]; G.playing = b; render(); guguSay(G.a, b, () => { if (S.gugu === G && G.playing === b) { G.playing = null; render(); } }); break; }
     case 'guguPlay': { audioUnlock(); const G = S.gugu; if (G.playing || G.waiting) { guguStopPlay(); render(); } else { if (G.mode === 'blank') G.shown = []; guguPlayFrom(1); } break; }
     case 'guguHide': S.gugu.hide = !S.gugu.hide; S.gugu.shown = []; render(); break;
     case 'guguSel': { const a = Number(el.dataset.a); let v = guguSel().slice(); v = v.includes(a) ? v.filter((x) => x !== a) : [...v, a].sort(); if (!v.length) v = [a]; LS.set(guguSelKey(), v); render(); break; }
