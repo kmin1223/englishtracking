@@ -590,6 +590,10 @@ span.gg-dan { color: var(--muted); cursor: default; }
 .gg-line { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 14px; padding: 12px 16px; font: inherit; cursor: pointer; }
 .gg-line .eq { font-size: 22px; font-variant-numeric: tabular-nums; } .gg-line .ch { color: var(--muted); font-size: 15px; }
 .gg-line.on { background: var(--accent-soft); border-color: var(--accent); transform: scale(1.02); transition: transform .15s; }
+.gg-line.wait { border-color: var(--marker); box-shadow: 0 0 0 2px var(--marker) inset; animation: ggpulse .6s ease-in-out infinite alternate; }
+@keyframes ggpulse { from { transform: scale(1); } to { transform: scale(1.03); } }
+.gg-tip { background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.5; }
+.gg-modes button { font-size: 14px; }
 .gg-line.m .eq::after { content: ' ✓'; color: var(--accent); font-size: 16px; }
 .gg-q { display: flex; flex-direction: column; gap: 14px; align-items: center; text-align: center; }
 .gg-eq { font-size: 46px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
@@ -3094,11 +3098,11 @@ const guguSelKey = () => 'guguSel_' + ((S.store && S.store.uid) || 'local');
 const guguSel = () => { const v = LS.get(guguSelKey(), null); return Array.isArray(v) && v.length ? v : [2, 5]; };
 // 한국어로 읽기
 let koVoice = null;
-function sayKo(text, onend) {
+function sayKo(text, onend, rate) {
   try {
     if (!('speechSynthesis' in window)) { if (onend) setTimeout(onend, 1500); return; }
     if (!koVoice) koVoice = speechSynthesis.getVoices().find((v) => /^ko/i.test(v.lang)) || null;
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; if (koVoice) u.voice = koVoice; u.rate = 0.9;
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; if (koVoice) u.voice = koVoice; u.rate = rate || 0.9;
     let done = false; const fin = () => { if (!done) { done = true; if (onend) onend(); } };
     u.onend = fin; u.onerror = fin; setTimeout(fin, 3500);
     speechSynthesis.cancel(); speechSynthesis.speak(u);
@@ -3134,17 +3138,28 @@ function viewGugu() {
   const G = S.gugu; const D = S.guguData || { facts: {}, today: 0, max: GUGU_MAX }; const F = D.facts;
   const done = Object.values(F).filter(factMastered).length;
   let body = '';
-  if (G.view === 'learn') {
-    const a = G.a || 2;
+  if (G.view === 'recall' && G.r) {
+    body = viewGuguRecall(G.r);
+  } else if (G.view === 'learn') {
+    const a = G.a || 2; const mode = G.mode || 'beat'; const tempo = guguTempo();
+    const lines = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => { const hid = mode === 'blank' && !(G.shown || []).includes(b); const wait = G.waiting === b;
+      return `<button class="gg-line${G.playing === b ? ' on' : ''}${wait ? ' wait' : ''}${factMastered(F[factKey(a, b)]) ? ' m' : ''}" data-action="guguLine" data-b="${b}"><span class="eq">${a} × ${b} = <b>${hid ? (wait ? '🎤' : '?') : a * b}</b></span><span class="ch">${hid ? '' : esc(guguChant(a, b))}</span></button>`; }).join('');
+    const modeSeg = `<div class="seg gg-modes" role="tablist" aria-label="외우는 방법" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['beat', '🥁 박자로'], ['blank', '✋ 답 비우기'], ['recall', '🔀 섞어서']].map(([k, l]) => `<button role="tab" aria-selected="${mode === k}" data-action="guguMode" data-m="${k}">${l}</button>`).join('')}</div>`;
+    const tempoChips = `<div class="pz-chips">${[['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']].map(([k, l]) => `<button class="chip" data-action="guguTempo" data-t="${k}" aria-pressed="${tempo === k}">${l}</button>`).join('')}</div>`;
+    const help = mode === 'beat' ? '쿵 짝 박자에 맞춰 읽어 줘요. 같이 따라 불러요. 익숙해지면 빠르게로 바꿔요.'
+      : mode === 'blank' ? '앞부분만 읽어 주고 🎤가 뜨면 답을 혼자 불러요. 그다음에 답을 알려 줘요.'
+      : '순서를 섞어서 문제만 보여 줘요. 소리 내어 답하고 맞았는지 스스로 눌러요.';
     body = `<div class="pz-chips gg-tabs">${GUGU_DANS.map((x) => `<button class="chip" data-action="guguLearn" data-a="${x}" aria-pressed="${x === a}">${x}단</button>`).join('')}</div>
-      <div class="gg-lines">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => { const hid = G.hide && !(G.shown || []).includes(b);
-        return `<button class="gg-line${G.playing === b ? ' on' : ''}${factMastered(F[factKey(a, b)]) ? ' m' : ''}" data-action="guguLine" data-b="${b}"><span class="eq">${a} × ${b} = <b>${hid ? '?' : a * b}</b></span><span class="ch">${hid ? '' : esc(guguChant(a, b))}</span></button>`; }).join('')}</div>
+      ${GUGU_TIPS[a] ? `<div class="gg-tip">💡 ${esc(GUGU_TIPS[a])}</div>` : ''}
+      ${modeSeg}
+      <p class="eyebrow" style="margin:0;font-size:13px">${help}</p>
+      ${mode === 'recall' ? `<button class="btn primary" data-action="guguRecall" data-a="${a}">🔀 ${a}단 섞어서 떠올리기 시작</button>` : `${tempoChips}
+      <div class="gg-lines">${lines}</div>
       <div class="row" style="gap:8px;flex-wrap:wrap">
-        <button class="btn primary" data-action="guguPlay">${G.playing ? '⏹ 그만 읽기' : '▶ 처음부터 읽어 주기'}</button>
-        <button class="btn" data-action="guguHide" aria-pressed="${!!G.hide}">${G.hide ? '👀 답 보이기' : '🙈 답 가리고 외우기'}</button>
-        <button class="btn" data-action="guguPractice" data-a="${a}">✏️ ${a}단 연습</button>
+        <button class="btn primary" data-action="guguPlay">${G.playing || G.waiting ? '⏹ 멈추기' : mode === 'blank' ? '▶ 답 비우고 부르기 시작' : '▶ 박자 맞춰 시작'}</button>
+        <button class="btn" data-action="guguPractice" data-a="${a}">✏️ ${a}단 확인 문제</button>
       </div>
-      <p class="eyebrow" style="margin:0;font-size:12px">줄을 누르면 그 줄만 읽어 줘요. ${G.hide ? '답이 가려진 줄을 누르면 답이 보여요.' : ''}</p>`;
+      <p class="eyebrow" style="margin:0;font-size:12px">줄을 누르면 그 줄만 읽어 줘요.</p>`}`;
   } else if (G.view === 'practice' && G.p) {
     const P = G.p; const q = P.qs[P.i];
     if (P.done) {
@@ -3167,18 +3182,20 @@ function viewGugu() {
         <div class="between"><span style="font-weight:700">구구단 정복판</span><span class="eyebrow">외운 칸 ${done} / 72</span></div>
         ${viewGuguBoard(F)}
         <div class="legend"><span><i style="background:var(--accent)"></i>외웠어요</span><span><i style="background:var(--bar-soft)"></i>연습 중</span><span><i style="background:#F09595"></i>자주 틀려요</span></div>
-        <p class="eyebrow" style="margin:0;font-size:12px">'외웠다'는 연속 3번, 서로 다른 이틀 이상 맞힌 칸이에요. 단 이름을 누르면 외우기 화면이 열려요.</p>
+        <p class="eyebrow" style="margin:0;font-size:12px">'외웠다'는 연속 3번, 서로 다른 이틀 이상 맞힌 칸이에요. 단 이름을 누르면 박자로 외우기 화면이 열려요.</p>
+        <div class="gg-tip">💡 3 × 7과 7 × 3은 같아요. 2단·5단·9단은 규칙으로 풀리니, 진짜 외울 칸은 3·4·6·7·8단끼리 곱하는 15칸뿐이에요.</div>
       </div>
       <div class="card" style="gap:10px">
         <div style="font-weight:600">연습할 단 고르기</div>
         <div class="pz-chips">${GUGU_DANS.map((a) => `<button class="chip" data-action="guguSel" data-a="${a}" aria-pressed="${sel.includes(a)}">${a}단</button>`).join('')}</div>
         <p class="eyebrow" style="margin:0;font-size:12px">추천 순서: 2단·5단 → 3단·4단 → 6단~9단</p>
-        <button class="btn primary" data-action="guguPractice">✏️ 연습하기 (10문제)</button>
+        <button class="btn primary" data-action="guguRecallHard">⭐ 어려운 15칸 떠올리기</button>
+        <button class="btn" data-action="guguPractice">✏️ 확인 문제 (10문제)</button>
         ${S.avatar && S.avatar.cls ? (left > 0 ? `<button class="btn" data-action="gmStartGugu" ${S.gmBusy ? 'disabled' : ''}>⚔️ 구구단 몬스터 사냥 (오늘 ${left}판 남음)</button>` : '<div class="pz-today">구구단 몬스터 사냥은 오늘 5판을 다 했어요. 내일 또 만나요!</div>')
           : '<p class="eyebrow" style="margin:0">아바타를 고르면 구구단 몬스터 사냥도 할 수 있어요.</p>'}
       </div>`;
   }
-  const title = G.view === 'learn' ? `📖 ${G.a}단 외우기` : G.view === 'practice' ? '✏️ 구구단 연습' : '🔢 구구단';
+  const title = G.view === 'learn' ? `📖 ${G.a}단 외우기` : G.view === 'recall' ? (G.r && G.r.hard ? '⭐ 어려운 15칸' : `🔀 ${G.r && G.r.a}단 떠올리기`) : G.view === 'practice' ? '✏️ 구구단 확인' : '🔢 구구단';
   return `<div class="gg" role="dialog" aria-modal="true" aria-label="구구단"><div class="gg-inner">
     <div class="between"><button class="iconbtn" data-action="${G.view === 'home' ? 'guguClose' : 'guguHome'}" aria-label="${G.view === 'home' ? '닫기' : '뒤로'}">${G.view === 'home' ? ICON.close : ICON.left}</button><h2 class="title" style="font-size:20px;margin:0">${title}</h2><span style="width:40px"></span></div>
     ${body}
@@ -3203,10 +3220,76 @@ async function guguEndPractice() {
   render();
 }
 let guguPlayTok = 0;
+// ---- 박자로 외우기 ----
+const GUGU_TIPS = {
+  2: '2단은 앞의 답에 2씩 더해요. 답이 모두 짝수예요.',
+  3: '3단은 3씩 커져요. 3, 6, 9 다음은 12, 15, 18이에요.',
+  4: '4단은 2단 답을 두 번 더한 수예요. 2 × 7 = 14니까 4 × 7 = 28.',
+  5: '5단은 끝자리가 5, 0, 5, 0으로 번갈아 나와요.',
+  6: '6단은 5단에 하나 더 더해요. 5 × 7 = 35에 7을 더하면 6 × 7 = 42.',
+  7: '7 × 8 = 56은 "5, 6, 7, 8" 순서로 기억해요. 7 × 7 = 49도 같이 외워요.',
+  8: '8단은 4단의 두 배예요. 끝자리가 8, 6, 4, 2, 0으로 줄어요.',
+  9: '9단은 십의 자리와 일의 자리를 더하면 늘 9예요. 9 × 7 = 63 → 6 + 3 = 9.',
+};
+const GUGU_TEMPO = { slow: { beat: 650, rate: 0.8 }, normal: { beat: 520, rate: 0.95 }, fast: { beat: 400, rate: 1.15 } };
+const guguTempo = () => { const t = LS.get('guguTempo', 'normal'); return GUGU_TEMPO[t] ? t : 'normal'; };
+function guguDrum(kind, at) {
+  try {
+    gmAudio = gmAudio || new (window.AudioContext || window.webkitAudioContext)(); gmAudio.resume();
+    const t0 = gmAudio.currentTime + (at || 0) / 1000; const o = gmAudio.createOscillator(); const g = gmAudio.createGain();
+    if (kind === 'kick') { o.type = 'sine'; o.frequency.setValueAtTime(150, t0); o.frequency.exponentialRampToValueAtTime(45, t0 + 0.18); g.gain.setValueAtTime(0.9, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25); }
+    else { o.type = 'triangle'; o.frequency.setValueAtTime(900, t0); g.gain.setValueAtTime(0.25, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08); }
+    o.connect(g); g.connect(gmAudio.destination); o.start(t0); o.stop(t0 + 0.3);
+  } catch (e) {}
+}
+// 쿵 짝 → 한 줄 읽기 → 다음 줄. 답 비우기면 앞부분만 읽고 두 박자 쉬었다가 답을 알려 줘요
 function guguPlayFrom(b) {
-  const G = S.gugu; if (!G) return; const tok = ++guguPlayTok; const a = G.a || 2;
-  G.playing = b; render();
-  sayKo(guguChant(a, b), () => { if (tok !== guguPlayTok || !S.gugu) return; if (b < 9) setTimeout(() => guguPlayFrom(b + 1), 250); else { S.gugu.playing = null; render(); } });
+  const G = S.gugu; if (!G) return; const tok = ++guguPlayTok; const a = G.a || 2; const T = GUGU_TEMPO[guguTempo()];
+  const alive = () => tok === guguPlayTok && S.gugu === G;
+  const next = () => { if (!alive()) return; if (b < 9) guguPlayFrom(b + 1); else { G.playing = null; G.waiting = null; render(); } };
+  G.playing = b; G.waiting = null; render();
+  guguDrum('kick', 0); guguDrum('snap', T.beat);
+  setTimeout(() => {
+    if (!alive()) return;
+    if (G.mode !== 'blank') { sayKo(guguChant(a, b), () => setTimeout(next, 120), T.rate); return; }
+    const full = guguChant(a, b); const front = full.slice(0, full.lastIndexOf(' '));
+    sayKo(front, () => {
+      if (!alive()) return; G.playing = null; G.waiting = b; render();
+      guguDrum('kick', 0); guguDrum('snap', T.beat);
+      setTimeout(() => { if (!alive()) return; G.waiting = null; G.playing = b; G.shown = [...(G.shown || []), b]; render(); sayKo(koNum(a * b), () => setTimeout(next, 200), T.rate); }, T.beat * 2.4);
+    }, T.rate);
+  }, T.beat * 2);
+}
+function guguStopPlay() { guguPlayTok++; try { speechSynthesis.cancel(); } catch (e) {} if (S.gugu) { S.gugu.playing = null; S.gugu.waiting = null; } }
+// ---- 섞어서 떠올리기 ----
+const GUGU_HARD = (() => { const n = [3, 4, 6, 7, 8]; const out = []; n.forEach((x, i) => n.slice(i).forEach((y) => out.push([x, y]))); return out; })();
+function guguMakeRecall(pairs, extra) {
+  const qs = shuffle(pairs.map(([a, b]) => (extra && extra.hard && Math.random() < 0.5 ? { a: b, b: a } : { a, b })));
+  return { qs, i: 0, show: false, res: [], seen: {}, done: false, saved: false, ...extra };
+}
+function viewGuguRecall(R) {
+  if (R.done) {
+    const firsts = R.res.filter((x) => x.first); const ok = firsts.filter((x) => x.ok).length;
+    const miss = firsts.filter((x) => !x.ok);
+    return `<div class="gg-result"><div class="gm-title">${ok === firsts.length ? '모두 바로 떠올렸어요! 🎉' : '잘했어요! 👏'}</div>
+      <div class="gm-sub">${firsts.length}칸 중 <b>${ok}칸</b>을 한 번에 떠올렸어요</div>
+      ${miss.length ? `<div class="eyebrow">다시 볼 칸: ${miss.map((m) => `${m.a} × ${m.b} = ${m.a * m.b}`).join(' · ')}</div>` : ''}
+      <div class="row" style="gap:8px"><button class="btn primary" data-action="${R.hard ? 'guguRecallHard' : 'guguRecall'}" data-a="${R.a || ''}">한 번 더</button><button class="btn" data-action="guguHome">정복판으로</button></div></div>`;
+  }
+  const q = R.qs[R.i];
+  return `<div class="gg-q"><div class="eyebrow">${R.i + 1} / ${R.qs.length}${R.seen[factKey(q.a, q.b)] ? ' · 🔁 다시' : ''}</div>
+    <div class="gg-eq">${q.a} × ${q.b} = <span class="${R.show ? 'ok' : 'qm'}">${R.show ? q.a * q.b : '?'}</span></div>
+    ${R.show ? `<div class="eyebrow" style="font-size:16px">${esc(guguChant(q.a, q.b))}</div>
+      <div class="row" style="gap:8px;justify-content:center"><button class="btn primary" data-action="guguSelf" data-ok="1">✓ 맞혔어</button><button class="btn" data-action="guguSelf" data-ok="0">🔁 헷갈려</button></div>`
+      : `<p class="eyebrow" style="margin:0;font-size:14px">소리 내어 답을 말한 다음 눌러요</p><button class="btn primary" data-action="guguReveal" style="min-width:160px">답 보기</button>`}
+  </div>`;
+}
+async function guguRecallEnd(R) {
+  R.done = true; render();
+  if (R.saved) return; R.saved = true;
+  try { const d = await S.store.guguRecord(R.res.filter((x) => x.first).map((x) => ({ a: x.a, b: x.b, ok: x.ok }))); S.guguData = { facts: guguFactsMap(d.facts), today: d.today || 0, max: d.max || GUGU_MAX }; }
+  catch (e) { toast('기록을 저장하지 못했어요.'); }
+  render();
 }
 
 // 기술 연출 (그림 위에 겹치는 효과). n이 바뀌면 애니메이션이 처음부터 다시 돌아요
@@ -6059,10 +6142,19 @@ document.addEventListener('click', async (e) => {
     }
     case 'guguOpen': S.gugu = { view: 'home' }; render(); loadGugu(); if (!S.avatar) loadAvatar(); break;
     case 'guguClose': guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} S.gugu = null; render(); break;
-    case 'guguHome': guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} if (S.gugu && S.gugu.p && !S.gugu.p.done && S.gugu.p.res.length) guguEndPractice(); S.gugu = { view: 'home' }; render(); break;
-    case 'guguLearn': guguPlayTok++; S.gugu = { view: 'learn', a: Number(el.dataset.a), hide: S.gugu && S.gugu.view === 'learn' ? S.gugu.hide : false, shown: [] }; render(); break;
-    case 'guguLine': { const G = S.gugu; const b = Number(el.dataset.b); if (G.hide && !(G.shown || []).includes(b)) { G.shown = [...(G.shown || []), b]; render(); } guguPlayTok++; G.playing = b; render(); sayKo(guguChant(G.a, b), () => { if (S.gugu === G && G.playing === b) { G.playing = null; render(); } }); break; }
-    case 'guguPlay': { const G = S.gugu; if (G.playing) { guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} G.playing = null; render(); } else guguPlayFrom(1); break; }
+    case 'guguHome': guguPlayTok++; try { speechSynthesis.cancel(); } catch (e2) {} if (S.gugu && S.gugu.p && !S.gugu.p.done && S.gugu.p.res.length) guguEndPractice(); if (S.gugu && S.gugu.r && !S.gugu.r.done && S.gugu.r.res.length) guguRecallEnd(S.gugu.r); S.gugu = { view: 'home' }; render(); break;
+    case 'guguLearn': guguStopPlay(); S.gugu = { view: 'learn', a: Number(el.dataset.a), mode: S.gugu && S.gugu.view === 'learn' ? S.gugu.mode : 'beat', shown: [] }; render(); break;
+    case 'guguMode': guguStopPlay(); S.gugu.mode = el.dataset.m; S.gugu.shown = []; render(); break;
+    case 'guguTempo': LS.set('guguTempo', el.dataset.t); render(); break;
+    case 'guguRecall': { guguStopPlay(); const a = Number(el.dataset.a) || (S.gugu && S.gugu.a) || 2; S.gugu = { view: 'recall', a, r: guguMakeRecall([1, 2, 3, 4, 5, 6, 7, 8, 9].map((b) => [a, b]), { a }) }; render(); break; }
+    case 'guguRecallHard': guguStopPlay(); S.gugu = { view: 'recall', r: guguMakeRecall(GUGU_HARD, { hard: true }) }; render(); break;
+    case 'guguReveal': { const R = S.gugu && S.gugu.r; if (!R || R.show) break; R.show = true; render(); const q = R.qs[R.i]; sayKo(guguChant(q.a, q.b)); break; }
+    case 'guguSelf': {
+      const R = S.gugu && S.gugu.r; if (!R || !R.show) break; const q = R.qs[R.i]; const k = factKey(q.a, q.b); const ok = el.dataset.ok === '1';
+      R.res.push({ a: q.a, b: q.b, ok, first: !R.seen[k] }); if (!ok && !R.seen[k]) R.qs.push({ ...q }); R.seen[k] = true;
+      R.i++; R.show = false; if (R.i >= R.qs.length) guguRecallEnd(R); else render(); break; }
+    case 'guguLine': { const G = S.gugu; const b = Number(el.dataset.b); guguStopPlay(); if (G.mode === 'blank' && !(G.shown || []).includes(b)) G.shown = [...(G.shown || []), b]; G.playing = b; render(); sayKo(guguChant(G.a, b), () => { if (S.gugu === G && G.playing === b) { G.playing = null; render(); } }); break; }
+    case 'guguPlay': { const G = S.gugu; if (G.playing || G.waiting) { guguStopPlay(); render(); } else { if (G.mode === 'blank') G.shown = []; guguPlayFrom(1); } break; }
     case 'guguHide': S.gugu.hide = !S.gugu.hide; S.gugu.shown = []; render(); break;
     case 'guguSel': { const a = Number(el.dataset.a); let v = guguSel().slice(); v = v.includes(a) ? v.filter((x) => x !== a) : [...v, a].sort(); if (!v.length) v = [a]; LS.set(guguSelKey(), v); render(); break; }
     case 'guguPractice': guguStartPractice(Number(el.dataset.a) || null); break;
