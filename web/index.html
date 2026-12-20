@@ -427,6 +427,14 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .cphoto img { display: block; width: 100%; max-width: 220px; max-height: 300px; object-fit: cover; }
 .cphoto-ph { display: flex; align-items: center; justify-content: center; width: 180px; height: 120px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 16px; }
 .cphoto-ph.expired { height: 64px; }
+.caudio { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); width: 240px; max-width: 72vw; }
+.ca-play { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); font-size: 16px; cursor: pointer; }
+.ca-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ca-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ca-bar { display: block; height: 14px; padding: 5px 0; border: 0; background: transparent; cursor: pointer; width: 100%; }
+.ca-bar::before { content: ''; display: block; height: 4px; border-radius: 2px; background: var(--track); }
+.ca-bar i { display: block; height: 4px; border-radius: 2px; background: var(--accent); width: 0; margin-top: -4px; }
+.ca-time { font-size: 11px; color: var(--muted); }
 .modal.cal-modal { padding: 12px; }
 .cal-sheet { align-items: stretch; text-align: left; padding: 0; gap: 0; max-height: calc(100dvh - 24px); overflow: hidden; }
 .cal-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 10px 10px 20px; border-bottom: 1px solid var(--line); flex: none; }
@@ -1218,6 +1226,22 @@ class SupaStore {
     if (error) throw error;
     const out = {}; (data || []).forEach((d) => { if (d.signedUrl) out[d.path] = d.signedUrl; }); return out;
   }
+  // 채팅 음원: 비공개 저장소에 {그룹}/{나}/{파일} 로 올리고 메시지로 남김
+  async sendAudio(gid, file, ext, mime, name, sec, caption) {
+    const path = `${gid}/${this.uid}/${uuid()}.${ext}`;
+    const up = await this.db.storage.from('chat-audio').upload(path, file, { contentType: mime, upsert: false });
+    if (up.error) throw up.error;
+    const { data, error } = await this.db.rpc('send_audio', { p_group: gid, p_path: path, p_name: name, p_sec: sec || 0, p_body: caption || '' });
+    if (error) { this.db.storage.from('chat-audio').remove([path]).then(() => {}, () => {}); throw error; }
+    this.notify({ type: 'chat', message_id: data });
+    return data;
+  }
+  async audioUrls(paths) {
+    const { data, error } = await this.db.storage.from('chat-audio').createSignedUrls(paths, 3600);
+    if (error) throw error;
+    const out = {}; (data || []).forEach((d) => { if (d.signedUrl) out[d.path] = d.signedUrl; }); return out;
+  }
+  async removeAudio(path) { const { error } = await this.db.storage.from('chat-audio').remove([path]); if (error) throw error; }
   async photoUrls(paths) {
     const { data, error } = await this.db.storage.from('chat-photos').createSignedUrls(paths, 3600);
     if (error) throw error;
@@ -3672,6 +3696,7 @@ function render() {
   app.innerHTML = html;
   if (ggTop && ggSame) { const ng = document.querySelector('.gg'); if (ng) ng.scrollTop = ggTop; } // 같은 화면이면 보던 자리를 지켜요
   if (calTop) { const nb = document.querySelector('.cal-sheet-body'); if (nb) nb.scrollTop = calTop; }
+  if (chatAudio && chatAudio.id) chatAudioPaint();
   if (document.getElementById('avLive')) av3MountLive();
   if (S.tab === 'cal' && S.screen === 'app') calCompactCheck();
   document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu || (S.calEdit && S.tab === 'cal') || (S.calDaySheet && S.tab === 'cal') || S.qt ? 'hidden' : '';
@@ -5624,6 +5649,10 @@ function chatErrorText(err) {
   if (/chat_off/.test(m)) return '방장이 채팅을 꺼 두었어요.';
   if (/photos_off/.test(m)) return '방장이 사진 보내기를 꺼 두었어요.';
   if (/photo_limit/.test(m)) return '사진은 하루 20장까지 보낼 수 있어요.';
+  if (/audio_limit/.test(m)) return '음원은 하루 10개까지 보낼 수 있어요.';
+  if (/send_audio|chat-audio/.test(m)) return '음원 기능이 아직 서버에 설정되지 않았어요.';
+  if (/exceeded the maximum allowed size|Payload too large|413/.test(m)) return '음원은 20MB까지 보낼 수 있어요.';
+  if (/mime type|invalid_mime/i.test(m)) return '이 형식의 음원은 보낼 수 없어요. mp3나 m4a 파일을 골라 주세요.';
   if (/Bucket not found|send_photo|set_photos_enabled/.test(m)) return '사진 기능이 아직 서버에 설정되지 않았어요.';
   if (/row-level security|violates/.test(m)) return '사진을 올릴 수 없어요. 방장이 사진 보내기를 껐는지 확인해 주세요.';
   if (/Payload too large|maximum allowed size|exceeded/i.test(m)) return '사진이 너무 커요.';
@@ -5682,6 +5711,7 @@ function closeChat() {
   if (chatSub) { try { S.client.removeChannel(chatSub); } catch (e) {} chatSub = null; }
   clearInterval(chatPoll); chatPoll = null;
   if (S.chat && S.store && S.store.setChatOpen) S.store.setChatOpen(null);
+  chatAudioStop();
   S.chat = null;
 }
 const nearBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
@@ -5738,6 +5768,7 @@ async function deleteChat(id) {
   const m = (c.list || []).find((x) => x.id === id);
   try {
     if (m && m.image_path) await S.store.removePhoto(m.image_path);
+    if (m && m.audio_path && S.store.removeAudio) { if (chatAudio.id === id) chatAudioStop(); await S.store.removeAudio(m.audio_path); }
     await S.store.deleteMessage(id); c.selId = null; c.list = (c.list || []).filter((m) => m.id !== id); chatRender(false); loadChat(); }
   catch (err) { c.error = chatErrorText(err); chatRender(false); }
 }
@@ -5763,14 +5794,87 @@ async function shrinkImage(file) {
 }
 // 화면에 보여줄 사진 주소 (1시간짜리 임시 주소를 받아 둠)
 async function ensurePhotoUrls(list) {
-  const now = Date.now();
+  const now = Date.now(); let got = false;
   const need = [...new Set(list.filter((m) => m.image_path).map((m) => m.image_path))].filter((p) => !S.chatUrls[p] || S.chatUrls[p].exp < now + 60000);
-  if (!need.length) return false;
+  if (need.length) {
+    try { const urls = await S.store.photoUrls(need); Object.entries(urls).forEach(([p, u]) => { S.chatUrls[p] = { url: u, exp: now + 3500 * 1000 }; }); got = true; } catch (e) {}
+  }
+  // 음원 주소도 미리 받아 둬요 (아이폰은 누른 순간에 바로 재생해야 해서)
+  const needA = [...new Set(list.filter((m) => m.audio_path).map((m) => m.audio_path))].filter((p) => !S.chatUrls['a:' + p] || S.chatUrls['a:' + p].exp < now + 60000);
+  if (needA.length && S.store.audioUrls) {
+    try { const urls = await S.store.audioUrls(needA); Object.entries(urls).forEach(([p, u]) => { S.chatUrls['a:' + p] = { url: u, exp: now + 3500 * 1000 }; }); got = true; } catch (e) {}
+  }
+  return got;
+}
+// ---- 채팅 음원 재생: 화면을 다시 그려도 끊기지 않게 #app 밖의 audio 하나로 ----
+var chatAudio = { el: null, id: null };
+function fmtMS(sec) { sec = Math.max(0, Math.floor(sec || 0)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
+function chatAudioEl() {
+  if (chatAudio.el) return chatAudio.el;
+  const el = document.createElement('audio'); el.preload = 'none'; el.setAttribute('playsinline', ''); document.body.appendChild(el);
+  const sync = () => chatAudioPaint();
+  el.addEventListener('timeupdate', sync); el.addEventListener('play', sync); el.addEventListener('pause', sync); el.addEventListener('loadedmetadata', sync);
+  el.addEventListener('ended', () => { el.currentTime = 0; sync(); });
+  el.addEventListener('error', () => { if (chatAudio.id) toast('음원을 재생하지 못했어요. 이 형식은 이 기기에서 안 열릴 수 있어요.'); chatAudio.id = null; sync(); });
+  chatAudio.el = el; return el;
+}
+// 다시 그리지 않고 재생 상태만 바꿔요
+function chatAudioPaint() {
+  const el = chatAudio.el;
+  document.querySelectorAll('.caudio').forEach((box) => {
+    const on = box.dataset.id === chatAudio.id; const playing = on && el && !el.paused;
+    const btn = box.querySelector('.ca-play'); if (btn) { btn.textContent = playing ? '⏸' : '▶'; btn.setAttribute('aria-label', playing ? '멈추기' : '재생'); }
+    const dur = on && el && isFinite(el.duration) ? el.duration : Number(box.dataset.sec) || 0; const cur = on && el ? el.currentTime : 0;
+    const bar = box.querySelector('.ca-bar i'); if (bar) bar.style.width = dur ? `${Math.min(100, cur / dur * 100)}%` : '0%';
+    const t = box.querySelector('.ca-time'); if (t) t.textContent = on && cur > 0 ? `${fmtMS(cur)} / ${fmtMS(dur)}` : fmtMS(dur);
+  });
+}
+function chatAudioToggle(id) {
+  const c = S.chat; const m = c && (c.list || []).find((x) => x.id === id); if (!m || !m.audio_path) return;
+  const u = S.chatUrls['a:' + m.audio_path]; if (!u) { toast('음원을 불러오는 중이에요. 잠시 후 다시 눌러 주세요.'); ensurePhotoUrls(c.list); return; }
+  const el = chatAudioEl();
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  if (chatAudio.id === id) { if (el.paused) el.play().catch(() => {}); else el.pause(); return; }
+  chatAudio.id = id; el.src = u.url; el.play().catch(() => { toast('음원을 재생하지 못했어요.'); }); chatAudioPaint();
+}
+function chatAudioSeek(id, ratio) {
+  if (chatAudio.id !== id) { chatAudioToggle(id); return; }
+  const el = chatAudio.el; if (el && isFinite(el.duration)) { el.currentTime = Math.max(0, Math.min(1, ratio)) * el.duration; chatAudioPaint(); }
+}
+function chatAudioStop() { if (chatAudio.el) { chatAudio.el.pause(); chatAudio.el.removeAttribute('src'); } chatAudio.id = null; }
+const AUDIO_MAX = 20 * 1024 * 1024;
+const audioType = (f) => {
+  const ext = ((f.name || '').match(/\.([a-z0-9]{2,5})$/i) || [])[1]; const e = (ext || '').toLowerCase();
+  const map = { mp3: 'audio/mpeg', m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', webm: 'audio/webm', flac: 'audio/flac' };
+  if (map[e]) return { ext: e === 'mp4' ? 'm4a' : e === 'oga' ? 'ogg' : e, mime: map[e] };
+  const t = (f.type || '').toLowerCase(); const back = { 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/webm': 'webm', 'audio/flac': 'flac' };
+  return back[t] ? { ext: back[t], mime: t === 'audio/x-m4a' ? 'audio/mp4' : t === 'audio/mp3' ? 'audio/mpeg' : t === 'audio/x-wav' ? 'audio/wav' : t } : null;
+};
+// 파일 길이(초): 메타데이터만 읽어요. 못 읽으면 0
+const audioSeconds = (file) => new Promise((ok) => {
+  try { const a = document.createElement('audio'); const u = URL.createObjectURL(file); let done = false;
+    const fin = (v) => { if (done) return; done = true; URL.revokeObjectURL(u); ok(v); };
+    a.preload = 'metadata'; a.onloadedmetadata = () => fin(isFinite(a.duration) ? Math.round(a.duration) : 0); a.onerror = () => fin(0); setTimeout(() => fin(0), 4000); a.src = u;
+  } catch (e) { ok(0); }
+});
+async function sendChatAudio(file) {
+  const c = S.chat; if (!c || c.sending || !file) return;
+  const t = audioType(file);
+  if (!t) { c.error = '음원 파일(mp3, m4a, wav 등)만 보낼 수 있어요.'; chatRender(false); return; }
+  if (file.size > AUDIO_MAX) { c.error = `음원은 20MB까지 보낼 수 있어요. 이 파일은 ${(file.size / 1048576).toFixed(1)}MB예요.`; chatRender(false); return; }
+  const inp = document.getElementById('chatInput');
+  const caption = (inp ? inp.value : '').trim();
+  if ([...caption].length > CHAT_MAX) { c.error = `메시지는 ${CHAT_MAX}자까지 쓸 수 있어요.`; chatRender(false); return; }
+  if (isBadMessage(caption)) { c.error = '고운 말로 써 주세요.'; chatRender(false); return; }
+  c.sending = true; c.uploading = 'audio'; c.error = ''; c.draft = caption; chatRender(true);
   try {
-    const urls = await S.store.photoUrls(need);
-    Object.entries(urls).forEach(([p, u]) => { S.chatUrls[p] = { url: u, exp: now + 3500 * 1000 }; });
-    return true;
-  } catch (e) { return false; }
+    const sec = await audioSeconds(file);
+    const name = (file.name || '음원').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 80);
+    await S.store.sendAudio(c.gid, file, t.ext, t.mime, name, sec, caption);
+    c.draft = ''; const el = document.getElementById('chatInput'); if (el) el.value = '';
+    c.sending = false; c.uploading = false;
+    await loadChat(true);
+  } catch (err) { c.sending = false; c.uploading = false; c.error = chatErrorText(err); chatRender(false); }
 }
 async function sendChatPhoto(file) {
   const c = S.chat; if (!c || c.sending || !file) return;
@@ -5847,7 +5951,15 @@ function viewChat() {
       <div class="cwrap">
         ${!m.mine && first ? `<div class="cname">${esc(m.name)}</div>` : ''}
         <div class="cline">
-          ${m.has_image
+          ${m.has_audio
+            ? `<div class="cphoto-wrap">${m.audio_path
+                ? `<div class="caudio" data-id="${m.id}" data-sec="${m.audio_sec || 0}"><button type="button" class="ca-play" data-action="audioPlay" data-id="${m.id}" aria-label="재생">${chatAudio.id === m.id && chatAudio.el && !chatAudio.el.paused ? '⏸' : '▶'}</button>
+                    <div class="ca-info"><div class="ca-name">🎵 ${esc(m.audio_name || '음원')}</div><button type="button" class="ca-bar" data-action="audioSeek" data-id="${m.id}" aria-label="재생 위치 옮기기"><i></i></button><span class="ca-time num">${fmtMS(m.audio_sec)}</span></div></div>`
+                : '<span class="cphoto-ph expired">🎵 기간이 지난 음원이에요</span>'}
+                ${m.body ? `<button class="cbubble" ${m.can_delete ? `data-action="chatSel" data-id="${m.id}"` : 'disabled'}>${esc(m.body)}</button>` : ''}
+                ${m.can_delete && !m.body ? `<button class="btn small ghost" data-action="chatSel" data-id="${m.id}" style="align-self:${m.mine ? 'flex-end' : 'flex-start'};min-height:28px" aria-label="음원 메시지 지우기">⋯</button>` : ''}
+              </div>`
+            : m.has_image
             ? `<div class="cphoto-wrap">${m.image_path
                 ? `<button class="cphoto" data-action="photoOpen" data-id="${m.id}" aria-label="${esc(m.name)}님이 보낸 사진 크게 보기">${S.chatUrls[m.image_path] ? `<img src="${esc(S.chatUrls[m.image_path].url)}" alt="" loading="lazy">` : '<span class="cphoto-ph">사진 불러오는 중…</span>'}</button>`
                 : '<span class="cphoto-ph expired">🖼️ 기간이 지난 사진이에요</span>'}
@@ -5877,11 +5989,13 @@ function viewChat() {
     </div>
     ${amOwner || (c.list && c.list.some((m) => m.mine)) ? `<p class="eyebrow" style="text-align:center;margin:0;font-size:12px">${amOwner ? '방장은 메시지를 눌러 지울 수 있어요.' : '내 메시지를 누르면 지울 수 있어요.'}</p>` : ''}
     ${on && !photosOn ? `<p class="eyebrow" style="text-align:center;margin:0;font-size:12px">${amOwner ? '사진 보내기가 꺼져 있어요.' : '방장이 사진 보내기를 꺼 두었어요.'}</p>` : ''}
-    ${c.uploading ? `<p class="eyebrow" style="text-align:center;margin:0">📷 사진 보내는 중…</p>` : ''}
+    ${c.uploading ? `<p class="eyebrow" style="text-align:center;margin:0">${c.uploading === 'audio' ? '🎵 음원 보내는 중… (파일이 크면 조금 걸려요)' : '📷 사진 보내는 중…'}</p>` : ''}
     ${c.error ? `<p class="err" role="alert" style="margin:0;text-align:center">${esc(c.error)}</p>` : ''}
     <form id="chatForm" class="composer" novalidate>
       <label class="btn photo-btn ${on && photosOn && !c.sending ? '' : 'off'}" for="chatPhoto" aria-label="사진 보내기">📷</label>
       <input type="file" id="chatPhoto" accept="image/*" hidden ${on && photosOn && !c.sending ? '' : 'disabled'}>
+      ${S.store && S.store.sendAudio ? `<label class="btn photo-btn ${on && !c.sending ? '' : 'off'}" for="chatAudioFile" aria-label="음원 보내기">🎵</label>
+      <input type="file" id="chatAudioFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden ${on && !c.sending ? '' : 'disabled'}>` : ''}
       <input class="input" id="chatInput" maxlength="${CHAT_MAX}" autocomplete="off" enterkeyhint="send" placeholder="${on ? '메시지 보내기 (100자까지)' : '채팅이 꺼져 있어요'}" value="${esc(c.draft || '')}" ${on ? '' : 'disabled'} aria-label="메시지">
       <button type="submit" class="btn primary" ${on ? '' : 'disabled'} aria-label="보내기">${ICON.send}</button>
     </form>
@@ -6170,6 +6284,8 @@ document.addEventListener('click', async (e) => {
     case 'cheerPick': if (S.cheerTo) { S.cheerTo.msg = document.getElementById('cheerMsg')?.value || ''; S.cheerTo.kind = el.dataset.kind; S.cheerTo.error = ''; render(); } break;
     case 'statusEdit': S.profileDraft = null; S.profileError = ''; S.member = null; S.tab = 'settings'; render(); window.scrollTo(0, 0); setTimeout(() => document.getElementById('statusInput')?.focus(), 50); break;
     case 'chatOpen': openChat(); break;
+    case 'audioPlay': chatAudioToggle(el.dataset.id); break;
+    case 'audioSeek': { const r = el.getBoundingClientRect(); chatAudioSeek(el.dataset.id, r.width ? (e.clientX - r.left) / r.width : 0); break; }
     case 'photosToggle': togglePhotos(el.dataset.on === '1'); break;
     case 'photoOpen': {
       const m = S.chat && (S.chat.list || []).find((x) => x.id === el.dataset.id);
@@ -6445,6 +6561,7 @@ document.addEventListener('change', async (e) => {
   if (e.target.id === 'calAllDay') { calReadForm(); if (S.calEdit) { S.calEdit.allDay = e.target.checked; render(); } return; }
   if (e.target.id === 'calRepeat' || e.target.id === 'calUntil' || (e.target.id === 'calDate' && S.calEdit && S.calEdit.repeat && S.calEdit.repeat !== 'none')) { calReadForm(); if (S.calEdit) render(); return; }
   if (e.target.id === 'chatPhoto') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendChatPhoto(f); return; }
+  if (e.target.id === 'chatAudioFile') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendChatAudio(f); return; }
   if (e.target.id === 'pushInput') { if (e.target.checked) pushOn(); else pushOff(); return; }
   if (e.target.id === 'remindInput') {
     const v = e.target.value === '' ? null : Number(e.target.value);
