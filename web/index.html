@@ -428,12 +428,12 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .cphoto-ph { display: flex; align-items: center; justify-content: center; width: 180px; height: 120px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 16px; }
 .cphoto-ph.expired { height: 64px; }
 .caudio { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); width: 240px; max-width: 72vw; }
-.ca-play { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); font-size: 16px; cursor: pointer; }
+.ca-play { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); font-size: 16px; cursor: pointer; }
 .ca-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .ca-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ca-bar { display: block; height: 14px; padding: 5px 0; border: 0; background: transparent; cursor: pointer; width: 100%; }
-.ca-bar::before { content: ''; display: block; height: 4px; border-radius: 2px; background: var(--track); }
-.ca-bar i { display: block; height: 4px; border-radius: 2px; background: var(--accent); width: 0; margin-top: -4px; }
+.ca-bar { display: block; height: 32px; padding: 13px 0; margin: -8px 0; border: 0; background: transparent; cursor: pointer; width: 100%; }
+.ca-bar::before { content: ''; display: block; height: 6px; border-radius: 3px; background: var(--track); }
+.ca-bar i { display: block; height: 6px; border-radius: 3px; background: var(--accent); width: 0; margin-top: -6px; }
 .ca-time { font-size: 11px; color: var(--muted); }
 .modal.cal-modal { padding: 12px; }
 .cal-sheet { align-items: stretch; text-align: left; padding: 0; gap: 0; max-height: calc(100dvh - 24px); overflow: hidden; }
@@ -3459,13 +3459,14 @@ async function guguRecStart(b) {
   catch (e) { try { mr = new MediaRecorder(recStream); } catch (e2) { return fail('녹음을 시작하지 못했어요.', e2); } }
   const chunks = [];
   mr.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-  mr.onstop = () => { clearTimeout(recIdle); recIdle = setTimeout(recStreamOff, 15000); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} guguRecSave(G.a, b, new Blob(chunks, { type: (mr.mimeType || mime || 'audio/mp4').split(';')[0] })); };
+  mr.onstop = () => { clearTimeout(recIdle); recIdle = setTimeout(recStreamOff, 15000); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} if (mr.discard) { G.recB = null; G.recWait = false; if (S.gugu === G) { toast('녹음이 중간에 끊겨서 저장하지 않았어요. 전에 녹음한 건 그대로예요.'); render(); } return; } guguRecSave(G.a, b, new Blob(chunks, { type: (mr.mimeType || mime || 'audio/mp4').split(';')[0] })); };
   mr.onerror = (e) => fail('녹음 중에 문제가 생겼어요.', e && e.error);
   try { mr.start(); } catch (e) { return fail('녹음을 시작하지 못했어요.', e); }
   recNow = { b, mr, timer: setTimeout(() => guguRecStop(), 4500) }; G.recWait = false; render();
 }
-function guguRecStop() { if (!recNow) { if (S.gugu && !S.gugu.recWait) S.gugu.recB = null; return; } clearTimeout(recNow.timer); try { recNow.mr.stop(); } catch (e) {} recNow = null; }
-function guguRecRelease() { guguRecStop(); recStreamOff(); if (S.gugu) { S.gugu.recB = null; S.gugu.recWait = false; } try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} }
+// discard: 앱이 뒤로 가거나 화면을 나갈 때는 끊긴 녹음을 버려요 (전에 잘 된 녹음을 덮지 않게)
+function guguRecStop(discard) { if (!recNow) { if (S.gugu && !S.gugu.recWait) S.gugu.recB = null; return; } clearTimeout(recNow.timer); if (discard) recNow.mr.discard = true; try { recNow.mr.stop(); } catch (e) {} recNow = null; }
+function guguRecRelease() { guguRecStop(true); recStreamOff(); if (S.gugu) { S.gugu.recB = null; S.gugu.recWait = false; } try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} }
 async function guguRecSave(a, b, blob) {
   const G = S.gugu; if (G) { G.recB = null; G.saving = b; render(); }
   if (!blob.size || blob.size > 500000) { if (G) G.saving = null; toast(blob.size ? '녹음이 너무 길어요. 한 줄만 짧게 읽어 주세요.' : '녹음된 소리가 없어요. 다시 해 볼래요?'); render(); return; }
