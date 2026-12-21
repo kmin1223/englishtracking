@@ -78,6 +78,7 @@ Deno.serve(async (req) => {
   const myName = me?.display_name || '멤버';
 
   let targets: string[] = [];
+  let quietTargets: string[] = [];
   let payload: Record<string, string>;
 
   if (body.type === 'cal_test') {
@@ -112,15 +113,20 @@ Deno.serve(async (req) => {
     if (!m || m.user_id !== user.id || Date.now() - Date.parse(m.created_at) > 2 * 60 * 1000) return json({ error: 'bad_message' }, 400);
     const { data: picked, error } = await db.rpc('chat_notify_targets', { p_group: m.group_id, p_sender: user.id });
     if (error) return json({ error: error.message }, 500);
-    targets = (picked ?? []).map((r: { user_id: string }) => r.user_id);
+    // 3분 안에 이어진 메시지는 소리 없이 알림을 바꿔 보여 줘요 (loud가 false)
+    const rows = (picked ?? []) as { user_id: string; loud?: boolean }[];
+    targets = rows.filter((r) => r.loud !== false).map((r) => r.user_id);
+    quietTargets = rows.filter((r) => r.loud === false).map((r) => r.user_id);
     const { data: g } = await db.from('groups').select('name').eq('id', m.group_id).maybeSingle();
     payload = { title: `💬 ${g?.name ?? '그룹 채팅'}`, body: `${myName}: ${m.has_audio ? (m.body ? `🎵 ${m.body}` : `🎵 ${m.audio_name || '음원'}`) : m.has_image ? (m.body ? `📷 ${m.body}` : '📷 사진을 보냈어요') : m.body}`, url: './?tab=group&chat=1', tag: `chat-${m.group_id}` };
   } else {
     return json({ error: 'bad_type' }, 400);
   }
 
-  if (!targets.length) return json({ sent: 0 });
-  return json({ sent: await pushTo(db, targets, payload) });
+  if (!targets.length && !quietTargets.length) return json({ sent: 0 });
+  const loudSent = targets.length ? await pushTo(db, targets, payload) : 0;
+  const quietSent = quietTargets.length ? await pushTo(db, quietTargets, { ...payload, silent: '1' }) : 0;
+  return json({ sent: loudSent + quietSent });
 });
 
 // 30일 지난 채팅 사진 정리 (매시간 예약 작업 때 함께 실행). 메시지는 남기고 사진만 지움

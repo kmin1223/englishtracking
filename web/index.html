@@ -5837,6 +5837,16 @@ function chatAudioToggle(id) {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   if (chatAudio.id === id) { if (el.paused) el.play().catch(() => {}); else el.pause(); return; }
   chatAudio.id = id; el.src = u.url; el.play().catch(() => { toast('음원을 재생하지 못했어요.'); }); chatAudioPaint();
+  // 잠금 화면·제어 센터에 제목과 재생/멈춤이 보이게
+  try {
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: m.audio_name || '음원', artist: m.name || '가족', album: '우리 가족 채팅', artwork: [{ src: './icon-192.png', sizes: '192x192', type: 'image/png' }] });
+      const set = (k, f) => { try { navigator.mediaSession.setActionHandler(k, f); } catch (e) {} };
+      set('play', () => { el.play().catch(() => {}); }); set('pause', () => el.pause());
+      set('seekto', (d) => { if (d && isFinite(d.seekTime)) { el.currentTime = d.seekTime; chatAudioPaint(); } });
+      set('seekbackward', () => { el.currentTime = Math.max(0, el.currentTime - 10); }); set('seekforward', () => { el.currentTime = Math.min(el.duration || 0, el.currentTime + 10); });
+    }
+  } catch (e) {}
 }
 function chatAudioSeek(id, ratio) {
   if (chatAudio.id !== id) { chatAudioToggle(id); return; }

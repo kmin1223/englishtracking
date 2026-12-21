@@ -55,7 +55,8 @@ self.addEventListener('push', (e) => {
     icon: './icon-192.png',
     badge: './icon-192.png',
     tag: d.tag || undefined,
-    renotify: !!d.tag,
+    renotify: !!d.tag && !d.silent, // 이어진 채팅은 소리 없이 내용만 바꿔요
+    silent: !!d.silent,
     data: { url: d.url || './' },
   }));
 });
