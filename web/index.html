@@ -803,6 +803,20 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
 .qt-home .qt-ref { font-size: 18px; font-weight: 700; margin-top: 6px; }
 .qt-home .qt-title { margin-top: 2px; }
 .qt-home .qt-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.sch-home { display: flex; flex-direction: column; gap: 6px; }
+.sch-new { font-size: 11px; padding: 2px 8px; margin-left: 4px; vertical-align: 2px; }
+.sch-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; }
+.sch-row { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 2px; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+.sch-list li:first-child .sch-row { border-top: 0; }
+.sch-row:focus-visible { outline: 2px solid var(--accent, #4f7cff); outline-offset: 2px; border-radius: 8px; }
+.sch-kind { flex: none; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(79,124,255,.12); color: #3a63d8; }
+.sch-kind.letter { background: rgba(255,153,0,.15); color: #b86a00; }
+.sch-t { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sch-d { flex: none; font-size: 12px; }
+.sch-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ff4d4f; margin-right: 6px; vertical-align: 2px; }
+.sch-title { margin: 4px 0 8px; font-size: 18px; line-height: 1.4; }
+.sch-body { white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; font-size: 15.5px; line-height: 1.65; }
+@media (min-width: 720px) { .modal-card.sch-sheet { width: min(94vw, 760px); max-width: 760px; } .sch-body { font-size: 17px; } }
 .qt-sheet .cal-sheet-body { gap: 14px; }
 .qt-day { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .qt-ref-big { font-size: 26px; font-weight: 800; line-height: 1.25; }
@@ -1073,7 +1087,7 @@ class SupaStore {
     // select('*'): 아직 실행하지 않은 SQL 파일이 있어 없는 열이 있어도 실패하지 않게
     const { data, error } = await this.db.from('profiles').select('*').eq('id', this.uid).maybeSingle();
     if (error || !data) return { name: fallback, wakeLock: true, startedOn: null, notifyStudy: true, status: '' };
-    return { name: data.display_name || fallback, wakeLock: data.wake_lock !== false, startedOn: data.started_on || null, notifyStudy: data.notify_study !== false, status: data.status_message || '', remindHour: 'remind_hour' in data ? data.remind_hour : undefined, chatNotify: 'chat_notify' in data ? data.chat_notify : undefined, calAlert: 'cal_alert' in data ? data.cal_alert !== false : undefined, calBrief: 'cal_brief' in data ? data.cal_brief !== false : undefined };
+    return { name: data.display_name || fallback, wakeLock: data.wake_lock !== false, startedOn: data.started_on || null, notifyStudy: data.notify_study !== false, status: data.status_message || '', remindHour: 'remind_hour' in data ? data.remind_hour : undefined, chatNotify: 'chat_notify' in data ? data.chat_notify : undefined, calAlert: 'cal_alert' in data ? data.cal_alert !== false : undefined, calBrief: 'cal_brief' in data ? data.cal_brief !== false : undefined, schoolAlert: 'school_alert' in data ? data.school_alert !== false : undefined };
   }
   async saveProfile(p) {
     const row = { id: this.uid };
@@ -1086,6 +1100,7 @@ class SupaStore {
     if ('chatNotify' in p) row.chat_notify = p.chatNotify;
     if ('calAlert' in p) row.cal_alert = p.calAlert;
     if ('calBrief' in p) row.cal_brief = p.calBrief;
+    if ('schoolAlert' in p) row.school_alert = p.schoolAlert;
     const { error } = await this.db.from('profiles').upsert(row);
     if (error) throw error;
   }
@@ -1127,6 +1142,7 @@ class SupaStore {
   async qtInfo(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'info' } }); if (error) throw error; return data; }
   async qtContent(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'content' } }); if (error) throw error; return data; }
   async qtNoteGet(gid, day) { const { data, error } = await this.db.rpc('qt_note_get', { p_group: gid, p_day: day }); if (error) throw error; return data; }
+  async schoolList(gid) { const { data, error } = await this.db.rpc('school_notices_list', { p_group: gid, p_limit: 40 }); if (error) throw error; return data; }
   async worshipGet(gid) { const { data, error } = await this.db.rpc('worship_get', { p_group: gid }); if (error) throw error; return data; }
   async worshipSet(gid, w) { const { data, error } = await this.db.rpc('worship_set', { p_group: gid, p_weekday: w ? w.weekday : null, p_time: w ? w.time : null, p_alert: w ? w.alert : null }); if (error) throw error; return data; }
   async prayerList(gid) { const { data, error } = await this.db.rpc('prayer_list', { p_group: gid }); if (error) throw error; return data || []; }
@@ -1561,7 +1577,8 @@ async function loadData() {
     if (['group', 'cal', 'chat', 'stats'].includes(tab)) LS.set('openTab', tab);
     if (new URLSearchParams(location.search).get('chat')) LS.set('openTab', 'chat');
     if (new URLSearchParams(location.search).get('qt') === 'worship') LS.set('openWorship', true);
-    if (code || tab || new URLSearchParams(location.search).get('qt')) history.replaceState(null, '', location.pathname);
+    if (new URLSearchParams(location.search).get('school')) LS.set('openSchool', true);
+    if (code || tab || new URLSearchParams(location.search).get('qt') || new URLSearchParams(location.search).get('school')) history.replaceState(null, '', location.pathname);
   } catch (e) {}
 })();
 
@@ -1598,6 +1615,7 @@ async function afterAuth() {
     if (code) { S.tab = 'group'; checkInvite(code); }
     if (LS.get('openTab', null)) { S.tab = LS.get('openTab', 'home'); LS.del('openTab'); }
     if (LS.get('openWorship', false)) { LS.del('openWorship'); S.tab = 'home'; setTimeout(() => qtOpen(null, 'worship'), 300); }
+    if (LS.get('openSchool', false)) { LS.del('openSchool'); S.tab = 'home'; setTimeout(() => { S.school = S.school || {}; S.schoolSheet = { id: null }; loadSchool(); render(); }, 300); }
     loadCheers(); checkPush();
     loadGroups();
   } else loadCalHome();
@@ -3687,6 +3705,7 @@ function render() {
     if (S.gugu) html += viewGugu();
     if (S.game) html += viewGame();
     if (S.qt) html += viewQT();
+    if (S.schoolSheet && !S.qt) html += viewSchoolSheet();
     if (S.calEdit && S.tab === 'cal') html += viewCalEdit();
     else if (S.calDaySheet && S.tab === 'cal' && S.calData) html += viewCalDay();
     else if (S.calSearch && S.tab === 'cal') html += viewCalSearch();
@@ -3804,6 +3823,7 @@ function viewHome() {
     ${start}
     ${viewInstallHint()}
     ${viewHomeCal()}
+    ${viewHomeSchool()}
     ${viewHomeQT()}
 
     <div class="card h-month">
@@ -4040,6 +4060,7 @@ function staleText(at) { const d = new Date(at); const same = ymd(d) === ymd(new
 async function loadCalHome() {
   const gid = calGid();
   loadWorship();
+  loadSchool();
   calLive(gid);
   if (!S.store || !S.store.calList || !gid) { S.calHome = null; return; }
   const from = dayStart(new Date()), to = new Date(from.getTime() + 3 * 86400000);
@@ -4160,6 +4181,65 @@ async function prayerDo(fn) {
   try { const list = await fn(gid); if (calGid() === gid) { S.prayers = { gid, list: list || [] }; const c = LS.get('ws_' + gid, {}) || {}; LS.set('ws_' + gid, { ...c, p: list || [] }); } return true; }
   catch (e) { toast(prayErrText(e)); return false; }
   finally { if (!typing()) render(); }
+}
+
+// 하이클래스 학교 알림: 서버가 매일 저녁 8시에 가정통신문·공지를 가져와 두면, 앱은 그걸 읽어 보여 줘요
+const HICLASS_NEWS = 'https://www.hiclass.net/main/myboard/news';
+async function loadSchool() {
+  const gid = calGid(); if (!S.store || !S.store.schoolList || !gid) { S.school = null; return; }
+  if (!S.school || S.school.gid !== gid) { const c = LS.get('sch_' + gid, null); S.school = { gid, list: c ? c.list : null, status: c ? c.status : null }; }
+  if (S.school.busy || (S.school.at && Date.now() - S.school.at < 5 * 60000)) return;
+  S.school.busy = true;
+  try {
+    const d = await S.store.schoolList(gid);
+    if (calGid() !== gid) return;
+    const list = (d && d.list) || [];
+    S.school = { gid, list, status: (d && d.status) || null, at: Date.now() };
+    LS.set('sch_' + gid, { list: list.slice(0, 15).map((n) => ({ ...n, body: '' })), status: S.school.status });
+  } catch (e) { if (S.school && S.school.gid === gid) { S.school.err = true; S.school.busy = false; } }
+  if (S.screen === 'app' && !typing() && (S.tab === 'home' || S.schoolSheet)) render();
+}
+function schoolSeen() { return LS.get('schoolSeen', 0); }
+function schoolDate(iso) { const d = new Date(iso); const t = new Date(); const same = ymd(d) === ymd(t); return same ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`; }
+function viewHomeSchool() {
+  const Sc = S.school; if (!Sc || Sc.gid !== calGid()) return '';
+  const list = Sc.list || []; const st = Sc.status || {};
+  if (!list.length && !st.broken) return '';
+  const seen = schoolSeen(); const fresh = list.filter((n) => Date.parse(n.posted) > seen).length;
+  return `<div class="card sch-home">
+    <div class="between"><div style="font-weight:700">🏫 학교 알림${fresh ? ` <span class="pill sch-new">새 글 ${fresh}</span>` : ''}</div><span class="eyebrow">하이클래스</span></div>
+    ${st.broken ? `<div class="notice" style="margin:6px 0 0">${ICON.info}<span>하이클래스 연결이 끊겨서 새 글을 못 가져오고 있어요. 경민님이 토큰을 다시 넣으면 돼요.</span></div>` : ''}
+    <ul class="sch-list">${list.slice(0, 3).map((n) => `<li><button type="button" class="sch-row" data-action="schoolOpen" data-id="${esc(n.id)}">
+      <span class="sch-kind${n.kind === '가정통신문' ? ' letter' : ''}">${esc(n.kind)}</span>
+      <span class="sch-t">${Date.parse(n.posted) > seen ? '<i class="sch-dot" aria-label="새 글"></i>' : ''}${esc(n.title || n.kind)}</span>
+      <span class="eyebrow sch-d">${esc(schoolDate(n.posted))}</span></button></li>`).join('')}</ul>
+    ${list.length > 3 ? `<button type="button" class="btn small ghost" data-action="schoolOpen" style="align-self:flex-start">전체 ${list.length}개 보기</button>` : ''}
+  </div>`;
+}
+function viewSchoolSheet() {
+  const Sc = S.school || {}; const list = Sc.list || []; const id = S.schoolSheet.id;
+  const n = id ? list.find((x) => x.id === id) : null;
+  const head = n ? esc(n.kind) : '학교 알림';
+  let body;
+  if (n) {
+    body = `<div class="sch-meta eyebrow">${esc(n.source)}${n.students ? ` · 받는 사람 ${esc(n.students)}` : ''} · ${esc(schoolDate(n.posted))}</div>
+      <h3 class="sch-title">${esc(n.title || n.kind)}</h3>
+      <div class="sch-body">${n.body ? esc(n.body) : '<span class="eyebrow">내용이 비어 있어요. 첨부 파일이나 설문은 하이클래스에서 확인해 주세요.</span>'}</div>
+      <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">${list.length > 1 ? `<button type="button" class="btn small ghost" data-action="schoolOpen">목록으로</button>` : ''}
+      <a class="btn small ghost" href="${HICLASS_NEWS}" target="_blank" rel="noopener">하이클래스에서 보기 (첨부 파일)</a></div>`;
+  } else if (!list.length) {
+    body = `<div class="eyebrow">${Sc.busy ? '불러오는 중이에요…' : '아직 가져온 학교 알림이 없어요. 매일 저녁 8시에 새 글을 가져와요.'}</div>`;
+  } else {
+    body = `<ul class="sch-list">${list.map((x) => `<li><button type="button" class="sch-row" data-action="schoolOpen" data-id="${esc(x.id)}">
+      <span class="sch-kind${x.kind === '가정통신문' ? ' letter' : ''}">${esc(x.kind)}</span>
+      <span class="sch-t">${esc(x.title || x.kind)}<span class="eyebrow" style="display:block">${esc(x.source)}</span></span>
+      <span class="eyebrow sch-d">${esc(schoolDate(x.posted))}</span></button></li>`).join('')}</ul>
+      <p class="eyebrow" style="margin-top:10px">매일 저녁 8시에 하이클래스 '내 소식'에서 새 글을 가져와요. 최근 90일치만 남겨요.</p>`;
+  }
+  return `<div class="modal cal-modal" role="dialog" aria-modal="true" aria-labelledby="schTitle" data-action="schoolClose"><div class="modal-card cal-sheet sch-sheet" data-stop="1">
+    <div class="cal-sheet-head"><h2 id="schTitle">🏫 ${head}</h2>
+      <button type="button" class="cal-sheet-x" data-action="schoolClose" aria-label="닫기">${ICON.close}</button></div>
+    <div class="cal-sheet-body">${body}</div></div></div>`;
 }
 function viewHomeWorship() {
   const w = S.worship && S.worship.gid === calGid() ? S.worship.v : null;
@@ -5590,6 +5670,8 @@ function viewNotifyCard() {
       <input type="checkbox" id="calAlertInput" ${S.profile.calAlert !== false ? 'checked' : ''} ${calOff ? 'disabled' : ''}></label>
     <label class="switch" for="calBriefInput"><span><span style="font-weight:600;display:block">아침 7시 오늘 일정 요약</span><span class="eyebrow">오늘 가족 일정이 있는 날만 한 번 보내요</span></span>
       <input type="checkbox" id="calBriefInput" ${S.profile.calBrief !== false ? 'checked' : ''} ${calOff ? 'disabled' : ''}></label>
+    ${S.profile.schoolAlert !== undefined ? `<label class="switch" for="schoolAlertInput"><span><span style="font-weight:600;display:block">새 학교 알림</span><span class="eyebrow">하이클래스에 새 가정통신문·공지가 올라오면 저녁 8시에 알려줘요</span></span>
+      <input type="checkbox" id="schoolAlertInput" ${S.profile.schoolAlert !== false ? 'checked' : ''}></label>` : ''}
     ${st === 'on' && !calOff ? `<button class="btn small ghost" data-action="calTestPush" style="align-self:flex-start">${ICON.bell || ''}<span>이 기기로 시험 알림 보내기</span></button>` : ''}
     ${calOff ? '' : viewAlertStatus()}`;
   return `<div class="card">
@@ -6413,6 +6495,8 @@ document.addEventListener('click', async (e) => {
     case 'calScope': calReadForm(); if (S.calEdit) { S.calEdit.scope = el.dataset.v; render(); } break;
     case 'calRepDay': { calReadForm(); const E = S.calEdit; if (!E) break; const w = +el.dataset.w; const cur = E.repDays && E.repDays.length ? E.repDays : [new Date(`${E.date}T00:00:00`).getDay()]; const nx = cur.includes(w) ? cur.filter((x) => x !== w) : [...cur, w]; E.repDays = nx.length ? nx : cur; render(); break; }
     case 'qtOpen': qtOpen(el.dataset.day || null, el.dataset.go || null); break;
+    case 'schoolOpen': { S.schoolSheet = { id: el.dataset.id || null }; const L = (S.school && S.school.list) || []; if (L.length) LS.set('schoolSeen', Math.max(schoolSeen(), ...L.map((x) => Date.parse(x.posted) || 0))); render(); const b = document.querySelector('.cal-sheet-body'); if (b) b.scrollTop = 0; break; }
+    case 'schoolClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.schoolSheet = null; render(); break;
     case 'qtClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; qtReadNote(); if (S.qt && S.qt.dirty && !confirm('저장하지 않은 메모가 있어요. 그냥 닫을까요?')) break; S.qt = null; render(); break;
     case 'qtDay': { if (!S.qt) break; qtReadNote(); if (S.qt.dirty && !confirm('저장하지 않은 메모가 있어요. 다른 날로 갈까요?')) break; const d = new Date(`${S.qt.day}T00:00:00`); d.setDate(d.getDate() + (+el.dataset.n || 0)); qtOpen(ymd(d)); break; }
     case 'qtRetry': if (S.qt) { S.qt.contentErr = ''; delete qtLoading[S.qt.day]; qtLoadContent(S.qt.day); qtLoad(S.qt.day); render(); } break;
@@ -6582,6 +6666,12 @@ document.addEventListener('change', async (e) => {
       await S.store.saveProfile({ remindHour: v });
       toast(v === null ? '저녁 공부 알림을 껐어요.' : `매일 오후 ${v - 12}시에 오늘 기록이 없으면 알려드릴게요.${S.push === 'on' ? '' : ' 위의 "이 기기로 알림 받기"도 켜 주세요.'}`);
     } catch (err) { S.profile.remindHour = before; render(); toast('설정을 저장하지 못했어요. (reminder.sql 실행 필요)'); }
+    return;
+  }
+  if (e.target.id === 'schoolAlertInput') {
+    const v = e.target.checked; S.profile.schoolAlert = v;
+    try { await S.store.saveProfile({ schoolAlert: v }); toast(v ? '새 학교 알림을 저녁 8시에 알려드릴게요.' + (S.push !== 'on' ? ' 위의 "이 기기로 알림 받기"도 켜 주세요.' : '') : '학교 알림 푸시를 껐어요. 홈 카드에서는 계속 볼 수 있어요.'); }
+    catch (err) { S.profile.schoolAlert = !v; render(); toast('설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.'); }
     return;
   }
   if (e.target.id === 'calAlertInput' || e.target.id === 'calBriefInput') {

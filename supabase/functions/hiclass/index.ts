@@ -1,9 +1,12 @@
 // 하이클래스 '내 소식' 가져오기 (읽기만 해요)
 //  * Min이 넣은 로그인 토큰(HICLASS_REFRESH_TOKEN)으로 새 출입 토큰을 받아요.
 //  * 하이클래스가 새 refreshToken을 주면 비공개 표(hiclass_auth)에 바로 바꿔 저장하고, 다음부터는 그걸 써요.
-//  * 지금은 시험 모드만 있어요: 가져올 수 있는지와 개수·필드 이름만 돌려줘요.
-// 필요한 비밀값(Edge Functions › Secrets): HICLASS_REFRESH_TOKEN, CRON_SECRET
+//  * daily(매일 저녁 8시): 새 글을 school_notices에 넣고, 새 글이 있으면 가족에게 알림을 보내요.
+//    토큰이 끊기면 그룹 주인(경민)에게만 하루 한 번 알려요.
+//  * test: 가져올 수 있는지와 개수·필드 이름만 돌려줘요.
+// 필요한 비밀값(Edge Functions › Secrets): HICLASS_REFRESH_TOKEN, CRON_SECRET, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import webpush from 'npm:web-push@3.6.7';
 
 const AUTH = 'https://oauth2client.hiclass.net';
 const API = 'https://api.hiclass.net';
@@ -80,12 +83,113 @@ async function test() {
   return { ok: main.status === 200, source: t.source, rotated: t.rotated, mainStatus: main.status, mainKeys: Array.isArray(main.body) ? 'array' : keysOf(main.body), embKeys: keysOf(emb), sections: summary.slice(0, 12), feed };
 }
 
+
+// HTML 글을 읽기 좋은 글자로 바꿔요(앱에서는 글자로만 보여 줘요)
+function toText(html: string): string {
+  let t = String(html || '');
+  t = t.replace(/<\s*(script|style)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '');
+  t = t.replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\s*\/\s*(p|div|h[1-6]|li|tr|table|ul|ol)\s*>/gi, '\n').replace(/<\s*li[^>]*>/gi, '• ');
+  t = t.replace(/<[^>]+>/g, '');
+  t = t.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+       .replace(/&#(\d+);/g, (_, n) => { try { return String.fromCodePoint(Number(n)); } catch { return ''; } })
+       .replace(/&#x([0-9a-f]+);/gi, (_, n) => { try { return String.fromCodePoint(parseInt(n, 16)); } catch { return ''; } })
+       .replace(/&amp;/g, '&');
+  t = t.split('\n').map((l) => l.replace(/[ \t\u00a0]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return t.slice(0, 20000);
+}
+
+function toNotice(it: any, gid: string) {
+  const isLetter = it?.postType === 'ALARM_PLUS' || !!it?.eletter;
+  const p = it?.parent || {};
+  const source = String(p.classBan || p.schoolName || p.school?.schoolName || '').slice(0, 120);
+  return {
+    id: String(it.currentId), group_id: gid,
+    kind: isLetter ? '가정통신문' : (it?.board?.boardName === '공지' || it?.postType === 'NOTE' ? '공지' : String(it?.board?.boardName || '알림').slice(0, 20)),
+    title: String(it.postTitle || it.postTitleSub || '').slice(0, 300),
+    source, students: String(it?.eletter?.studentNames || '').slice(0, 120),
+    posted: new Date(Number(it.posted) || Date.now()).toISOString(),
+    body: toText(it.postContent || ''),
+  };
+}
+
+async function pushTo(d: any, userIds: string[], payload: Record<string, string>): Promise<number> {
+  const pub = Deno.env.get('VAPID_PUBLIC_KEY'), priv = Deno.env.get('VAPID_PRIVATE_KEY');
+  if (!pub || !priv || !userIds.length) return 0;
+  webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'https://kmin1223.github.io/englishtracking/', pub, priv);
+  const { data: subs } = await d.from('push_subscriptions').select('endpoint, p256dh, auth').in('user_id', userIds);
+  let n = 0;
+  for (const s of subs ?? []) {
+    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 6 * 3600 }); n++; }
+    catch (e) { const code = (e as { statusCode?: number })?.statusCode; if (code === 404 || code === 410) await d.from('push_subscriptions').delete().eq('endpoint', s.endpoint); }
+  }
+  return n;
+}
+
+async function claim(d: any, key: string): Promise<boolean> {
+  const { error } = await d.from('family_alert_log').insert({ key });
+  return !error;
+}
+
+async function daily() {
+  const d = db();
+  const { data: a } = await d.from('hiclass_auth').select('group_id').eq('id', 1).maybeSingle();
+  const gid = a?.group_id as string | undefined;
+  if (!gid) return { ok: false, why: 'no-group' };
+  const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const t = await getIdToken();
+  if (!t.ok) {
+    let sent = 0;
+    if (t.why === 'expired' && await claim(d, `hiclass-broken-${day}`)) {
+      const { data: owner } = await d.from('group_members').select('user_id').eq('group_id', gid).eq('role', 'owner');
+      sent = await pushTo(d, (owner ?? []).map((o: any) => o.user_id), { title: '🏫 하이클래스 연결이 끊겼어요', body: '학교 알림을 가져오려면 하이클래스 토큰을 다시 넣어 주세요.', url: './?school=1', tag: 'school-broken' });
+    }
+    return { ok: false, why: t.why, status: (t as any).status, sent };
+  }
+  const main = await api(t.idToken, 'GET', '/v5/sectionMain/PARENTS/WEB');
+  const emb = main.body?._embedded ?? {};
+  const secs: any[] = Array.isArray(main.body) ? main.body : Object.values(emb);
+  const news = secs.find((s: any) => s?.type === 'MY_NEWS');
+  if (!news?.sectionId) return { ok: false, why: 'no-news-section', status: main.status };
+  const { count: had } = await d.from('school_notices').select('id', { count: 'exact', head: true }).eq('group_id', gid);
+  const items: any[] = [];
+  const cutoff = Date.now() - 35 * 86400000;
+  for (let page = 0; page < 5; page++) {
+    const q = new URLSearchParams({ userType: 'PARENTS', deviceType: 'WEB', sectionId: String(news.sectionId), page: String(page), size: '7', sort: 'posted,desc' });
+    const f = await api(t.idToken, 'POST', `/sectionMain/more?${q}`);
+    const got: any[] = f.body?.contents ?? [];
+    items.push(...got.filter((x) => x?.currentId && Number(x.posted) <= Date.now()));
+    if (got.length < 7 || got.some((x) => Number(x.posted) < cutoff)) break;
+  }
+  const rows = items.filter((x) => Number(x.posted) >= cutoff).map((x) => toNotice(x, gid));
+  if (!rows.length) return { ok: true, fetched: 0, fresh: 0, sent: 0 };
+  const { data: old } = await d.from('school_notices').select('id').in('id', rows.map((r) => r.id));
+  const oldIds = new Set((old ?? []).map((o: any) => o.id));
+  const fresh = rows.filter((r) => !oldIds.has(r.id));
+  const { error } = await d.from('school_notices').upsert(rows);
+  if (error) return { ok: false, why: 'save', detail: error.message };
+  let sent = 0;
+  // 처음 가져올 때는 지난 글을 한꺼번에 알리지 않아요
+  if (fresh.length && (had ?? 0) > 0 && await claim(d, `school-${day}`)) {
+    const { data: mem } = await d.from('group_members').select('user_id').eq('group_id', gid);
+    const ids = (mem ?? []).map((m: any) => m.user_id);
+    const { data: offs } = await d.from('profiles').select('id').in('id', ids).eq('school_alert', false);
+    const off = new Set((offs ?? []).map((o: any) => o.id));
+    const shown = fresh.slice(0, 4).map((r) => `• ${r.title || r.kind}`);
+    if (fresh.length > 4) shown.push(`외 ${fresh.length - 4}개`);
+    sent = await pushTo(d, ids.filter((i: string) => !off.has(i)), { title: `🏫 새 학교 알림 ${fresh.length}개`, body: shown.join('\n'), url: './?school=1', tag: `school-${day}` });
+  }
+  // 오래된 글(90일 지남)은 정리해요
+  await d.from('school_notices').delete().eq('group_id', gid).lt('posted', new Date(Date.now() - 90 * 86400000).toISOString());
+  return { ok: true, fetched: rows.length, fresh: fresh.length, first: (had ?? 0) === 0, sent };
+}
+
 Deno.serve(async (req) => {
   const secret = Deno.env.get('CRON_SECRET');
   if (!secret || req.headers.get('x-cron-secret') !== secret) return json({ error: 'forbidden' }, 403);
   const body = await req.json().catch(() => ({}));
   try {
     if (body.type === 'test') return json(await test());
+    if (body.type === 'daily') return json(await daily());
     return json({ error: 'unknown type' }, 400);
   } catch (e) {
     return json({ ok: false, error: String((e as Error)?.name || 'Error') });
