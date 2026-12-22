@@ -155,11 +155,13 @@ async function copyFiles(d: any, idToken: string, gid: string, noticeId: string,
     }
     if (!r) { out.push({ name, size, err: 'fetch' }); continue; }
     const type = String(f.fileContentType || r.headers.get('content-type') || 'application/octet-stream').split(';')[0];
-    const buf = new Uint8Array(await r.arrayBuffer());
+    let buf: Uint8Array | null = new Uint8Array(await r.arrayBuffer());
     if (buf.byteLength > 20 * 1024 * 1024) { out.push({ name, size: buf.byteLength, err: 'big' }); continue; }
     const path = `${gid}/${noticeId}/${i}.${extOf(name, type)}`;
+    const len = buf.byteLength;
     const { error } = await d.storage.from('school-files').upload(path, buf, { contentType: type, upsert: true });
-    out.push(error ? { name, size: buf.byteLength, err: 'save' } : { name, size: buf.byteLength, type, path });
+    buf = null;
+    out.push(error ? { name, size: len, err: 'save' } : { name, size: len, type, path });
   }
   return out;
 }
@@ -219,11 +221,13 @@ async function daily() {
   const fresh = rows.filter((r) => !oldIds.has(r.id));
   const { error } = await d.from('school_notices').upsert(rows);
   if (error) return { ok: false, why: 'save', detail: error.message };
-  // 첨부 파일: 새 글과 아직 확인 안 한 글(한 번에 25개까지)
+  // 첨부 파일: 새 글과 아직 확인 안 한 글(한 번에 8개, 25초까지)
   const byId = new Map(items.map((x) => [String(x.currentId), x]));
-  const { data: need } = await d.from('school_notices').select('id').eq('group_id', gid).is('files', null).order('posted', { ascending: false }).limit(25);
-  let filesSaved = 0;
+  const { data: need } = await d.from('school_notices').select('id').eq('group_id', gid).is('files', null).order('posted', { ascending: false }).limit(8);
+  let filesSaved = 0; const t0 = Date.now(); let filesChecked = 0;
   for (const n of need ?? []) {
+    if (Date.now() - t0 > 25000) break;   // 서버 함수 한도를 넘지 않게 나머지는 다음 번에
+    filesChecked++;
     let list = filesOf(byId.get(n.id));
     if (!list.length) { const det = await api(t.idToken, 'GET', `/posts/${n.id}`); if (det.status === 200) list = filesOf(det.body); }
     const saved = list.length ? await copyFiles(d, t.idToken, gid, n.id, list) : [];
@@ -247,7 +251,7 @@ async function daily() {
   const paths = (olds ?? []).flatMap((o: any) => (o.files || []).map((f: any) => f.path).filter(Boolean));
   if (paths.length) await d.storage.from('school-files').remove(paths);
   if ((olds ?? []).length) await d.from('school_notices').delete().in('id', olds!.map((o: any) => o.id));
-  return { ok: true, fetched: rows.length, fresh: fresh.length, first: (had ?? 0) === 0, sent, filesChecked: (need ?? []).length, filesSaved };
+  return { ok: true, fetched: rows.length, fresh: fresh.length, first: (had ?? 0) === 0, sent, filesChecked, filesLeft: (need ?? []).length - filesChecked, filesSaved };
 }
 
 Deno.serve(async (req) => {
