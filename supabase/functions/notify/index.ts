@@ -1,7 +1,8 @@
 // 우리 가족 앱: 폰 알림 보내기 (Supabase Edge Function 'notify')
 // - { type: 'study' }            → 같은 그룹 멤버들에게 "OO님이 공부를 시작했어요" (한 사람당 30분에 한 번)
 // - { type: 'cheer', cheer_id }  → 응원을 받은 사람에게 "OO님이 👏 응원을 보냈어요" + 한마디
-// - { type: 'chat', message_id } → 그룹 채팅 새 메시지. 그룹별로 30분에 한 번, 밤 10시~아침 8시 제외 (대상은 SQL이 고름)
+// - { type: 'chat', message_id } → 그룹 채팅 새 메시지. 3분 안에 이어진 메시지는 소리 없이, 밤 11시~아침 6시 제외 (대상은 SQL이 고름)
+// 알림함: 일정·축구·아침 요약·예배·응원 알림은 notice_inbox에도 남기고, 폰 앱 아이콘에 안 읽은 수를 보여 줘요
 // - { type: 'reminder' }         → 매시 정각 예약 작업이 부름. 그 시각으로 설정했고 오늘 아직 공부 안 한 사람에게 저녁 알림 (+ 가족 일정 알림)
 // - { type: 'calendar' }         → 10분마다 예약 작업이 부름. 가족 일정 1시간 전 알림, 축구 전날 밤 9시, 아침 7시 요약, 가정 예배 알림
 // - { type: 'cal_test' }         → 로그인한 사람 자신에게만 시험 알림 한 번
@@ -124,7 +125,7 @@ Deno.serve(async (req) => {
   }
 
   if (!targets.length && !quietTargets.length) return json({ sent: 0 });
-  const loudSent = targets.length ? await pushTo(db, targets, payload) : 0;
+  const loudSent = targets.length ? await pushTo(db, targets, payload, body.type === 'cheer') : 0;
   const quietSent = quietTargets.length ? await pushTo(db, quietTargets, { ...payload, silent: '1' }) : 0;
   return json({ sent: loudSent + quietSent });
 });
@@ -152,12 +153,23 @@ async function cleanupPhotos(db: any) {
 
 // 사람들의 알림 켠 기기 모두에 보내기
 // deno-lint-ignore no-explicit-any
-async function pushTo(db: any, userIds: string[], payload: Record<string, string>): Promise<number> {
-  const { data: subs } = await db.from('push_subscriptions').select('endpoint, p256dh, auth').in('user_id', userIds);
-  let sent = 0;
-  await Promise.all((subs ?? []).map(async (s: { endpoint: string; p256dh: string; auth: string }) => {
+// inbox가 true면 알림함에도 남기고(기기가 없어도), 폰 아이콘에 안 읽은 수(badge)를 함께 보내요
+async function pushTo(db: any, userIds: string[], payload: Record<string, string>, inbox = false): Promise<number> {
+  const ids = [...new Set(userIds)];
+  const badge = new Map<string, number>();
+  if (inbox && ids.length) {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 3600 });
+      await db.from('notice_inbox').insert(ids.map((u) => ({ user_id: u, kind: String(payload.tag || '').split('-')[0] || null, title: payload.title, body: payload.body || null, url: payload.url || null })));
+      const { data: un } = await db.from('notice_inbox').select('user_id').in('user_id', ids).is('read_at', null);
+      for (const r of (un ?? []) as { user_id: string }[]) badge.set(r.user_id, (badge.get(r.user_id) || 0) + 1);
+    } catch (_e) { /* 알림함이 없어도 폰 알림은 보내요 */ }
+  }
+  const { data: subs } = await db.from('push_subscriptions').select('endpoint, p256dh, auth, user_id').in('user_id', ids);
+  let sent = 0;
+  await Promise.all((subs ?? []).map(async (s: { endpoint: string; p256dh: string; auth: string; user_id: string }) => {
+    try {
+      const p = badge.has(s.user_id) ? { ...payload, badge: String(badge.get(s.user_id)) } : payload;
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(p), { TTL: 3600 });
       sent++;
     } catch (e) {
       // 폰에서 알림을 끄거나 앱을 지운 경우: 구독 정보 정리
@@ -181,7 +193,7 @@ const givenName = (n: string) => { const t = String(n || '').trim(); return /^[�
 const clip = (t: string, n: number) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const wearOf = (note: string | null) => { const l = (note || '').split('\n').find((x) => x.includes('👕')); return l ? l.replace(/^.*?👕\s*/, '').replace(/^복장\s*:\s*/, '').trim() : ''; };
 
-type Member = { id: string; name: string; alert: boolean; brief: boolean };
+type Member = { id: string; name: string; alert: boolean; brief: boolean; unassigned: boolean };
 type Ev = { id: string; group_id: string; title: string; starts_at: string; ends_at: string | null; all_day: boolean; place: string | null; note: string | null; who: string[] | null; kind: string; source: string };
 
 export function whoOf(ev: Ev, members: Member[]): string[] {
@@ -197,7 +209,7 @@ async function membersOf(db: any, cache: Map<string, Member[]>, gid: string): Pr
   const ids = (gm ?? []).map((r: { user_id: string }) => r.user_id);
   const { data: profs } = ids.length ? await db.from('profiles').select('*').in('id', ids) : { data: [] };
   const byId = new Map((profs ?? []).map((p: Record<string, unknown>) => [p.id as string, p]));
-  const list = ids.map((id: string) => { const p = (byId.get(id) ?? {}) as Record<string, unknown>; return { id, name: String(p.display_name || ''), alert: p.cal_alert !== false, brief: p.cal_brief !== false }; });
+  const list = ids.map((id: string) => { const p = (byId.get(id) ?? {}) as Record<string, unknown>; return { id, name: String(p.display_name || ''), alert: p.cal_alert !== false, brief: p.cal_brief !== false, unassigned: p.cal_unassigned === true }; });
   cache.set(gid, list);
   return list;
 }
@@ -219,14 +231,15 @@ export async function calendarWork(db: any, nowMs = Date.now()) {
   await db.from('family_alert_log').delete().lt('sent_at', new Date(nowMs - 3 * 86400 * 1000).toISOString());
 
   // 1) 1시간 안에 시작하는 일정 → 그 일정의 사람에게 (밤 11시~아침 6시는 보내지 않음)
+  //    사람이 없는 축구 일정은 가족 모두에게, 사람이 없는 다른 일정은 '이름 없는 일정도 받기'를 켠 사람에게
   if (hour >= 6 && hour < 23) {
     const { data: soon } = await db.from('family_events').select(EV_COLS).eq('deleted', false).eq('all_day', false)
       .gt('starts_at', new Date(nowMs).toISOString()).lte('starts_at', new Date(nowMs + HOUR).toISOString());
     for (const ev of (soon ?? []) as Ev[]) {
       const members = await membersOf(db, cache, ev.group_id);
       const who = whoOf(ev, members);
-      const targets = members.filter((m) => who.includes(m.id) && m.alert).map((m) => m.id);
-      if (!targets.length) continue;   // 사람이 없는 '가족 모두' 일정은 아침 요약에만
+      const targets = members.filter((m) => m.alert && (who.length ? who.includes(m.id) : ev.kind === 'soccer' || m.unassigned)).map((m) => m.id);
+      if (!targets.length) continue;
       if (!(await claim(db, `ev:${ev.id}:${ev.starts_at}`))) continue;
       const mins = Math.max(1, Math.round((Date.parse(ev.starts_at) - nowMs) / 60000));
       const names = members.filter((m) => who.includes(m.id)).map((m) => givenName(m.name)).filter(Boolean).join('·');
@@ -235,7 +248,7 @@ export async function calendarWork(db: any, nowMs = Date.now()) {
         title: `⏰ ${kstHm(ev.starts_at)} ${ev.kind === 'soccer' ? '⚽ ' : ''}${clip(ev.title, 40)}`,
         body: [`${mins}분 뒤에 시작해요`, names, ev.place ? `📍 ${clip(ev.place, 40)}` : ''].filter(Boolean).join(' · '),
         url: './?tab=cal', tag: `ev-${ev.id}`,
-      });
+      }, true);
     }
   }
 
@@ -256,7 +269,7 @@ export async function calendarWork(db: any, nowMs = Date.now()) {
         title: `⚽ 내일 ${ev.all_day ? '' : kstHm(ev.starts_at) + ' '}${clip(ev.title.replace(/^\[온새미로\]\s*/, ''), 30)}`,
         body: [wear ? `👕 ${clip(wear, 60)}` : '', ev.place ? `📍 ${clip(ev.place, 40)}` : ''].filter(Boolean).join(' · ') || '내일 축구가 있어요. 준비물을 챙겨 주세요.',
         url: './?tab=cal', tag: `kit-${day}`,
-      });
+      }, true);
     }
   }
 
@@ -281,7 +294,7 @@ export async function calendarWork(db: any, nowMs = Date.now()) {
       const shown = evs.slice(0, 5).map(line);
       if (evs.length > 5) shown.push(`외 ${evs.length - 5}개`);
       out.brief++;
-      out.sent += await pushTo(db, targets, { title: `📅 오늘 가족 일정 ${evs.length}개`, body: shown.join('\n'), url: './?tab=cal', tag: `brief-${day}` });
+      out.sent += await pushTo(db, targets, { title: `📅 오늘 가족 일정 ${evs.length}개`, body: shown.join('\n'), url: './?tab=cal', tag: `brief-${day}` }, true);
     }
   }
   // 4) 주 1회 가정 예배: 정한 요일·시각 5~15분 전에 가족 모두에게 (10분마다 도는 작업 중 한 번)
@@ -303,7 +316,7 @@ export async function calendarWork(db: any, nowMs = Date.now()) {
       title: '🙏 곧 가정 예배 시간이에요',
       body: `오늘 ${hm}에 함께 모여요${count ? ` · 기도 제목 ${count}개` : ''}`,
       url: './?qt=worship', tag: `worship-${day}`,
-    });
+    }, true);
   }
   return out;
 }

@@ -656,6 +656,14 @@ span.gg-dan { color: var(--muted); cursor: default; }
 .fx-burst.dark { left: 25%; background: radial-gradient(#fff, rgba(122,92,255,.85) 50%, transparent 70%); animation-delay: .48s; }
 /* 도감·기술 카드 */
 .dex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ib-btn { position: relative; }
+.ib-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #E24B4A; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.ib-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ib-row { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
+.ib-row.new { border-color: var(--accent); }
+.ib-t { font-weight: 600; font-size: 14px; } .ib-b { font-size: 13px; color: var(--muted); white-space: pre-line; } .ib-at { font-size: 11px; }
+.ib-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #E24B4A; margin-right: 6px; vertical-align: 2px; }
+.push-nudge { gap: 8px; border-color: #EF9F27; background: rgba(250,199,117,.12); }
 .gm-levelup { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; background: rgba(127,119,221,.12); border: 1px solid rgba(127,119,221,.35); border-radius: 14px; padding: 10px 12px; font-size: 14px; color: inherit; }
 .wb-card { max-height: 86vh; overflow-y: auto; gap: 10px; }
 .wb-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -1043,6 +1051,7 @@ const fmtBig = (sec) => (sec < 36000 ? fmtHM(sec) : `${Math.floor(sec / 3600).to
 const fmtHours = (h) => (Number.isInteger(h) ? h.toLocaleString('ko-KR') : h.toFixed(1));
 
 const ICON = {
+  bell: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
   search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   repeat: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>',
   play: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>',
@@ -1143,7 +1152,7 @@ class SupaStore {
     // select('*'): 아직 실행하지 않은 SQL 파일이 있어 없는 열이 있어도 실패하지 않게
     const { data, error } = await this.db.from('profiles').select('*').eq('id', this.uid).maybeSingle();
     if (error || !data) return { name: fallback, wakeLock: true, startedOn: null, notifyStudy: true, status: '' };
-    return { name: data.display_name || fallback, wakeLock: data.wake_lock !== false, startedOn: data.started_on || null, notifyStudy: data.notify_study !== false, status: data.status_message || '', remindHour: 'remind_hour' in data ? data.remind_hour : undefined, chatNotify: 'chat_notify' in data ? data.chat_notify : undefined, calAlert: 'cal_alert' in data ? data.cal_alert !== false : undefined, calBrief: 'cal_brief' in data ? data.cal_brief !== false : undefined, schoolAlert: 'school_alert' in data ? data.school_alert !== false : undefined };
+    return { name: data.display_name || fallback, wakeLock: data.wake_lock !== false, startedOn: data.started_on || null, notifyStudy: data.notify_study !== false, status: data.status_message || '', remindHour: 'remind_hour' in data ? data.remind_hour : undefined, chatNotify: 'chat_notify' in data ? data.chat_notify : undefined, calAlert: 'cal_alert' in data ? data.cal_alert !== false : undefined, calBrief: 'cal_brief' in data ? data.cal_brief !== false : undefined, schoolAlert: 'school_alert' in data ? data.school_alert !== false : undefined, calUnassigned: 'cal_unassigned' in data ? data.cal_unassigned === true : undefined };
   }
   async saveProfile(p) {
     const row = { id: this.uid };
@@ -1157,6 +1166,7 @@ class SupaStore {
     if ('calAlert' in p) row.cal_alert = p.calAlert;
     if ('calBrief' in p) row.cal_brief = p.calBrief;
     if ('schoolAlert' in p) row.school_alert = p.schoolAlert;
+    if ('calUnassigned' in p) row.cal_unassigned = p.calUnassigned;
     const { error } = await this.db.from('profiles').upsert(row);
     if (error) throw error;
   }
@@ -1195,6 +1205,8 @@ class SupaStore {
   async calSeriesUpdate(id, ev) { const { data, error } = await this.db.rpc('cal_series_update', { p_id: id, p_title: ev.title, p_start: ev.start, p_end: ev.end, p_all_day: ev.allDay, p_place: ev.place, p_note: ev.note, p_who: ev.who }); if (error) throw error; return data; }
   async calSeriesDelete(id) { const { data, error } = await this.db.rpc('cal_series_delete', { p_id: id }); if (error) throw error; return data; }
   async calAlertStatus() { const { data, error } = await this.db.rpc('cal_alert_status'); if (error) throw error; return data; }
+  async inboxList() { const { data, error } = await this.db.rpc('inbox_list', { p_limit: 30 }); if (error) throw error; return data; }
+  async inboxReadAll() { const { error } = await this.db.rpc('inbox_read_all'); if (error) throw error; }
   async qtInfo(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'info' } }); if (error) throw error; return data; }
   async qtContent(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'content' } }); if (error) throw error; return data; }
   async qtNoteGet(gid, day) { const { data, error } = await this.db.rpc('qt_note_get', { p_group: gid, p_day: day }); if (error) throw error; return data; }
@@ -1678,7 +1690,7 @@ async function afterAuth() {
     if (LS.get('openTab', null)) { S.tab = LS.get('openTab', 'home'); LS.del('openTab'); }
     if (LS.get('openWorship', false)) { LS.del('openWorship'); S.tab = 'home'; setTimeout(() => qtOpen(null, 'worship'), 300); }
     if (LS.get('openSchool', false)) { LS.del('openSchool'); S.tab = 'home'; setTimeout(() => { S.school = S.school || {}; S.schoolSheet = { id: null }; loadSchool(); render(); }, 300); }
-    loadCheers(); checkPush();
+    loadCheers(); checkPush(); loadInbox();
     loadGroups();
   } else loadCalHome();
   if (S.goals.length) initMilestones();
@@ -1737,7 +1749,7 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible') return;
   tick();
   if (S.screen === 'app' && (S.tab === 'group' || S.tab === 'chat')) refreshBoard();
-  if (S.screen === 'app') loadCheers();
+  if (S.screen === 'app') { loadCheers(); loadInbox(); }
   if (S.screen === 'app' && Date.now() - ((S.calHome && S.calHome.at) || 0) > 60000) { loadCalHome(); if (S.tab === 'cal' && !S.calEdit) loadCal(true); }
   // 방장이 내 기록을 고쳤을 수 있으니, 1분 넘게 지나 돌아오면 기록을 다시 불러옴
   if (S.screen === 'app' && S.store && S.store.kind === 'supabase' && Date.now() - (S.loadedAt || 0) > 60000) {
@@ -3891,6 +3903,7 @@ function render() {
     if (S.memberAv && S.tab === 'group') html += viewMemberAvSheet();
     if (S.avClassSheet && S.tab === 'hero') html += viewClassPick(true);
     if (S.avGalleryOpen && S.tab === 'hero') html += viewGalleryAvSheet();
+    if (S.inboxOpen) html += viewInbox();
     if (S.wordBook && S.tab === 'hero' && !S.game) html += viewWordBook();
     if (S.artView && !(S.timer && (S.timerOpen || S.askStill))) html += viewArtModal();
     if (S.readDone) html += viewReadDone();
@@ -3996,11 +4009,12 @@ function viewHome() {
         <div class="eyebrow">${now.getMonth() + 1}월 ${now.getDate()}일 ${WEEKDAYS[now.getDay()]}요일</div>
         <h1 class="title">${S.profile.name && S.profile.name !== '나' ? `${esc(S.profile.name)}님, 오늘도 한 걸음` : '오늘도 영어 한 걸음'}</h1>
       </div>
-      <span style="display:flex;gap:6px;align-items:center;flex:none">${st > 0 ? `<span class="pill">${ICON.flame}<span>연속 ${st}일</span></span>` : ''}<button class="iconbtn" data-action="tab" data-tab="settings" aria-label="설정">${ICON.gear}</button></span>
+      <span style="display:flex;gap:6px;align-items:center;flex:none">${st > 0 ? `<span class="pill">${ICON.flame}<span>연속 ${st}일</span></span>` : ''}${S.store && S.store.inboxList ? `<button class="iconbtn ib-btn" data-action="inboxOpen" aria-label="알림${S.inbox && S.inbox.unread ? ` ${S.inbox.unread}개 안 읽음` : ''}">${ICON.bell}${S.inbox && S.inbox.unread ? `<span class="ib-badge">${S.inbox.unread > 99 ? '99+' : S.inbox.unread}</span>` : ''}</button>` : ''}<button class="iconbtn" data-action="tab" data-tab="settings" aria-label="설정">${ICON.gear}</button></span>
     </div>
     ${S.profile.status ? `<button class="bubble big" data-action="statusEdit" aria-label="상태 메시지 바꾸기">${esc(S.profile.status)}</button>` : ''}
 
     ${cel}
+    ${viewPushNudge()}
     ${viewCheersIn()}
     <div class="card today-card">
       <div class="tc-row">
@@ -5874,7 +5888,11 @@ async function checkPush() {
   if (Notification.permission === 'denied') { S.push = 'denied'; return; }
   try {
     const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
+    let sub = await reg.pushManager.getSubscription();
+    // 알림을 이미 허락했는데 등록이 없어졌으면(폰 업데이트, 앱 다시 설치 등) 저절로 다시 등록
+    if (!sub && Notification.permission === 'granted' && !LS.get('pushOffByMe', false)) {
+      try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(CONFIG.VAPID_PUBLIC_KEY) }); } catch (e) { sub = null; }
+    }
     S.push = sub ? 'on' : 'off';
     if (sub) S.store.savePushSub(sub).catch(() => {});   // 다른 계정으로 바뀌었을 수 있어 다시 등록
   } catch (e) { S.push = 'off'; }
@@ -5889,6 +5907,7 @@ async function pushOn() {
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(CONFIG.VAPID_PUBLIC_KEY) });
     await S.store.savePushSub(sub);
+    LS.del('pushOffByMe');
     S.push = 'on'; toast('이 기기에서 알림을 받을게요.');
   } catch (e) { S.push = 'off'; toast('알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.'); }
   render();
@@ -5900,7 +5919,47 @@ async function pushOff() {
     const sub = await reg.pushManager.getSubscription();
     if (sub) { await S.store.deletePushSub(sub.endpoint).catch(() => {}); await sub.unsubscribe(); }
   } catch (e) {}
+  LS.set('pushOffByMe', true);
   S.push = 'off'; render(); toast('이 기기 알림을 껐어요.');
+}
+/* ----- 알림함: 받은 알림 목록과 안 읽은 수 (앱 아이콘 숫자도 맞춰요) ----- */
+function setAppBadge(n) { try { if (n > 0 && navigator.setAppBadge) navigator.setAppBadge(n).catch(() => {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch (e) {} }
+async function loadInbox() {
+  if (!S.store || !S.store.inboxList) return;
+  try { const d = await S.store.inboxList(); S.inbox = { list: (d && d.list) || [], unread: (d && d.unread) || 0, at: Date.now() }; setAppBadge(S.inbox.unread); }
+  catch (e) { return; }
+  if (S.screen === 'app' && !typing()) render();
+}
+async function inboxOpen() {
+  S.inboxOpen = true; render();
+  await loadInbox();
+  if (S.inbox && S.inbox.unread && S.store.inboxReadAll) {
+    S.inbox.readAt = Date.now();
+    try { await S.store.inboxReadAll(); S.inbox.unread = 0; setAppBadge(0); } catch (e) {}
+  }
+}
+function inboxWhen(iso) { const d = new Date(iso); const m = Math.round((Date.now() - d) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+function viewInbox() {
+  const I = S.inbox || { list: [] }; const fresh = I.readAt || Date.now();
+  const rows = I.list.map((n) => `<li><button type="button" class="ib-row${n.read ? '' : ' new'}" data-action="inboxGo" data-url="${esc(n.url || '')}">
+      <span class="ib-t">${n.read ? '' : '<i class="ib-dot" aria-label="새 알림"></i>'}${esc(n.title)}</span>
+      ${n.body ? `<span class="ib-b">${esc(n.body)}</span>` : ''}
+      <span class="eyebrow ib-at">${esc(inboxWhen(n.at))}</span></button></li>`).join('');
+  return `<div class="modal cal-modal" role="dialog" aria-modal="true" aria-labelledby="ibTitle" data-action="inboxClose"><div class="modal-card cal-sheet" data-stop="1">
+    <div class="cal-sheet-head"><h2 id="ibTitle">🔔 알림</h2><button type="button" class="cal-sheet-x" data-action="inboxClose" aria-label="닫기">${ICON.close}</button></div>
+    <div class="cal-sheet-body">${I.list.length ? `<ul class="ib-list">${rows}</ul><p class="eyebrow" style="font-size:12px;margin-top:10px">일정·축구·아침 요약·예배·학교·응원 알림을 30일 동안 모아 둬요. 채팅은 채팅 탭에서 봐요.</p>` : `<div class="eyebrow">${S.inbox ? '아직 받은 알림이 없어요.' : '불러오는 중이에요…'}</div>`}</div>
+  </div></div>`;
+}
+// 홈: 이 기기에서 알림을 못 받고 있으면 알려 줘요 (한 번 닫으면 7일 동안 안 보여요)
+function viewPushNudge() {
+  if (!S.push || S.push === 'on' || S.push === 'busy' || S.push === 'unknown') return '';
+  if (Date.now() - LS.get('pushNudgeAt', 0) < 7 * 86400000) return '';
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  let msg, btn = '';
+  if (S.push === 'unsupported') { if (!ios) return ''; msg = '알림을 받으려면 Safari에서 공유 › 홈 화면에 추가한 뒤, 홈 화면 아이콘으로 열어 주세요.'; }
+  else if (S.push === 'denied') msg = '이 기기는 알림이 막혀 있어요. 폰 설정에서 이 앱의 알림을 허용해 주세요.';
+  else { msg = '이 기기는 알림이 꺼져 있어서 일정·학교 알림을 못 받아요.'; btn = '<button class="btn small primary" data-action="pushNudgeOn">알림 켜기</button>'; }
+  return `<div class="card push-nudge"><div class="row" style="gap:8px;align-items:flex-start">${ICON.bell}<span style="flex:1;font-size:14px">${msg}</span><button class="iconbtn" style="width:28px;height:28px" data-action="pushNudgeClose" aria-label="닫기">${ICON.close}</button></div>${btn}</div>`;
 }
 // 일정 알림이 서버에서 제때 확인되는지 (10분마다면 정상, 1시간마다면 늦을 수 있음)
 function viewAlertStatus() {
@@ -5922,8 +5981,10 @@ function viewNotifyCard() {
   else ctl = `<label class="switch" for="pushInput"><span><span style="font-weight:600;display:block">이 기기로 알림 받기</span><span class="eyebrow">가족 일정, 응원, 그룹 멤버의 공부 시작을 알려줘요</span></span>
       <input type="checkbox" id="pushInput" ${st === 'on' ? 'checked' : ''} ${st === 'busy' || st === 'unknown' ? 'disabled' : ''}></label>`;
   const calOff = S.profile.calAlert === undefined;
-  const cal = `<label class="switch" for="calAlertInput"><span><span style="font-weight:600;display:block">가족 일정 알림</span><span class="eyebrow">내 일정 1시간 전, 축구 전날 밤 9시에 시간·장소·복장을 알려줘요. 사람을 안 고른 '가족 모두' 일정은 아침 요약에만 나와요</span></span>
+  const cal = `<label class="switch" for="calAlertInput"><span><span style="font-weight:600;display:block">가족 일정 알림</span><span class="eyebrow">내 일정과 축구 1시간 전, 축구 전날 밤 9시에 시간·장소·복장을 알려줘요</span></span>
       <input type="checkbox" id="calAlertInput" ${S.profile.calAlert !== false ? 'checked' : ''} ${calOff ? 'disabled' : ''}></label>
+    ${S.profile.calUnassigned !== undefined ? `<label class="switch" for="calUnassignedInput"><span><span style="font-weight:600;display:block">이름 없는 일정도 1시간 전에 받기</span><span class="eyebrow">제목에 가족 이름이 없고 사람도 안 고른 일정(예: 회의, 특강)도 1시간 전에 알려줘요</span></span>
+      <input type="checkbox" id="calUnassignedInput" ${S.profile.calUnassigned ? 'checked' : ''} ${calOff ? 'disabled' : ''}></label>` : ''}
     <label class="switch" for="calBriefInput"><span><span style="font-weight:600;display:block">아침 7시 오늘 일정 요약</span><span class="eyebrow">오늘 가족 일정이 있는 날만 한 번 보내요</span></span>
       <input type="checkbox" id="calBriefInput" ${S.profile.calBrief !== false ? 'checked' : ''} ${calOff ? 'disabled' : ''}></label>
     ${S.profile.schoolAlert !== undefined ? `<label class="switch" for="schoolAlertInput"><span><span style="font-weight:600;display:block">새 학교 알림</span><span class="eyebrow">하이클래스에 새 가정통신문·공지가 올라오면 30분 안에 알려줘요 (밤 11시~아침 7시는 쉬어요)</span></span>
@@ -6715,6 +6776,15 @@ document.addEventListener('click', async (e) => {
     case 'gmStart': gmStart(); break;
     case 'gmAgain': { const md = S.game && S.game.mode; S.game = null; gmStart(md); break; }
     case 'gmLevel': LS.set(gmLevelKey(), el.dataset.lv); render(); break;
+    case 'inboxOpen': inboxOpen(); break;
+    case 'inboxClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.inboxOpen = false; render(); break;
+    case 'inboxGo': { S.inboxOpen = false; const u = el.dataset.url || ''; const q = new URLSearchParams(u.replace(/^\.\/?\??/, ''));
+      if (q.get('school')) { S.tab = 'home'; S.schoolSheet = { id: null }; LS.set('schoolSeen', Date.now()); }
+      else if (q.get('tab')) S.tab = q.get('tab');
+      else if (q.get('qt')) { S.tab = 'home'; }
+      render(); break; }
+    case 'pushNudgeOn': pushOn(); break;
+    case 'pushNudgeClose': LS.set('pushNudgeAt', Date.now()); render(); break;
     case 'gmLevelUp': { LS.set(gmLevelKey(), el.dataset.lv); const lvko = (GM_LEVELS.find((x) => x[0] === el.dataset.lv) || [])[1]; toast(`${lvko} 단계로 바꿨어요. 다음 판부터 적용돼요`); render(); break; }
     case 'wordBookOpen': S.wordBook = { lv: S.wordBook ? S.wordBook.lv : 1 }; render(); gmWords().then(() => loadWordStats(true)).then(() => { if (S.wordBook) render(); }); break;
     case 'wordBookLv': S.wordBook = { ...(S.wordBook || {}), lv: Number(el.dataset.lv) }; render(); break;
@@ -6954,6 +7024,12 @@ document.addEventListener('change', async (e) => {
     const v = e.target.checked; S.profile.schoolAlert = v;
     try { await S.store.saveProfile({ schoolAlert: v }); toast(v ? '새 학교 알림이 오면 알려드릴게요.' + (S.push !== 'on' ? ' 위의 "이 기기로 알림 받기"도 켜 주세요.' : '') : '학교 알림 푸시를 껐어요. 홈 카드에서는 계속 볼 수 있어요.'); }
     catch (err) { S.profile.schoolAlert = !v; render(); toast('설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.'); }
+    return;
+  }
+  if (e.target.id === 'calUnassignedInput') {
+    const v = e.target.checked; S.profile.calUnassigned = v;
+    try { await S.store.saveProfile({ calUnassigned: v }); toast(v ? '이름 없는 일정도 1시간 전에 알려드릴게요.' : '이름 없는 일정은 아침 요약에만 나와요.'); }
+    catch (err) { S.profile.calUnassigned = !v; render(); toast('설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.'); }
     return;
   }
   if (e.target.id === 'calAlertInput' || e.target.id === 'calBriefInput') {

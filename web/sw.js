@@ -50,6 +50,9 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: e.data ? e.data.text() : '우리 가족' }; }
+  // 안 읽은 알림 수를 앱 아이콘에 보여 줘요(아이폰은 홈 화면 앱, 안드로이드는 설치한 앱에서)
+  const n = Number(d.badge);
+  if (d.badge != null && Number.isFinite(n) && self.navigator && self.navigator.setAppBadge) { try { self.navigator.setAppBadge(n).catch(() => {}); } catch (err) {} }
   e.waitUntil(self.registration.showNotification(d.title || '우리 가족', {
     body: d.body || '',
     icon: './icon-192.png',

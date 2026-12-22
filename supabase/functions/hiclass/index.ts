@@ -180,14 +180,24 @@ async function copyFiles(d: any, idToken: string, gid: string, noticeId: string,
   return out;
 }
 
+// 학교 알림은 알림함(notice_inbox)에도 남기고, 폰 아이콘에 안 읽은 수(badge)를 함께 보내요
 async function pushTo(d: any, userIds: string[], payload: Record<string, string>): Promise<number> {
+  const ids = [...new Set(userIds)];
+  if (!ids.length) return 0;
+  const badge = new Map<string, number>();
+  try {
+    await d.from('notice_inbox').insert(ids.map((u) => ({ user_id: u, kind: 'school', title: payload.title, body: payload.body || null, url: payload.url || null })));
+    const { data: un } = await d.from('notice_inbox').select('user_id').in('user_id', ids).is('read_at', null);
+    for (const r of (un ?? []) as { user_id: string }[]) badge.set(r.user_id, (badge.get(r.user_id) || 0) + 1);
+  } catch (_e) { /* 알림함이 없어도 폰 알림은 보내요 */ }
   const pub = Deno.env.get('VAPID_PUBLIC_KEY'), priv = Deno.env.get('VAPID_PRIVATE_KEY');
-  if (!pub || !priv || !userIds.length) return 0;
+  if (!pub || !priv) return 0;
   webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'https://kmin1223.github.io/englishtracking/', pub, priv);
-  const { data: subs } = await d.from('push_subscriptions').select('endpoint, p256dh, auth').in('user_id', userIds);
+  const { data: subs } = await d.from('push_subscriptions').select('endpoint, p256dh, auth, user_id').in('user_id', ids);
   let n = 0;
   for (const s of subs ?? []) {
-    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload), { TTL: 6 * 3600 }); n++; }
+    const p = badge.has(s.user_id) ? { ...payload, badge: String(badge.get(s.user_id)) } : payload;
+    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(p), { TTL: 6 * 3600 }); n++; }
     catch (e) { const code = (e as { statusCode?: number })?.statusCode; if (code === 404 || code === 410) await d.from('push_subscriptions').delete().eq('endpoint', s.endpoint); }
   }
   return n;
