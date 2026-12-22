@@ -656,6 +656,19 @@ span.gg-dan { color: var(--muted); cursor: default; }
 .fx-burst.dark { left: 25%; background: radial-gradient(#fff, rgba(122,92,255,.85) 50%, transparent 70%); animation-delay: .48s; }
 /* 도감·기술 카드 */
 .dex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gm-levelup { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; background: rgba(127,119,221,.12); border: 1px solid rgba(127,119,221,.35); border-radius: 14px; padding: 10px 12px; font-size: 14px; color: inherit; }
+.wb-card { max-height: 86vh; overflow-y: auto; gap: 10px; }
+.wb-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+@media (min-width: 600px) { .wb-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.wb-word { position: relative; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 12px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; }
+.wb-word .e { font-size: 22px; } .wb-word .en { font-weight: 700; font-size: 13px; } .wb-word .ko { font-size: 11px; color: var(--muted); }
+.wb-word.known { background: rgba(93,202,165,.16); border-color: #5DCAA5; }
+.wb-word.weak { border-color: #EF9F27; }
+.wb-word.new { opacity: .55; }
+.wb-word .ck { position: absolute; top: 3px; right: 6px; font-size: 11px; color: #1D9E75; font-weight: 800; }
+.wb-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 12px; }
+.wb-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--line); margin-right: 3px; vertical-align: -1px; }
+.wb-dot.known { background: rgba(93,202,165,.5); border-color: #5DCAA5; } .wb-dot.weak { border-color: #EF9F27; } .wb-dot.new { opacity: .55; }
 @media (min-width: 700px) { .dex-grid { grid-template-columns: repeat(6, 1fr); } }
 .dex-cell { position: relative; border: 0; border-radius: 12px; background: #0f2547; aspect-ratio: 3 / 3.6; padding: 0; overflow: hidden; cursor: pointer; }
 .dex-cell img { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -1105,7 +1118,8 @@ class LocalStore {
   async avatarBuy(item) { return localAvatar('buy', { item }); }
   async avatarEquip(slot, item) { return localAvatar('equip', { slot, item }); }
   async gameStart(level) { return localAvatar('gstart', { level }); }
-  async gameFinish(id, first, total, won, missed = [], cleared = []) { return localAvatar('gfinish', { id, won, first, total, missed, cleared }); }
+  async gameFinish(id, first, total, won, missed = [], cleared = [], right = []) { return localAvatar('gfinish', { id, won, first, total, missed, cleared, right }); }
+  async wordList() { return Object.entries(LS.get('avWords', {})).map(([w, v]) => ({ w, r: v.r || 0, x: v.x || 0 })); }
   async starHistory() { return localAvatar('history'); }
   async puzzleGallery() {
     const pcs = LS.get('puzzle', []); const weeks = LS.get('pzWeeks', {});
@@ -1211,7 +1225,8 @@ class SupaStore {
   async avatarBuy(item) { return this.avRpc('avatar_buy', { p_item: item }); }
   async avatarEquip(slot, item) { return this.avRpc('avatar_equip', { p_slot: slot, p_item: item || null }); }
   async gameStart(level) { const { data, error } = await this.db.rpc('game_start', { p_level: level }); if (error) throw error; return data; }
-  async gameFinish(id, first, total, won, missed = [], cleared = []) { return this.avRpc('game_finish', { p_id: id, p_first_try: first, p_total: total, p_won: won, p_missed: missed, p_cleared: cleared }); }
+  async gameFinish(id, first, total, won, missed = [], cleared = [], right = []) { return this.avRpc('game_finish', { p_id: id, p_first_try: first, p_total: total, p_won: won, p_missed: missed, p_cleared: cleared, p_right: right }); }
+  async wordList() { const { data, error } = await this.db.rpc('avatar_word_list'); if (error) throw error; return data || []; }
   async starHistory() { const { data, error } = await this.db.rpc('avatar_star_history'); if (error) throw error; return data; }
   async puzzleGallery() { const { data, error } = await this.db.rpc('puzzle_gallery'); if (error) throw error; return data || []; }
   async groupAvatars(gid) {
@@ -2591,7 +2606,7 @@ function localAvatar(op, args = {}) {
     if (ticketsNow() < 1) throw new Error('no_ticket');
     if (games.filter((x) => x.d === todayKey && x.kind !== 'gugu').length >= 5) throw new Error('daily_game_limit');
     const monster = localPickMonster(games);
-    const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: todayKey, monster, at: Date.now() }); LS.set('avGames', games);
+    const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: todayKey, monster, at: Date.now(), level: args.level }); LS.set('avGames', games);
     return { id, tickets: ticketsNow(), monster, gamesToday: games.filter((x) => x.d === todayKey && x.kind !== 'gugu').length };
   }
   if (op === 'gfinish') {
@@ -2601,6 +2616,8 @@ function localAvatar(op, args = {}) {
       let rv = LS.get('avReview', []).filter((w) => !(args.cleared || []).includes(w) || (args.missed || []).includes(w));
       (args.missed || []).slice(0, 10).forEach((w) => { rv = [w, ...rv.filter((x) => x !== w)]; });
       LS.set('avReview', rv.slice(0, 30));
+      if (gm.kind !== 'gugu') { const wb = LS.get('avWords', {}); (args.right || []).forEach((w) => { wb[w] = { ...(wb[w] || {}), r: ((wb[w] || {}).r || 0) + 1 }; }); (args.missed || []).forEach((w) => { wb[w] = { ...(wb[w] || {}), x: ((wb[w] || {}).x || 0) + 1 }; }); LS.set('avWords', wb); }
+      gm.level = args.level || gm.level;
     }
     LS.set('avGames', games);
   }
@@ -2626,6 +2643,8 @@ function localAvatar(op, args = {}) {
     early: Object.values(allDays).filter((d) => d.early).length,
     monthsMet: Object.keys(months).filter((mk) => months[mk] >= goalFor(mk) * 3600).length,
     wins: games.filter((x) => x.won).length, perfectGames: games.filter((x) => x.perfect).length, level: lv,
+    hardWins: games.filter((x) => x.won && x.kind !== 'gugu' && (x.level === 'mid' || x.level === 'hard')).length,
+    wordsKnown: Object.values(LS.get('avWords', {})).filter((v) => (v.r || 0) >= 3 && (v.r || 0) > (v.x || 0)).length,
     dexCount: new Set(games.filter((x) => x.won && x.monster).map((x) => x.monster)).size, guguDan: guguDanCount(LS.get('guguFacts', {})),
   };
   const yk = ymd(addDays(new Date(), -1));
@@ -2724,6 +2743,8 @@ const BADGE_KINDS = [
   { id: 'piggy', key: 'piggy', tiers: [1, 10], emoji: '🐷', name: '별 저금통', unit: '번', title: (n) => (n === 1 ? '알뜰살뜰' : `저금통 별 ${n}번`), desc: '전날 남은 시간 덕분에 별을 더 받은 날' },
   { id: 'dex', key: 'dexCount', tiers: [3, 6, 12, 18], emoji: '📖', name: '몬스터 도감', unit: '종', title: (n) => (n === 18 ? '도감 완성' : `도감 ${n}종`), desc: '몬스터 도감에 등록한 몬스터 종류' },
   { id: 'gugu', key: 'guguDan', tiers: [1, 4, 8], emoji: '🔢', name: '구구단', unit: '단', title: (n) => (n === 8 ? '구구단 마스터' : n === 1 ? '첫 단 정복' : `구구단 ${n}개 단 정복`), desc: '모든 칸을 외운 단의 수' },
+  { id: 'brave', key: 'hardWins', tiers: [1, 10, 30, 100], emoji: '🧗', name: '도전 정신', unit: '판', title: (n) => (n === 1 ? '첫 도전 승리' : `높은 단계 승리 ${n}판`), desc: '몬스터 사냥 보통·어려움 단계에서 이긴 판' },
+  { id: 'words', key: 'wordsKnown', tiers: [10, 50, 100, 200, 300], emoji: '📒', name: '단어장', unit: '개', title: (n) => `단어 ${n}개 익힘`, desc: '처음에 3번 넘게 맞혀서 익힌 영어 단어' },
   { id: 'level', key: 'level', tiers: [10, 30, 50], emoji: '🛡️', name: '레벨', unit: '', title: (n) => `Lv. ${n} 달성`, desc: '아바타 레벨' },
 ];
 const badgeVal = (k, st) => (k.key === 'hours' ? Math.floor((st.totalSec || 0) / 3600) : st[k.key] || 0);
@@ -3028,6 +3049,21 @@ const skillList = (a) => (SKILLS[(a && a.cls) || 'knight'] || SKILLS.knight).map
 const skillFor = (a, combo) => { const L = skillList(a).filter((x) => x.on); return L[Math.max(0, Math.min(L.length, combo) - 1)] || L[0]; };
 const gmLevelKey = () => 'gmLevel_' + ((S.store && S.store.uid) || 'local');
 const gmLevel = () => LS.get(gmLevelKey(), 'easy');
+// 단어장: 단어마다 처음에 맞힌 횟수(r)와 틀린 횟수(x). 3번 넘게 맞히고 틀린 것보다 많으면 익힌 단어
+function wordKnown(en) { const v = S.wordStats && S.wordStats[en]; return !!(v && v.r >= 3 && v.r > v.x); }
+async function loadWordStats(force) {
+  if (S.wordStats && !force) return S.wordStats;
+  try { const l = await S.store.wordList(); S.wordStats = Object.fromEntries((l || []).map((x) => [x.w, { r: x.r || 0, x: x.x || 0 }])); } catch (e) { S.wordStats = S.wordStats || {}; }
+  return S.wordStats;
+}
+const GM_NEXT = { easy: 'mid', mid: 'hard' };
+// 같은 단계에서 다 맞히고 이긴 판이 몇 번 이어졌는지 (기기에 저장)
+const gmStreakKey = (lv) => `gmPerfect_${(S.store && S.store.uid) || 'local'}_${lv}`;
+function gmLevelHint() {
+  const lv = gmLevel(); const nx = GM_NEXT[lv]; if (!nx) return null;
+  const n = LS.get(gmStreakKey(lv), 0); if (n < 3) return null;
+  return { lv, nx, n, ko: GM_LEVELS.find((x) => x[0] === nx)[1] };
+}
 async function gmWords() {
   if (S.gmWords) return S.gmWords;
   try { S.gmWords = await fetch('game/words.json').then((r) => r.json()); LS.set('gmWordsCache', S.gmWords); }
@@ -3079,8 +3115,11 @@ function gmBuild(level, words, review = []) {
   const kinds = shuffle(level === 'easy' ? ['listen', 'listen', 'listen', 'listen', 'pick', 'pick', 'spell', 'spell'] : ['listen', 'listen', 'pick', 'pick', 'pick', 'spell', 'spell', 'spell']);
   // 철자 문제에는 길이가 맞는 단어를 먼저 고름
   const okSpell = (w) => w.en.length <= maxSpell && !/\s/.test(w.en);
-  const spellWords = shuffle(prefer.filter(okSpell)).slice(0, kinds.filter((k) => k === 'spell').length);
-  const rest = shuffle(prefer.filter((w) => !spellWords.includes(w)));
+  // 단어장: 아직 못 익힌 단어를 먼저, 익힌 단어는 한두 개만 섞어서 다시 봐요
+  const known = (w) => wordKnown(w.en);
+  const order = (arr) => { const a = shuffle(arr.filter((w) => !known(w))); const b = shuffle(arr.filter(known)); const k = Math.min(b.length, a.length >= 6 ? 2 : 8 - a.length); return shuffle(a.slice(0, 8 - k).concat(b.slice(0, k))).concat(a.slice(8 - k), b.slice(k)); };
+  const spellWords = order(prefer.filter(okSpell)).slice(0, kinds.filter((k) => k === 'spell').length);
+  const rest = order(prefer.filter((w) => !spellWords.includes(w)));
   const targets = kinds.map((k) => (k === 'spell' && spellWords.length ? spellWords.shift() : rest.shift())).filter(Boolean);
   // 복습 단어(지난 게임에서 틀린 단어)를 3개까지 맨 앞에: 듣고 고르기나 그림 보고 고르기로
   const rv = review.map((en) => words.find((w) => w.en === en)).filter(Boolean).slice(0, 3);
@@ -3112,6 +3151,7 @@ async function gmStart(mode) {
   S.gmBusy = true; render();
   try {
     const words = await gmWords(); if (!words) throw new Error('words');
+    await loadWordStats();
     const r = await S.store.gameStart(level);
     if (S.avatar) S.avatar.tickets = r.tickets;
     const review = ((S.avatar && S.avatar.review) || []).slice();
@@ -3156,11 +3196,11 @@ async function gmStartGugu() {
 }
 // 복습 단어: 이번에 틀린 단어는 남기고, 복습 단어를 처음에 맞혔으면 지움
 function gmReviewResult(g) {
-  if (g.mode === 'gugu') return [[], []];
+  if (g.mode === 'gugu') return [[], [], []];
   const missed = g.missed.map((w) => w.en);
   const right = g.rightFirst || new Set();
   const cleared = (g.review || []).filter((en) => right.has(en) && !missed.includes(en));
-  return [missed, cleared];
+  return [missed, cleared, [...right].filter((en) => !missed.includes(en))];
 }
 function syncGameScroll() { document.body.style.overflow = S.game ? 'hidden' : document.body.style.overflow; }
 // 맞는 순간: 화면 전체를 다시 그리면 기술 연출이 처음부터 다시 돌아서, 필요한 부분만 바꿈
@@ -3216,6 +3256,13 @@ async function gmFinish(won) {
   const g = S.game; if (!g || g.phase === 'done') return;
   g.phase = 'done'; g.won = won; render();
   if (won) { beep('win'); confetti(2); try { if (navigator.vibrate) navigator.vibrate([40, 60, 80]); } catch (e) {} }
+  if (g.mode !== 'gugu') {
+    const perfect = won && g.firstTry >= GM_HP; const k = gmStreakKey(g.level);
+    LS.set(k, perfect ? LS.get(k, 0) + 1 : 0); g.hint = perfect ? gmLevelHint() : null;
+    const [mi, , ri] = gmReviewResult(g); const ws = S.wordStats || (S.wordStats = {});
+    ri.forEach((w) => { ws[w] = { r: ((ws[w] || {}).r || 0) + 1, x: (ws[w] || {}).x || 0 }; });
+    mi.forEach((w) => { ws[w] = { r: (ws[w] || {}).r || 0, x: ((ws[w] || {}).x || 0) + 1 }; });
+  }
   try { const before = S.avatar; S.avatar = await S.store.gameFinish(g.id, g.firstTry, GM_HP, won, ...gmReviewResult(g)); avCelebrate(before, S.avatar, { quietStars: true }); } catch (e) {}
   if (g.mode === 'gugu') await guguSaveGame(g);
   render();
@@ -3696,6 +3743,8 @@ function viewGame() {
       ${g.best >= 3 ? `<div class="eyebrow">최고 ${g.best}연속으로 맞혔어요</div>` : ''}
       ${g.won ? `<div class="gm-crowns" aria-label="왕관 ${crowns}개">${[0, 1, 2].map((i) => `<span class="${i < crowns ? 'on' : ''}">👑</span>`).join('')}</div>` : ''}
       <div class="eyebrow">처음에 맞힌 ${g.mode === 'gugu' ? '문제' : '단어'} ${g.firstTry} / ${GM_HP}</div>
+      ${g.hint && gmLevel() === g.hint.lv ? `<div class="gm-levelup"><b>🧗 ${g.hint.n}판 연속으로 다 맞혔어요!</b><span>이제 <b>${esc(g.hint.ko)}</b> 단계에 도전해 볼까요? 높은 단계에서 이기면 '도전 정신' 배지를 받아요.</span><button class="btn small primary" data-action="gmLevelUp" data-lv="${g.hint.nx}">${esc(g.hint.ko)}으로 올리기</button></div>`
+        : g.hint && gmLevel() === g.hint.nx ? `<div class="gm-levelup"><b>${esc(g.hint.ko)} 단계로 바꿨어요.</b><span>다음 판부터 새 단계로 해요. 파이팅!</span></div>` : ''}
       ${g.mode === 'gugu' ? `<div class="gm-words">${learned.map((w) => `<div class="gm-word${g.missed.some((m) => m.en === w.en) ? ' miss' : ''}"><span lang="en">${w.a} × ${w.b} = ${w.p}</span><span class="ko">${esc(w.ko)}</span></div>`).join('')}</div>` : `<div class="gm-words">${learned.map((w) => `<button class="gm-word${g.missed.some((m) => m.en === w.en) ? ' miss' : ''}" data-action="gmSay" data-word="${esc(w.en)}"><span class="e">${w.e}</span><span lang="en">${esc(w.en)}</span><span class="ko">${esc(w.ko)}</span></button>`).join('')}</div>`}
       ${g.missed.length && g.mode !== 'gugu' ? '<div class="eyebrow" style="font-size:12px">빨간 단어는 틀린 단어예요. 눌러서 소리를 들어 봐요. 🔁 다음 게임에 복습 단어로 먼저 나와요.</div>' : ''}
       ${(() => { const c = gmReviewResult(g)[1].length; return c ? `<div class="eyebrow" style="font-size:12px">✅ 복습 단어 ${c}개를 맞혀서 복습 목록에서 뺐어요</div>` : ''; })()}
@@ -3758,6 +3807,8 @@ function viewGameCard() {
       : `<div class="pz-today">${esc(avStarLine(A))} 별을 받으면 도전권이 생겨요.</div>`}
     <div class="eyebrow" style="font-size:12px">하루에 5판까지 할 수 있어요.${(A.review || []).length ? ` 🔁 복습 단어 ${A.review.length}개가 다음 게임에 먼저 나와요.` : ''}</div>
     ${A.gamesWon ? `<div class="eyebrow" style="font-size:12px">지금까지 물리친 몬스터 ${A.gamesWon}마리</div>` : ''}
+    ${(() => { const h = gmLevelHint(); return h ? `<div class="gm-levelup"><b>🧗 ${h.n}판 연속으로 다 맞혔어요!</b><span>${esc(h.ko)} 단계에 도전해 볼까요?</span><button class="btn small primary" data-action="gmLevelUp" data-lv="${h.nx}">${esc(h.ko)}으로 올리기</button></div>` : ''; })()}
+    <button class="btn" data-action="wordBookOpen">📒 단어장${S.gmWords ? ` · 익힌 단어 ${S.gmWords.filter((w) => wordKnown(w.en)).length} / ${S.gmWords.length}` : ''}</button>
     <div style="font-weight:600;margin-top:4px">내 기술</div>
     <div class="sk-row">${skillList(A).map((x) => `<div class="sk ${x.on ? 'on' : 'off'}"><span class="i">${x.icon}</span><span class="nm">${esc(x.ko)}</span><span class="lv">${x.on ? (x.k ? `${x.k + 1}연속` : '기본') : `Lv. ${x.lv}에 배워요`}</span></div>`).join('')}</div>
     <div class="eyebrow" style="font-size:12px">연속으로 맞힐수록 더 센 기술이 나가요. 틀리면 기본 기술부터 다시!</div>
@@ -3765,6 +3816,29 @@ function viewGameCard() {
   ${viewDex(A)}`;
 }
 
+// 단어장: 단계별 단어. 익힌 단어는 색이 있고, 누르면 소리를 들어요
+function viewWordBook() {
+  const words = S.gmWords || []; const lv = (S.wordBook && S.wordBook.lv) || 1;
+  const names = { 1: '쉬움', 2: '보통', 3: '어려움' };
+  const st = S.wordStats || {};
+  const list = words.filter((w) => w.lv === lv);
+  const known = list.filter((w) => wordKnown(w.en)).length;
+  const seen = list.filter((w) => st[w.en]).length;
+  const tabs = `<div class="seg" role="tablist" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[1, 2, 3].map((n) => `<button role="tab" aria-selected="${n === lv}" data-action="wordBookLv" data-lv="${n}">${names[n]} ${words.filter((w) => w.lv === n && wordKnown(w.en)).length}/${words.filter((w) => w.lv === n).length}</button>`).join('')}</div>`;
+  const cells = list.map((w) => {
+    const v = st[w.en]; const k = wordKnown(w.en);
+    const cls = k ? 'known' : v ? (v.x > v.r ? 'weak' : 'seen') : 'new';
+    return `<button class="wb-word ${cls}" data-action="gmSay" data-word="${esc(w.en)}" aria-label="${esc(w.en)} ${esc(w.ko)}${k ? ', 익힌 단어' : ''}"><span class="e">${w.e}</span><span class="en" lang="en">${esc(w.en)}</span><span class="ko">${esc(w.ko)}</span>${k ? '<span class="ck" aria-hidden="true">✓</span>' : ''}</button>`;
+  }).join('');
+  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="wbTitle" data-action="wordBookClose"><div class="modal-card ma-card wb-card" data-stop="1">
+    <div class="between" style="width:100%"><h2 id="wbTitle" class="title" style="font-size:19px;text-align:left">📒 단어장</h2><button class="iconbtn" data-action="wordBookClose" aria-label="닫기">${ICON.close}</button></div>
+    ${tabs}
+    <div class="eyebrow" style="font-size:13px">${names[lv]} 단어 ${list.length}개 중 <b>${known}개</b>를 익혔어요 · 만나 본 단어 ${seen}개</div>
+    <div class="wb-legend eyebrow"><span class="wb-dot known"></span>익힌 단어(처음에 3번 넘게 맞힘) <span class="wb-dot weak"></span>더 연습할 단어 <span class="wb-dot new"></span>아직 안 나온 단어</div>
+    <div class="wb-grid">${cells}</div>
+    <p class="eyebrow" style="font-size:12px;margin:0">게임에서는 아직 못 익힌 단어가 먼저 나와요. 단어를 누르면 소리를 들을 수 있어요.</p>
+  </div></div>`;
+}
 // 몬스터 도감 (아바타 화면)
 function viewDex(A) {
   const dex = A.dex; if (!dex) return '';
@@ -3817,6 +3891,7 @@ function render() {
     if (S.memberAv && S.tab === 'group') html += viewMemberAvSheet();
     if (S.avClassSheet && S.tab === 'hero') html += viewClassPick(true);
     if (S.avGalleryOpen && S.tab === 'hero') html += viewGalleryAvSheet();
+    if (S.wordBook && S.tab === 'hero' && !S.game) html += viewWordBook();
     if (S.artView && !(S.timer && (S.timerOpen || S.askStill))) html += viewArtModal();
     if (S.readDone) html += viewReadDone();
     if (S.gugu) html += viewGugu();
@@ -6640,6 +6715,10 @@ document.addEventListener('click', async (e) => {
     case 'gmStart': gmStart(); break;
     case 'gmAgain': { const md = S.game && S.game.mode; S.game = null; gmStart(md); break; }
     case 'gmLevel': LS.set(gmLevelKey(), el.dataset.lv); render(); break;
+    case 'gmLevelUp': { LS.set(gmLevelKey(), el.dataset.lv); const lvko = (GM_LEVELS.find((x) => x[0] === el.dataset.lv) || [])[1]; toast(`${lvko} 단계로 바꿨어요. 다음 판부터 적용돼요`); render(); break; }
+    case 'wordBookOpen': S.wordBook = { lv: S.wordBook ? S.wordBook.lv : 1 }; render(); gmWords().then(() => loadWordStats(true)).then(() => { if (S.wordBook) render(); }); break;
+    case 'wordBookLv': S.wordBook = { ...(S.wordBook || {}), lv: Number(el.dataset.lv) }; render(); break;
+    case 'wordBookClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.wordBook = null; render(); break;
     case 'gmSay': say(el.dataset.word); break;
     case 'gmPick': { const q = gmCur(); if (!q || S.game.phase !== 'q') break; S.game.pickedIdx = el.dataset.word; gmAnswer(el.dataset.word === q.w.en); break; }
     case 'gmTile': {
