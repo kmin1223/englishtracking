@@ -190,6 +190,8 @@ const VARIANT = {
   fire: { c: 0xff9a7a, e: 0x7a1800, ei: 0.4, head: 'head_m_flame' },
   ice: { c: 0xa8d8ff, e: 0x0f3a70, ei: 0.35, head: 'head_ice' },
   gold: { c: 0xffd56a, e: 0x6a4200, ei: 0.45, head: 'head_m_crown', light: 0xffc94a },
+  shadow: { c: 0x8a7fd0, e: 0x1a0f40, ei: 0.5, head: 'head_m_bighorns', light: 0x7f6be8 },
+  poison: { c: 0xa6e08a, e: 0x1f5a10, ei: 0.45, head: 'head_a_leaves' },
 };
 
 // 망토: 모양마다 다른 큰 망토를 등 뒤 가슴뼈에 붙임

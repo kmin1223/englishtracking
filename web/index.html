@@ -655,7 +655,8 @@ span.gg-dan { color: var(--muted); cursor: default; }
 @keyframes fxdark { to { left: 25%; top: 55%; } }
 .fx-burst.dark { left: 25%; background: radial-gradient(#fff, rgba(122,92,255,.85) 50%, transparent 70%); animation-delay: .48s; }
 /* 도감·기술 카드 */
-.dex-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.dex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+@media (min-width: 700px) { .dex-grid { grid-template-columns: repeat(6, 1fr); } }
 .dex-cell { position: relative; border: 0; border-radius: 12px; background: #0f2547; aspect-ratio: 3 / 3.6; padding: 0; overflow: hidden; cursor: pointer; }
 .dex-cell img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .dex-cell img:not(.ready) { opacity: 0; }
@@ -777,6 +778,7 @@ span.gg-dan { color: var(--muted); cursor: default; }
 .av-item .btn { margin-top: 6px; }
 .av-buyrow { display: flex; gap: 6px; margin-top: 6px; } .av-buyrow .btn { margin-top: 0; flex: 1; } .av-buyrow .av-wishbtn { flex: 0 0 auto; padding: 0 10px; }
 .av-wishbtn[aria-pressed="true"] { background: var(--accent-soft); }
+.btn.av-confirm { background: #EF9F27; border-color: #EF9F27; color: #fff; font-size: 12px; }
 .av-row { display: grid; grid-auto-flow: column; grid-auto-columns: 42%; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
 .av-row > * { scroll-snap-align: start; }
 .av-tabdot { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; font-weight: 700; }
@@ -2588,8 +2590,7 @@ function localAvatar(op, args = {}) {
   if (op === 'gstart') {
     if (ticketsNow() < 1) throw new Error('no_ticket');
     if (games.filter((x) => x.d === todayKey && x.kind !== 'gugu').length >= 5) throw new Error('daily_game_limit');
-    const r = Math.random(); const v = r < 0.06 ? 'gold' : r < 0.23 ? 'fire' : r < 0.4 ? 'ice' : 'normal';
-    const monster = `${['minion', 'rogue', 'mage'][Math.floor(Math.random() * 3)]}:${v}`;
+    const monster = localPickMonster(games);
     const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: todayKey, monster, at: Date.now() }); LS.set('avGames', games);
     return { id, tickets: ticketsNow(), monster, gamesToday: games.filter((x) => x.d === todayKey && x.kind !== 'gugu').length };
   }
@@ -2721,7 +2722,7 @@ const BADGE_KINDS = [
   { id: 'flawless', key: 'perfectGames', tiers: [1, 10], emoji: '💯', name: '실수 없이 승리', unit: '번', title: (n) => (n === 1 ? '완벽한 사냥' : `완벽한 사냥 ${n}번`), desc: '단어 게임을 한 번도 안 틀리고 이긴 판' },
   { id: 'early', key: 'early', tiers: [5, 30], emoji: '🌅', name: '아침 공부', unit: '번', title: (n) => `아침 공부 ${n}번`, desc: '오전 5~8시에 공부를 시작한 날' },
   { id: 'piggy', key: 'piggy', tiers: [1, 10], emoji: '🐷', name: '별 저금통', unit: '번', title: (n) => (n === 1 ? '알뜰살뜰' : `저금통 별 ${n}번`), desc: '전날 남은 시간 덕분에 별을 더 받은 날' },
-  { id: 'dex', key: 'dexCount', tiers: [3, 6, 12], emoji: '📖', name: '몬스터 도감', unit: '종', title: (n) => (n === 12 ? '도감 완성' : `도감 ${n}종`), desc: '몬스터 도감에 등록한 몬스터 종류' },
+  { id: 'dex', key: 'dexCount', tiers: [3, 6, 12, 18], emoji: '📖', name: '몬스터 도감', unit: '종', title: (n) => (n === 18 ? '도감 완성' : `도감 ${n}종`), desc: '몬스터 도감에 등록한 몬스터 종류' },
   { id: 'gugu', key: 'guguDan', tiers: [1, 4, 8], emoji: '🔢', name: '구구단', unit: '단', title: (n) => (n === 8 ? '구구단 마스터' : n === 1 ? '첫 단 정복' : `구구단 ${n}개 단 정복`), desc: '모든 칸을 외운 단의 수' },
   { id: 'level', key: 'level', tiers: [10, 30, 50], emoji: '🛡️', name: '레벨', unit: '', title: (n) => `Lv. ${n} 달성`, desc: '아바타 레벨' },
 ];
@@ -2847,7 +2848,7 @@ function avItemCard(it, A) {
   else if (it.price == null) action = `<span class="av-lock">🔒 ${esc(it.unlockKo || '보상')}</span>`;
   else {
     const wished = LS.get(avWishKey(), null) === it.id;
-    action = `<div class="av-buyrow"><button class="btn small${A.stars >= it.price ? ' primary' : ''}" data-action="avBuy" data-item="${it.id}">⭐ ${it.price} 사기</button>${A.stars < it.price ? `<button class="btn small ghost av-wishbtn" data-action="avWish" data-item="${wished ? '' : it.id}" aria-pressed="${wished}" aria-label="${wished ? '목표 지우기' : '갖고 싶은 것으로 정하기'}">🎯</button>` : ''}</div>`;
+    action = `<div class="av-buyrow"><button class="btn small${A.stars >= it.price ? ' primary' : ''}${S.avBuyConfirm === it.id ? ' av-confirm' : ''}" data-action="avBuy" data-item="${it.id}">${S.avBuyConfirm === it.id ? '한 번 더 누르면 사요' : `⭐ ${it.price} 사기`}</button>${A.stars < it.price ? `<button class="btn small ghost av-wishbtn" data-action="avWish" data-item="${wished ? '' : it.id}" aria-pressed="${wished}" aria-label="${wished ? '목표 지우기' : '갖고 싶은 것으로 정하기'}">🎯</button>` : ''}</div>`;
   }
   return `<div class="av-item${on && owned ? ' on' : ''}">
     <div class="av-item-pic">${preview}</div>
@@ -2929,7 +2930,7 @@ function viewAvWish(A) {
       <div class="between"><span style="font-weight:700">🎯 ${esc(w.ko)}</span><button class="iconbtn" style="width:30px;height:30px" data-action="avWish" data-item="" aria-label="목표 지우기">${ICON.close}</button></div>
       <div class="av-xp"><div style="width:${pct.toFixed(0)}%;background:linear-gradient(90deg,#FAC775,#EF9F27)"></div></div>
       <div class="eyebrow" style="font-size:12px">${A.stars >= w.price ? `별이 다 모였어요! (⭐ ${w.price})` : `별 ${A.stars} / ${w.price} · ${w.price - A.stars}개 더 모으면 돼요`}</div>
-      ${A.stars >= w.price ? `<button class="btn small primary" data-action="avBuy" data-item="${w.id}">⭐ ${w.price} 사기</button>` : ''}
+      ${A.stars >= w.price ? `<button class="btn small primary${S.avBuyConfirm === w.id ? ' av-confirm' : ''}" data-action="avBuy" data-item="${w.id}">${S.avBuyConfirm === w.id ? '한 번 더 누르면 사요' : `⭐ ${w.price} 사기`}</button>` : ''}
     </div>
   </div>`;
 }
@@ -2995,7 +2996,20 @@ const GM_HP = 8; const GM_LIVES = 8; const GM_MAXQ = 30; // 몬스터 하트 8�
 const GM_EATK = { minion: ['1H_Melee_Attack_Chop', 0.5, 'claw'], rogue: ['1H_Ranged_Shoot', 0.3, 'bolt-in'], mage: ['Spellcast_Shoot', 0.45, 'dark'] };
 // 몬스터 도감: 기본 3종 × 변종 4가지 (서버 game_start가 정함)
 const DEX_BASE = [['minion', 'enemy_minion', '해골 졸병', 'Skeleton Minion', 'easy'], ['rogue', 'enemy_rogue', '해골 도적', 'Skeleton Rogue', 'mid'], ['mage', 'enemy_mage', '해골 마법사', 'Skeleton Mage', 'hard']];
-const DEX_VAR = [['normal', '', '', ''], ['fire', '불꽃 ', 'Fire ', '🔥'], ['ice', '얼음 ', 'Frost ', '❄️'], ['gold', '황금 ', 'Golden ', '👑']];
+const DEX_VAR = [['normal', '', '', ''], ['fire', '불꽃 ', 'Fire ', '🔥'], ['ice', '얼음 ', 'Frost ', '❄️'], ['shadow', '그림자 ', 'Shadow ', '🌑'], ['poison', '독 ', 'Poison ', '🧪'], ['gold', '황금 ', 'Golden ', '👑']];
+// 체험 모드 몬스터 고르기 (서버 pick_monster와 같은 규칙): 앞 판과 다른 모양, 절반은 아직 못 잡은 몬스터에서
+const DEX_W = { normal: 45, fire: 15, ice: 15, shadow: 10, poison: 10, gold: 5 };
+function localPickMonster(games) {
+  const last = games.filter((g) => g.monster).slice(-1)[0];
+  const lastB = last ? last.monster.split(':')[0] : null;
+  const caught = new Set(games.filter((g) => g.won && g.monster).map((g) => g.monster));
+  let c = ['minion', 'rogue', 'mage'].filter((b) => b !== lastB).flatMap((b) => Object.keys(DEX_W).map((v) => ({ id: `${b}:${v}`, w: DEX_W[v] })));
+  const fresh = c.filter((x) => !caught.has(x.id));
+  if (Math.random() < 0.5 && fresh.length) c = fresh;
+  let r = Math.random() * c.reduce((a, x) => a + x.w, 0);
+  for (const x of c) { r -= x.w; if (r < 0) return x.id; }
+  return c[c.length - 1].id;
+}
 function dexInfo(id) {
   const [b, v] = String(id || 'minion:normal').split(':');
   const B = DEX_BASE.find((x) => x[0] === b) || DEX_BASE[0]; const V = DEX_VAR.find((x) => x[0] === v) || DEX_VAR[0];
@@ -3250,8 +3264,7 @@ function localGugu(op, args = {}) {
   }
   if (op === 'start') {
     if (games.filter((x) => x.kind === 'gugu' && x.d === today).length >= GUGU_MAX) throw new Error('gugu_daily_limit');
-    const r = Math.random(); const v = r < 0.06 ? 'gold' : r < 0.23 ? 'fire' : r < 0.4 ? 'ice' : 'normal';
-    const monster = `${['minion', 'rogue', 'mage'][Math.floor(Math.random() * 3)]}:${v}`;
+    const monster = localPickMonster(games);
     const id = 'g' + Date.now(); games.push({ id, won: false, done: false, d: today, monster, at: Date.now(), kind: 'gugu' }); LS.set('avGames', games);
     return { id, monster, today: games.filter((x) => x.kind === 'gugu' && x.d === today).length };
   }
@@ -3757,7 +3770,7 @@ function viewDex(A) {
   const dex = A.dex; if (!dex) return '';
   const caught = Object.values(dex).filter((x) => x.won > 0).length;
   const sel = S.dexSel && dexInfo(S.dexSel);
-  const cells = DEX_BASE.map((b) => DEX_VAR.map((v) => {
+  const cells = DEX_VAR.map((v) => DEX_BASE.map((b) => {
     const id = `${b[0]}:${v[0]}`; const D = dexInfo(id); const r = dex[id] || { seen: 0, won: 0 };
     const look = dexLook(id, 'Idle_Combat', 0.3, -0.4); const key = JSON.stringify(look);
     if (r.seen) { if (!av3Cache.get(key)) av3Request(key, look, 180, 216); }
@@ -3765,14 +3778,14 @@ function viewDex(A) {
     const img = r.seen ? `<img class="${url ? 'ready' : ''}" data-av3="${esc(key)}" src="${url || AV3_BLANK}" alt="">` : '<span class="q">?</span>';
     return `<button class="dex-cell${r.won ? '' : ' lock'}${D.rare && r.won ? ' rare' : ''}${S.dexSel === id ? ' sel' : ''}" data-action="dexSel" data-id="${id}" aria-label="${r.won ? esc(D.ko) + ' ' + r.won + '번 잡음' : r.seen ? '만났지만 못 잡은 몬스터' : '아직 못 만난 몬스터'}">${img}${r.won ? `<span class="n">×${r.won}</span><span class="tag">${D.icon} ${esc(D.ko)}</span>` : r.seen ? '<span class="tag">놓쳤어요</span>' : ''}</button>`;
   }).join('')).join('');
-  let detail = '<div class="eyebrow" style="font-size:12px">칸을 누르면 자세히 볼 수 있어요. 👑 황금 몬스터는 아주 드물게 나와요.</div>';
+  let detail = '<div class="eyebrow" style="font-size:12px">칸을 누르면 자세히 볼 수 있어요. 아직 못 잡은 몬스터가 더 자주 나오고, 👑 황금 몬스터는 아주 드물게 나와요.</div>';
   if (sel) {
     const r = dex[sel.id] || { seen: 0, won: 0 };
     detail = `<div class="pz-today" style="font-size:13px">${r.won ? `${sel.icon} <b>${esc(sel.ko)}</b> <span lang="en">${esc(sel.en)}</span> · ${r.won}번 잡음 · 처음 잡은 날 ${esc(String(r.first || '').slice(5).replace('-', '/'))}`
       : r.seen ? `아직 못 잡았어요. 어느 난이도에서든 다시 만날 수 있어요 (만난 횟수 ${r.seen}번)` : `아직 만나지 못한 몬스터예요. 어느 난이도에서든 나와요${sel.rare ? ' (아주 드물게)' : ''}`}</div>`;
   }
   return `<div class="card" style="gap:10px">
-    <div class="between"><span style="font-weight:700">📖 몬스터 도감</span><span class="eyebrow">${caught} / 12종</span></div>
+    <div class="between"><span style="font-weight:700">📖 몬스터 도감</span><span class="eyebrow">${caught} / ${DEX_BASE.length * DEX_VAR.length}종</span></div>
     <div class="dex-grid">${cells}</div>
     ${detail}
   </div>`;
@@ -6774,6 +6787,9 @@ document.addEventListener('click', async (e) => {
     case 'avBuy': {
       const it = avItem(el.dataset.item); if (!it || !S.avatar) break;
       if (S.avatar.stars < it.price) { toast(`별이 ${it.price - S.avatar.stars}개 더 필요해요. 공부해서 모아 봐요!`); break; }
+      // 별 10개 이상인 아이템은 한 번 더 눌러야 사요(실수로 사지 않게)
+      if (it.price >= 10 && S.avBuyConfirm !== it.id) { S.avBuyConfirm = it.id; clearTimeout(S.avBuyT); S.avBuyT = setTimeout(() => { if (S.avBuyConfirm === it.id) { S.avBuyConfirm = null; render(); } }, 4000); render(); break; }
+      S.avBuyConfirm = null;
       avAct(() => S.store.avatarBuy(it.id), `${josa(it.ko, '을', '를')} 샀어요! (${it.en})`); break;
     }
     case 'avEquip': { const slot = el.dataset.slot; const item = el.dataset.item || null; avAct(() => S.store.avatarEquip(slot, item)); break; }
