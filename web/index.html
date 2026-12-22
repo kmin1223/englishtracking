@@ -81,6 +81,27 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .iconbtn { width: 48px; height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); display: inline-flex; align-items: center; justify-content: center; }
 
 .ring-card { flex-direction: row; align-items: center; gap: 20px; }
+.today-card { gap: 8px; }
+.tc-row { display: flex; align-items: center; gap: 14px; }
+.ring.mini { width: 72px; height: 72px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ring.mini svg { width: 72px; height: 72px; }
+.ring.mini .pct { font-size: 16px; font-weight: 700; }
+.tc-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.tc-time { font-size: 24px; font-weight: 700; line-height: 1.2; }
+.tc-go { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 12px 16px; border-radius: 14px; border: 0; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 16px; cursor: pointer; }
+.tc-go svg { width: 18px; height: 18px; }
+.tc-go.run { background: var(--surface); color: var(--fg); border: 1.5px solid var(--accent); }
+.tc-go .dot { width: 8px; height: 8px; border-radius: 50%; background: #e5484d; }
+.hc-more { all: unset; cursor: pointer; font-size: 13px; color: var(--muted, #6b7280); padding: 6px 2px 0; }
+.hc-more:focus-visible { outline: 2px solid var(--accent); border-radius: 6px; }
+.home-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ht { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-align: left; cursor: pointer; min-height: 88px; font: inherit; }
+.ht:active { transform: scale(.98); }
+.ht-ico { font-size: 22px; line-height: 1; height: 34px; display: flex; align-items: center; }
+.ht-ico.av { overflow: hidden; border-radius: 10px; }
+.ht-t { font-weight: 700; font-size: 15px; }
+.ht-s { font-size: 12px; color: var(--muted, #6b7280); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ht-s.ok { color: var(--good); }
 .ring { position: relative; width: 132px; height: 132px; flex-shrink: 0; }
 .ring svg { display: block; }
 .ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -791,7 +812,7 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
   #app, .tabbar nav { max-width: 1040px; }
   .home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
   .home > * { grid-column: 1 / -1; }
-  .home > .ring-card, .home > .h-month { grid-column: auto; }
+  .home > .hc, .home > .sch-home { grid-column: auto; }
   .home > .btn.big, .home > .running { order: 1; }
   .home > .notice { order: 2; }
 }
@@ -3823,39 +3844,24 @@ function viewHome() {
 
     ${cel}
     ${viewCheersIn()}
-    <div class="card ring-card">
-      <div class="ring">${ring(pct)}<div class="center"><div class="pct num">${Math.min(999, Math.floor(pct * 100))}%</div><div class="eyebrow" style="font-size:12px">오늘 목표</div></div></div>
-      <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
-        <div class="eyebrow">오늘 공부한 시간</div>
-        <div class="bignum num">${fmtHM(today)}</div>
-        <div class="eyebrow">목표 ${fmtHM(mi.dailySec)} · ${leftToday > 0 ? fmtHM(leftToday) + ' 남음' : '달성!'}</div>
-        ${homeStars()}
+    <div class="card today-card">
+      <div class="tc-row">
+        <button class="ring mini" data-action="tab" data-tab="stats" aria-label="오늘 목표의 ${Math.min(999, Math.floor(pct * 100))}%. 내 기록 보기">${ring(pct)}<span class="center"><span class="pct num">${Math.min(999, Math.floor(pct * 100))}%</span></span></button>
+        <div class="tc-mid">
+          <div class="eyebrow">오늘 공부</div>
+          <div class="num tc-time">${fmtHM(today)}</div>
+          <div class="eyebrow">${leftToday > 0 ? `목표까지 ${fmtHM(leftToday)}` : '오늘 목표 달성!'}</div>
+        </div>
+        ${S.timer
+          ? `<button class="tc-go run" data-action="openTimer" aria-label="${S.timer.segStart ? '공부 중' : '일시정지'}, 타이머 열기"><span class="dot"></span><span class="num" id="miniClock">${fmtClock(liveSec() * 1000)}</span></button>`
+          : `<button class="tc-go" data-action="start">${ICON.play}<span>시작</span></button>`}
       </div>
+      ${homeStars()}
     </div>
-
-    ${start}
     ${viewInstallHint()}
     ${viewHomeCal()}
     ${viewHomeSchool()}
-    ${viewHomeQT()}
-
-    <div class="card h-month">
-      <div class="between" style="align-items:baseline">
-        <div style="font-weight:600">${mi.m + 1}월 목표 ${fmtHours(mi.goalH)}시간${mi.prorated ? `<span class="eyebrow" style="font-weight:400"> · ${mi.sd}일 시작 기준</span>` : ''}</div>
-        <div class="num" style="font-weight:600">${fmtHM(mi.done)}</div>
-      </div>
-      <div class="track" role="img" aria-label="${mi.m + 1}월 목표의 ${Math.floor(mi.done / mi.goalSec * 100)}% 달성">
-        <div class="fill" style="width:${Math.min(100, mi.done / mi.goalSec * 100)}%"></div>
-        <div class="marker" style="left:calc(${(mi.pacePos * 100).toFixed(2)}% - 1px)"></div>
-      </div>
-      <div class="between eyebrow" style="font-size:12px"><span>${Math.floor(mi.done / mi.goalSec * 100)}% 달성</span><span>세로선 = 오늘까지 목표 ${fmtHM(mi.expected)}</span></div>
-      <div class="pace-left ${mi.diff >= 0 ? 'ok' : ''}" role="status">${mi.diff >= 0
-        ? `✓ 세로선을 넘었어요 · <b class="num">${fmtHM(mi.diff)}</b> 앞서 있어요`
-        : `세로선까지 <b class="num">${fmtHM(-mi.diff)}</b> 남았어요`}</div>
-      <div class="cheer">${ICON.flag}<div>${cheer(mi, today)}${extra ? `<div style="margin-top:4px">${extra}</div>` : ''}</div></div>
-    </div>
-    ${viewHomeAvatar()}
-    <button class="card av-home slim" data-action="guguOpen" aria-label="구구단 열기"><span class="gg-ico" aria-hidden="true">🔢</span><div style="display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left;flex:1"><div style="font-weight:700">구구단</div><div class="eyebrow" style="font-size:12px">${S.guguData ? `외운 칸 ${Object.values(S.guguData.facts).filter(factMastered).length} / 72 · ` : ''}외우기 · 연습 · 몬스터 사냥</div></div><span class="eyebrow" aria-hidden="true" style="font-size:18px">›</span></button>
+    ${viewHomeTiles(mi, today)}
     ${modeNotice()}
   </div>`;
 }
@@ -4284,6 +4290,50 @@ function viewSchoolSheet() {
       <button type="button" class="cal-sheet-x" data-action="schoolClose" aria-label="닫기">${ICON.close}</button></div>
     <div class="cal-sheet-body">${body}</div></div></div>`;
 }
+
+// 홈 아래 바로가기 4칸: 큐티·예배, 구구단, 아바타, 이번 달 목표
+function viewHomeTiles(mi, today) {
+  const t = [];
+  if (!LS.get('qtOff', false)) {
+    const day = qtToday(); const c = qtCacheGet(day);
+    if (!c) setTimeout(() => qtLoad(day), 0);
+    const w = S.worship && S.worship.gid === calGid() ? S.worship.v : null;
+    const pr = ((S.prayers && S.prayers.gid === calGid() && S.prayers.list) || []).filter((x) => !x.answered_at).length;
+    const sub = [c && c.ref ? c.ref : '오늘 말씀', w ? `예배 ${wsWhenText(w)}` : '', pr ? `기도 ${pr}` : ''].filter(Boolean).join(' · ');
+    t.push(`<button class="ht" data-action="qtOpen"><span class="ht-ico" aria-hidden="true">📖</span><span class="ht-t">큐티·예배</span><span class="ht-s">${esc(sub)}</span></button>`);
+  }
+  const g = S.guguData ? Object.values(S.guguData.facts).filter(factMastered).length : null;
+  t.push(`<button class="ht" data-action="guguOpen"><span class="ht-ico" aria-hidden="true">🔢</span><span class="ht-t">구구단</span><span class="ht-s">${g === null ? '외우기 · 연습' : `외운 칸 ${g}/72`}</span></button>`);
+  const A = S.avatar;
+  if (A && S.avItems) {
+    const c = A.cls ? avClass(A.cls) : null;
+    t.push(`<button class="ht" data-action="tab" data-tab="hero"><span class="ht-ico av" aria-hidden="true">${c ? avatarHTML(A, { width: 34, crop: true }) : '🛡️'}</span><span class="ht-t">${c ? `내 ${esc(c.ko)}` : '아바타'}</span><span class="ht-s">${c ? `별 ${A.stars}개` : '골라 보세요'}</span></button>`);
+  } else {
+    t.push(`<button class="ht" data-action="tab" data-tab="hero"><span class="ht-ico" aria-hidden="true">🛡️</span><span class="ht-t">아바타</span><span class="ht-s">상점 · 게임</span></button>`);
+  }
+  const p = Math.floor(mi.done / mi.goalSec * 100);
+  t.push(`<button class="ht" data-action="tab" data-tab="stats"><span class="ht-ico" aria-hidden="true">🎯</span><span class="ht-t">${mi.m + 1}월 목표 ${p}%</span><span class="ht-s ${mi.diff >= 0 ? 'ok' : ''}">${mi.diff >= 0 ? `${fmtHM(mi.diff)} 앞서요` : `${fmtHM(-mi.diff)} 남았어요`}</span></button>`);
+  return `<div class="home-tiles">${t.join('')}</div>`;
+}
+// 이번 달 목표 카드: 기록 탭 맨 위에서 보여 줘요
+function viewMonthCard() {
+  const mi = monthInfo(new Date()); const today = todaySec(); const extra = cheerExtra(mi, today, streak());
+  return `<div class="card h-month">
+      <div class="between" style="align-items:baseline">
+        <div style="font-weight:600">${mi.m + 1}월 목표 ${fmtHours(mi.goalH)}시간${mi.prorated ? `<span class="eyebrow" style="font-weight:400"> · ${mi.sd}일 시작 기준</span>` : ''}</div>
+        <div class="num" style="font-weight:600">${fmtHM(mi.done)}</div>
+      </div>
+      <div class="track" role="img" aria-label="${mi.m + 1}월 목표의 ${Math.floor(mi.done / mi.goalSec * 100)}% 달성">
+        <div class="fill" style="width:${Math.min(100, mi.done / mi.goalSec * 100)}%"></div>
+        <div class="marker" style="left:calc(${(mi.pacePos * 100).toFixed(2)}% - 1px)"></div>
+      </div>
+      <div class="between eyebrow" style="font-size:12px"><span>${Math.floor(mi.done / mi.goalSec * 100)}% 달성</span><span>세로선 = 오늘까지 목표 ${fmtHM(mi.expected)}</span></div>
+      <div class="pace-left ${mi.diff >= 0 ? 'ok' : ''}" role="status">${mi.diff >= 0
+        ? `✓ 세로선을 넘었어요 · <b class="num">${fmtHM(mi.diff)}</b> 앞서 있어요`
+        : `세로선까지 <b class="num">${fmtHM(-mi.diff)}</b> 남았어요`}</div>
+      <div class="cheer">${ICON.flag}<div>${cheer(mi, today)}${extra ? `<div style="margin-top:4px">${extra}</div>` : ''}</div></div>
+    </div>`;
+}
 function viewHomeWorship() {
   const w = S.worship && S.worship.gid === calGid() ? S.worship.v : null;
   const open = ((S.prayers && S.prayers.gid === calGid() && S.prayers.list) || []).filter((x) => !x.answered_at);
@@ -4497,7 +4547,7 @@ function viewHomeCal() {
     ${H.stale ? `<div class="eyebrow">연결이 안 돼서 ${staleText(H.stale)}에 받아 둔 일정이에요.</div>` : ''}
     ${t.length ? t.map((ev) => row(ev, today)).join('') : `<div class="eyebrow">오늘은 일정이 없어요.</div>`}
     ${kit ? `<div class="hc-kit">👕 ${kit.when} 축구 복장: ${esc(kit.wear)}</div>` : ''}
-    ${n.length ? `<div class="eyebrow" style="margin-top:2px">내일</div>${n.map((ev) => row(ev, tmr)).join('')}` : ''}
+    ${n.length ? (S.homeTmr || !t.length ? `<div class="eyebrow" style="margin-top:2px">내일</div>${n.map((ev) => row(ev, tmr)).join('')}${t.length ? '<button class="hc-more" data-action="homeTmr">내일 일정 접기</button>' : ''}` : `<button class="hc-more" data-action="homeTmr">내일 일정 ${n.length}개 보기</button>`) : ''}
   </div>`;
 }
 
@@ -5356,6 +5406,7 @@ function viewStats() {
   return `<div class="screen">
     <h1 class="title">기록</h1>
     ${recSeg()}
+    ${viewMonthCard()}
     <div class="seg" role="tablist" aria-label="기간">${ranges.map(([k, l]) => `<button role="tab" aria-selected="${S.statsRange === k}" data-action="range" data-range="${k}">${l}</button>`).join('')}</div>
     ${body}
     ${tags}
@@ -6450,6 +6501,7 @@ document.addEventListener('click', async (e) => {
     case 'mCancel': S.member.adding = false; S.member.editId = null; S.member.delId = null; S.member.error = ''; render(); break;
     case 'mDelAsk': S.member.delId = el.dataset.id; S.member.editId = null; render(); break;
     case 'mDelYes': memberDelete(el.dataset.id); break;
+    case 'homeTmr': S.homeTmr = !S.homeTmr; render(); break;
     case 'openTimer': S.timerOpen = true; render(); break;
     case 'minTimer': S.timerOpen = false; S.confirmCancel = false; render(); break;
     case 'pause': pauseTimer(); break;
