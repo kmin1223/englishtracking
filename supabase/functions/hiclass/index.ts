@@ -1,7 +1,7 @@
 // 하이클래스 '내 소식' 가져오기 (읽기만 해요)
 //  * Min이 넣은 로그인 토큰(HICLASS_REFRESH_TOKEN)으로 새 출입 토큰을 받아요.
 //  * 하이클래스가 새 refreshToken을 주면 비공개 표(hiclass_auth)에 바로 바꿔 저장하고, 다음부터는 그걸 써요.
-//  * daily(매일 저녁 8시): 새 글을 school_notices에 넣고, 새 글이 있으면 가족에게 알림을 보내요.
+//  * daily(아침 7시~밤 10시 반, 30분마다): 새 글을 school_notices에 넣고, 새 글이 있으면 그때 가족에게 알림을 보내요.
 //    토큰이 끊기면 그룹 주인(경민)에게만 하루 한 번 알려요.
 //  * test: 가져올 수 있는지와 개수·필드 이름만 돌려줘요.
 // 필요한 비밀값(Edge Functions › Secrets): HICLASS_REFRESH_TOKEN, CRON_SECRET, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
@@ -22,8 +22,15 @@ async function saveAuth(patch: Record<string, unknown>) {
 }
 
 // 출입 토큰 받기. 실패하면 이유만 돌려줘요(토큰 값은 어디에도 남기지 않아요).
-async function getIdToken(): Promise<{ ok: true; idToken: string; rotated: boolean; source: string } | { ok: false; why: string; status?: number }> {
-  const { data } = await db().from('hiclass_auth').select('refresh_token').eq('id', 1).maybeSingle();
+function jwtExp(tok: string): number {
+  try { const p = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return Number(p.exp) * 1000 || 0; } catch { return 0; }
+}
+// 출입 토큰은 하루쯤 쓸 수 있어서, 아직 넉넉하면 저장해 둔 것을 다시 써요(30분마다 확인해도 토큰 교환은 하루 한 번쯤)
+async function getIdToken(force = false): Promise<{ ok: true; idToken: string; rotated: boolean; source: string } | { ok: false; why: string; status?: number }> {
+  const { data } = await db().from('hiclass_auth').select('refresh_token, id_token, id_expires').eq('id', 1).maybeSingle();
+  if (!force && data?.id_token && data?.id_expires && Date.parse(data.id_expires) > Date.now() + 15 * 60000) {
+    return { ok: true, idToken: data.id_token as string, rotated: false, source: 'cached' };
+  }
   const stored = data?.refresh_token as string | undefined;
   const envTok = Deno.env.get('HICLASS_REFRESH_TOKEN') || '';
   const tries = [stored && { tok: stored, source: 'db' }, envTok && envTok !== stored && { tok: envTok, source: 'secret' }].filter(Boolean) as { tok: string; source: string }[];
@@ -35,10 +42,11 @@ async function getIdToken(): Promise<{ ok: true; idToken: string; rotated: boole
       r = await fetch(`${AUTH}/oauth/token`, { method: 'POST', headers: { Authorization: `Bearer ${t.tok}`, 'User-Agent': UA, Accept: 'application/json' } });
     } catch (_) { last = { why: 'network', status: 0 }; continue; }
     if (!r.ok) { last = { why: r.status >= 400 && r.status < 500 ? 'expired' : 'server', status: r.status }; continue; }
-    const j = await r.json().catch(() => null) as { idToken?: string; refreshToken?: string } | null;
+    const j = await r.json().catch(() => null) as { idToken?: string; refreshToken?: string; expiresAt?: string | number } | null;
     if (!j?.idToken) { last = { why: 'no-idtoken', status: r.status }; continue; }
     const next = j.refreshToken || t.tok;
-    await saveAuth({ refresh_token: next, last_ok: new Date().toISOString(), last_error: null });
+    const exp = (j.expiresAt ? new Date(j.expiresAt).getTime() : 0) || jwtExp(j.idToken) || Date.now() + 6 * 3600000;
+    await saveAuth({ refresh_token: next, id_token: j.idToken, id_expires: new Date(Math.min(exp, Date.now() + 26 * 3600000)).toISOString(), last_ok: new Date().toISOString(), last_error: null });
     return { ok: true, idToken: j.idToken, rotated: !!j.refreshToken && j.refreshToken !== t.tok, source: t.source };
   }
   await saveAuth({ last_error: `${last.why}:${last.status}` }).catch(() => {});
@@ -204,7 +212,13 @@ async function daily() {
     }
     return { ok: false, why: t.why, status: (t as any).status, sent };
   }
-  const main = await api(t.idToken, 'GET', '/v5/sectionMain/PARENTS/WEB');
+  let main = await api(t.idToken, 'GET', '/v5/sectionMain/PARENTS/WEB');
+  if ((main.status === 401 || main.status === 403) && t.source === 'cached') {
+    const t2 = await getIdToken(true);
+    if (!t2.ok) return { ok: false, why: t2.why, status: (t2 as any).status };
+    (t as any).idToken = t2.idToken;
+    main = await api(t.idToken, 'GET', '/v5/sectionMain/PARENTS/WEB');
+  }
   const emb = main.body?._embedded ?? {};
   const secs: any[] = Array.isArray(main.body) ? main.body : Object.values(emb);
   const news = secs.find((s: any) => s?.type === 'MY_NEWS');
@@ -241,14 +255,15 @@ async function daily() {
   }
   let sent = 0;
   // 처음 가져올 때는 지난 글을 한꺼번에 알리지 않아요
-  if (fresh.length && (had ?? 0) > 0 && await claim(d, `school-${day}`)) {
+  const hourKst = new Date(Date.now() + 9 * 3600000).getUTCHours();
+  if (fresh.length && (had ?? 0) > 0 && hourKst >= 7 && hourKst < 23 && await claim(d, `school-${fresh.map((r) => r.id).sort().join(',').slice(0, 180)}`)) {
     const { data: mem } = await d.from('group_members').select('user_id').eq('group_id', gid);
     const ids = (mem ?? []).map((m: any) => m.user_id);
     const { data: offs } = await d.from('profiles').select('id').in('id', ids).eq('school_alert', false);
     const off = new Set((offs ?? []).map((o: any) => o.id));
     const shown = fresh.slice(0, 4).map((r) => `• ${r.title || r.kind}`);
     if (fresh.length > 4) shown.push(`외 ${fresh.length - 4}개`);
-    sent = await pushTo(d, ids.filter((i: string) => !off.has(i)), { title: `🏫 새 학교 알림 ${fresh.length}개`, body: shown.join('\n'), url: './?school=1', tag: `school-${day}` });
+    sent = await pushTo(d, ids.filter((i: string) => !off.has(i)), { title: `🏫 새 학교 알림 ${fresh.length}개`, body: shown.join('\n'), url: './?school=1', tag: `school-${day}-${hourKst}` });
   }
   // 오래된 글(90일 지남)은 첨부 파일과 함께 정리해요
   const cut = new Date(Date.now() - 90 * 86400000).toISOString();

@@ -4202,7 +4202,7 @@ async function prayerDo(fn) {
   finally { if (!typing()) render(); }
 }
 
-// 하이클래스 학교 알림: 서버가 매일 저녁 8시에 가정통신문·공지를 가져와 두면, 앱은 그걸 읽어 보여 줘요
+// 하이클래스 학교 알림: 서버가 낮 동안 30분마다 가정통신문·공지를 가져와 두면, 앱은 그걸 읽어 보여 줘요
 const HICLASS_NEWS = 'https://www.hiclass.net/main/myboard/news';
 async function loadSchool() {
   const gid = calGid(); if (!S.store || !S.store.schoolList || !gid) { S.school = null; return; }
@@ -4277,13 +4277,13 @@ function viewSchoolSheet() {
       <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">${list.length > 1 ? `<button type="button" class="btn small ghost" data-action="schoolOpen">목록으로</button>` : ''}
       <a class="btn small ghost" href="${HICLASS_NEWS}" target="_blank" rel="noopener">하이클래스에서 보기</a></div>`;
   } else if (!list.length) {
-    body = `<div class="eyebrow">${Sc.busy ? '불러오는 중이에요…' : '아직 가져온 학교 알림이 없어요. 매일 저녁 8시에 새 글을 가져와요.'}</div>`;
+    body = `<div class="eyebrow">${Sc.busy ? '불러오는 중이에요…' : '아직 가져온 학교 알림이 없어요. 아침 7시부터 밤 10시 반까지 30분마다 새 글을 가져와요.'}</div>`;
   } else {
     body = `<ul class="sch-list">${list.map((x) => `<li><button type="button" class="sch-row" data-action="schoolOpen" data-id="${esc(x.id)}">
       <span class="sch-kind${x.kind === '가정통신문' ? ' letter' : ''}">${esc(x.kind)}</span>
       <span class="sch-t">${esc(x.title || x.kind)}<span class="eyebrow" style="display:block">${esc(x.source)}${(x.files || []).some((f) => f.path) ? ' · 📎' : ''}</span></span>
       <span class="eyebrow sch-d">${esc(schoolDate(x.posted))}</span></button></li>`).join('')}</ul>
-      <p class="eyebrow" style="margin-top:10px">매일 저녁 8시에 하이클래스 '내 소식'에서 새 글을 가져와요. 최근 90일치만 남겨요.</p>`;
+      <p class="eyebrow" style="margin-top:10px">아침 7시부터 밤 10시 반까지 30분마다 하이클래스 '내 소식'에서 새 글을 가져와요. 최근 90일치만 남겨요.</p>`;
   }
   return `<div class="modal cal-modal" role="dialog" aria-modal="true" aria-labelledby="schTitle" data-action="schoolClose"><div class="modal-card cal-sheet sch-sheet" data-stop="1">
     <div class="cal-sheet-head"><h2 id="schTitle">🏫 ${head}</h2>
@@ -5764,7 +5764,7 @@ function viewNotifyCard() {
       <input type="checkbox" id="calAlertInput" ${S.profile.calAlert !== false ? 'checked' : ''} ${calOff ? 'disabled' : ''}></label>
     <label class="switch" for="calBriefInput"><span><span style="font-weight:600;display:block">아침 7시 오늘 일정 요약</span><span class="eyebrow">오늘 가족 일정이 있는 날만 한 번 보내요</span></span>
       <input type="checkbox" id="calBriefInput" ${S.profile.calBrief !== false ? 'checked' : ''} ${calOff ? 'disabled' : ''}></label>
-    ${S.profile.schoolAlert !== undefined ? `<label class="switch" for="schoolAlertInput"><span><span style="font-weight:600;display:block">새 학교 알림</span><span class="eyebrow">하이클래스에 새 가정통신문·공지가 올라오면 저녁 8시에 알려줘요</span></span>
+    ${S.profile.schoolAlert !== undefined ? `<label class="switch" for="schoolAlertInput"><span><span style="font-weight:600;display:block">새 학교 알림</span><span class="eyebrow">하이클래스에 새 가정통신문·공지가 올라오면 30분 안에 알려줘요 (밤 11시~아침 7시는 쉬어요)</span></span>
       <input type="checkbox" id="schoolAlertInput" ${S.profile.schoolAlert !== false ? 'checked' : ''}></label>` : ''}
     ${st === 'on' && !calOff ? `<button class="btn small ghost" data-action="calTestPush" style="align-self:flex-start">${ICON.bell || ''}<span>이 기기로 시험 알림 보내기</span></button>` : ''}
     ${calOff ? '' : viewAlertStatus()}`;
@@ -6781,7 +6781,7 @@ document.addEventListener('change', async (e) => {
   }
   if (e.target.id === 'schoolAlertInput') {
     const v = e.target.checked; S.profile.schoolAlert = v;
-    try { await S.store.saveProfile({ schoolAlert: v }); toast(v ? '새 학교 알림을 저녁 8시에 알려드릴게요.' + (S.push !== 'on' ? ' 위의 "이 기기로 알림 받기"도 켜 주세요.' : '') : '학교 알림 푸시를 껐어요. 홈 카드에서는 계속 볼 수 있어요.'); }
+    try { await S.store.saveProfile({ schoolAlert: v }); toast(v ? '새 학교 알림이 오면 알려드릴게요.' + (S.push !== 'on' ? ' 위의 "이 기기로 알림 받기"도 켜 주세요.' : '') : '학교 알림 푸시를 껐어요. 홈 카드에서는 계속 볼 수 있어요.'); }
     catch (err) { S.profile.schoolAlert = !v; render(); toast('설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.'); }
     return;
   }
