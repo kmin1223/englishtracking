@@ -775,6 +775,17 @@ span.gg-dan { color: var(--muted); cursor: default; }
 .av-item-pic { border-radius: 10px; overflow: hidden; display: flex; justify-content: center; background: var(--track); margin-bottom: 4px; }
 .av-item-pic svg { width: 100%; height: auto; }
 .av-item .btn { margin-top: 6px; }
+.av-buyrow { display: flex; gap: 6px; margin-top: 6px; } .av-buyrow .btn { margin-top: 0; flex: 1; } .av-buyrow .av-wishbtn { flex: 0 0 auto; padding: 0 10px; }
+.av-wishbtn[aria-pressed="true"] { background: var(--accent-soft); }
+.av-row { display: grid; grid-auto-flow: column; grid-auto-columns: 42%; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
+.av-row > * { scroll-snap-align: start; }
+.av-tabdot { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; font-weight: 700; }
+.av-nudge { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 12px; padding: 9px 12px; text-align: left; font-size: 14px; cursor: pointer; }
+.av-nudge.go { border-color: #EF9F27; background: rgba(250,199,117,.16); font-weight: 600; }
+.av-wish { flex-direction: row; gap: 12px; align-items: center; }
+.av-wish.empty { flex-direction: column; align-items: flex-start; gap: 4px; }
+.av-wish-pic { width: 88px; flex-shrink: 0; border-radius: 12px; overflow: hidden; }
+@media (min-width: 700px) { .av-row { grid-auto-columns: 180px; } }
 .av-titleprev { width: 100%; aspect-ratio: 5 / 3; display: flex; align-items: center; justify-content: center; background: #26215C; color: #FAC775; font-weight: 800; font-size: 17px; padding: 8px; text-align: center; }
 .av-lock { margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .av-classgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
@@ -2540,8 +2551,10 @@ function localAvatar(op, args = {}) {
   Object.keys(det).forEach((k) => { if (k < yday && !ledger[k]) ledger[k] = { pm, stars: det[k].s }; });
   LS.set('avStarDays', ledger);
   const piecesOf = (k) => (det[k] ? det[k].s : 0);
-  const earned = Object.keys(det).reduce((a, k) => a + piecesOf(k), 0);
   const lv = Math.max(LS.get('avMaxLevel', 1), avLevelOf(total)); LS.set('avMaxLevel', lv);
+  // 레벨 보상: 처음 계산한 레벨부터 오른 레벨마다 별 1개 (서버 avatar_level_stars와 같은 규칙)
+  if (LS.get('avLvFrom', null) == null) LS.set('avLvFrom', lv);
+  const earned = Object.keys(det).reduce((a, k) => a + piecesOf(k), 0) + Math.max(0, lv - LS.get('avLvFrom', lv));
   const goalFor = (mk) => { let g = null; (S.goals || []).forEach((x) => { if (x.month <= mk) g = x; }); return (g || (S.goals || [])[0] || { hours: 100 }).hours; };
   const monthMet = Object.keys(months).some((mk) => months[mk] >= goalFor(mk) * 3600);
   const owned = LS.get('avItems', []);
@@ -2583,7 +2596,7 @@ function localAvatar(op, args = {}) {
   if (op === 'gfinish') {
     const gm = games.find((x) => x.id === args.id && !x.done);
     if (gm) {
-      gm.done = true; gm.won = !!args.won && (!gm.at || Date.now() - gm.at >= 30000); gm.perfect = gm.won && args.first >= args.total;
+      gm.done = true; gm.won = !!args.won && (!gm.at || Date.now() - gm.at >= 10000); gm.perfect = gm.won && args.first >= args.total;
       let rv = LS.get('avReview', []).filter((w) => !(args.cleared || []).includes(w) || (args.missed || []).includes(w));
       (args.missed || []).slice(0, 10).forEach((w) => { rv = [w, ...rv.filter((x) => x !== w)]; });
       LS.set('avReview', rv.slice(0, 30));
@@ -2665,7 +2678,7 @@ function avCelebrate(b, a, { quietStars = false } = {}) {
   if (b && a.cls) {
     if (a.level > b.level) {
       const c = avClass(a.cls); const nt = avTier(a.level) > avTier(b.level);
-      q.unshift({ cheer: 'Level Up!', title: `Lv. ${a.level} 달성!`, sub: nt ? `${josa(c.weapons[avTier(a.level)], '을', '를')} 얻었어요!` : `${c.ko}가 더 강해졌어요`, power: nt ? 2 : 1, preview: a });
+      q.unshift({ cheer: 'Level Up!', title: `Lv. ${a.level} 달성!`, sub: (nt ? `${josa(c.weapons[avTier(a.level)], '을', '를')} 얻었어요!` : `${c.ko}가 더 강해졌어요`) + (a.starsEarned > b.starsEarned ? ` · 별 +${a.starsEarned - b.starsEarned}` : ''), power: nt ? 2 : 1, preview: a });
       skillList(a).filter((x) => x.lv > b.level && x.lv <= a.level).forEach((x) => q.splice(1, 0, { cheer: 'New Skill!', title: `${x.icon} 새 기술: ${x.ko}`, sub: `몬스터 사냥에서 ${x.k + 1}번 연속으로 맞히면 나가요`, power: 2, preview: a }));
     } else if (!quietStars && a.starsEarned > b.starsEarned) {
       const n = a.starsEarned - b.starsEarned;
@@ -2832,7 +2845,10 @@ function avItemCard(it, A) {
   let action;
   if (owned) action = on ? `<button class="btn small" data-action="avEquip" data-slot="${it.slot}" data-item="" ${it.price === 0 ? 'disabled' : ''}>${it.price === 0 ? '기본' : '벗기'}</button>` : `<button class="btn small primary" data-action="avEquip" data-slot="${it.slot}" data-item="${it.id}">입기</button>`;
   else if (it.price == null) action = `<span class="av-lock">🔒 ${esc(it.unlockKo || '보상')}</span>`;
-  else action = `<button class="btn small${A.stars >= it.price ? ' primary' : ''}" data-action="avBuy" data-item="${it.id}">⭐ ${it.price} 사기</button>`;
+  else {
+    const wished = LS.get(avWishKey(), null) === it.id;
+    action = `<div class="av-buyrow"><button class="btn small${A.stars >= it.price ? ' primary' : ''}" data-action="avBuy" data-item="${it.id}">⭐ ${it.price} 사기</button>${A.stars < it.price ? `<button class="btn small ghost av-wishbtn" data-action="avWish" data-item="${wished ? '' : it.id}" aria-pressed="${wished}" aria-label="${wished ? '목표 지우기' : '갖고 싶은 것으로 정하기'}">🎯</button>` : ''}</div>`;
+  }
   return `<div class="av-item${on && owned ? ' on' : ''}">
     <div class="av-item-pic">${preview}</div>
     <div style="font-weight:600;font-size:14px">${esc(it.ko)}</div>
@@ -2845,16 +2861,20 @@ function viewHero() {
   const A = S.avatar;
   if (!A || !S.avItems) return `<div class="screen"><h1 class="title">아바타</h1><div class="card"><div class="empty">${S.avatarError ? esc(S.avatarError) : '불러오는 중…'}</div></div></div>`;
   if (!A.cls) return `<div class="screen"><h1 class="title">아바타</h1>${viewClassPick(false)}</div>`;
-  const c = avClass(A.cls); const t = avTitle(A); const tier = avTier(A.level);
-  const slot = S.avSlot || 'head';
-  const items = S.avItems.filter((x) => x.slot === slot && (!x.cls || x.cls === A.cls));
+  const c = avClass(A.cls); const t = avTitle(A);
   const name = (S.profile && S.profile.name) || '';
   const minutes = A.canSetMinutes
     ? `<div class="card" style="gap:10px"><div style="font-weight:600">별 기준 시간</div><div class="pz-chips">${PIECE_CHOICES.map((m) => `<button class="chip" data-action="pzMinutes" data-m="${m}" aria-pressed="${m === A.pieceMinutes}">${fmtKo(m * 60)}</button>`).join('')}</div><p class="eyebrow" style="margin:0">이 시간만큼 공부할 때마다 별 1개를 받아요. 바꾸면 오늘부터 적용되고, 지난날 받은 별은 그대로예요.${(S.groups || []).length ? ' 여기서 바꾸면 <b>나에게만</b> 적용돼요.' : ''}</p>${(S.groups || []).length ? `<button class="btn" data-action="pzMinutesAll" data-m="${A.pieceMinutes}">그룹 멤버 모두 ${fmtKo(A.pieceMinutes * 60)}마다 별 받기</button><p class="eyebrow" style="margin:0">멤버마다 다르게 정하려면 그룹 화면에서 멤버 이름을 눌러요.</p>` : ''}</div>` : '';
   const gallery = S.avGallery && S.avGallery.length ? `<button class="btn" data-action="avGalleryOpen">🖼️ 지난 그림 퍼즐 ${S.avGallery.length}점 보기</button>` : '';
-  return `<div class="screen">
-    <div class="between"><h1 class="title">아바타</h1><span class="av-stars big">⭐ ${A.stars}</span></div>
-    <div class="card av-hero">
+  const tab = S.avTab || 'me';
+  const can = avAffordable(A); const st = A.badgeStats ? badgeList(A.badgeStats) : [];
+  const tabs = `<div class="seg av-tabs" role="tablist" aria-label="아바타 보기" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[
+    ['me', '내 캐릭터'], ['shop', `상점${can.length ? ` <span class="av-tabdot">${can.length}</span>` : ''}`], ['badge', `배지 ${st.filter((b) => b.got).length}`],
+  ].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" data-action="avTab" data-t="${k}">${l}</button>`).join('')}</div>`;
+  let body;
+  if (tab === 'shop') body = `${viewAvWish(A)}${viewAvAffordable(A, can)}${viewAvShop(A)}`;
+  else if (tab === 'badge') body = `${viewBadges(A)}${gallery}`;
+  else body = `<div class="card av-hero">
       <div class="av-hero-pic">${avatarHTML(A, { width: 240, live: true, label: `${name} ${c.ko} 레벨 ${A.level}` })}</div>
       <div class="eyebrow" style="font-size:12px;margin-top:-6px">손가락으로 밀면 캐릭터가 돌아가요</div>
       <div style="width:100%;display:flex;flex-direction:column;gap:6px">
@@ -2863,22 +2883,72 @@ function viewHero() {
         ${avLevelBar(A)}
         <div class="pz-today">${esc(avStarLine(A))}</div>
         ${avPiggyLine(A)}
+        ${avShopNudge(A, can)}
       </div>
       <button class="btn small" data-action="avClassOpen">캐릭터 바꾸기</button>
     </div>
     ${viewGameCard()}
-    ${viewBadges(A)}
-    <div class="card" style="gap:12px">
-      <div class="between"><span style="font-weight:700">옷장과 상점</span><span class="eyebrow">별 ${A.stars}개</span></div>
-      <div class="pz-chips" role="tablist">${AV_SLOTS.map(([id, ko]) => `<button class="chip" role="tab" data-action="avSlot" data-slot="${id}" aria-pressed="${id === slot}">${ko}</button>`).join('')}</div>
-      <div class="av-items">${items.map((it) => avItemCard(it, A)).join('')}</div>
-    </div>
     ${minutes}
-    ${gallery}
-    <p class="notice">${ICON.info}<span>레벨은 지금까지 공부한 시간으로 올라가고 내려가지 않아요(Lv. 10 강철, Lv. 30 황금, Lv. 50 전설 무기).${A.manualCounts === false ? ' 직접 추가한 기록은 별·레벨에 들어가지 않아요(방장이 넣은 기록은 인정).' : ''} 공부 ${fmtKo(A.pieceMinutes * 60)}마다 별 1개(하루 최대 ${A.dailyMax}개)를 받아 상점에서 써요. 별이 되지 못한 시간은 🐷 저금통에 남아 다음 날 하루 동안 더해져요(하루를 쉬면 비워지고, 별 ${A.dailyMax}개를 다 받은 날은 넘기지 않아요). 🔒 아이템은 목표를 이루면 저절로 받아요.${A.canSetMinutes ? '' : ' 별 기준 시간은 방장이 정해요.'}</span></p>
+    <p class="notice">${ICON.info}<span>레벨은 지금까지 공부한 시간으로 올라가고 내려가지 않아요(Lv. 10 강철, Lv. 30 황금, Lv. 50 전설 무기).${A.manualCounts === false ? ' 직접 추가한 기록은 별·레벨에 들어가지 않아요(방장이 넣은 기록은 인정).' : ''} 공부 ${fmtKo(A.pieceMinutes * 60)}마다 별 1개(하루 최대 ${A.dailyMax}개)를 받아 상점에서 써요. 별이 되지 못한 시간은 🐷 저금통에 남아 다음 날 하루 동안 더해져요(하루를 쉬면 비워지고, 별 ${A.dailyMax}개를 다 받은 날은 넘기지 않아요). 🔒 아이템은 목표를 이루면 저절로 받아요.${A.canSetMinutes ? '' : ' 별 기준 시간은 방장이 정해요.'}</span></p>`;
+  return `<div class="screen">
+    <div class="between"><h1 class="title">아바타</h1><span class="av-stars big">⭐ ${A.stars}</span></div>
+    ${tabs}
+    ${body}
   </div>`;
 }
-
+// 상점: 지금 살 수 있는 것(이 캐릭터가 쓸 수 있고, 아직 없고, 별이 충분한 것). 비싼 것부터
+function avAffordable(A) {
+  return (S.avItems || []).filter((x) => x.price > 0 && (!x.cls || x.cls === A.cls) && !avOwned(x.id) && x.price <= A.stars).sort((a, b) => b.price - a.price);
+}
+// 홈 바로가기 아래 한 줄: 목표 아이템, 살 수 있는 아이템 수, 아니면 별 수
+function avTileSub(A) {
+  if (!S.avItems) return `별 ${A.stars}개`;
+  const w = avWish(A);
+  if (w) return A.stars >= w.price ? '🎯 살 수 있어요!' : `🎯 별 ${w.price - A.stars}개 더`;
+  const n = avAffordable(A).length;
+  return n ? `별 ${A.stars}개 · 살 것 ${n}개` : `별 ${A.stars}개`;
+}
+function avWishKey() { return 'avWish_' + ((S.store && S.store.uid) || 'local'); }
+function avWish(A) { const id = LS.get(avWishKey(), null); const it = id && avItem(id); return it && it.price > 0 && (!it.cls || it.cls === A.cls) && !avOwned(it.id) ? it : null; }
+// 내 캐릭터 화면: 별로 살 수 있는 게 있으면 상점으로 안내
+function avShopNudge(A, can) {
+  const w = avWish(A);
+  if (w) return A.stars >= w.price
+    ? `<button class="av-nudge go" data-action="avTab" data-t="shop">🎯 ${esc(josa(w.ko, '을', '를'))} 살 수 있어요! 상점에서 사기 ›</button>`
+    : `<button class="av-nudge" data-action="avTab" data-t="shop">🎯 ${esc(w.ko)}까지 별 ${w.price - A.stars}개 남았어요 ›</button>`;
+  if (can.length) return `<button class="av-nudge go" data-action="avTab" data-t="shop">🛍️ 별 ${A.stars}개로 살 수 있는 아이템이 ${can.length}개 있어요 ›</button>`;
+  return '';
+}
+function viewAvWish(A) {
+  const w = avWish(A);
+  if (!w) return `<div class="card av-wish empty"><span style="font-weight:700">🎯 갖고 싶은 것</span><span class="eyebrow" style="font-size:13px">아래 아이템에서 🎯를 누르면 목표로 정해져요. 별을 얼마나 모았는지 여기와 홈에서 보여 줘요.</span></div>`;
+  const pct = Math.min(100, (A.stars / w.price) * 100);
+  return `<div class="card av-wish">
+    <div class="av-wish-pic">${w.slot === 'title' ? `<div class="av-titleprev" lang="en">${esc(w.en)}</div>` : avatarHTML({ ...A, equip: { ...A.equip, [w.slot]: w.id } }, { width: 88, fluid: true, label: w.ko })}</div>
+    <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1">
+      <div class="between"><span style="font-weight:700">🎯 ${esc(w.ko)}</span><button class="iconbtn" style="width:30px;height:30px" data-action="avWish" data-item="" aria-label="목표 지우기">${ICON.close}</button></div>
+      <div class="av-xp"><div style="width:${pct.toFixed(0)}%;background:linear-gradient(90deg,#FAC775,#EF9F27)"></div></div>
+      <div class="eyebrow" style="font-size:12px">${A.stars >= w.price ? `별이 다 모였어요! (⭐ ${w.price})` : `별 ${A.stars} / ${w.price} · ${w.price - A.stars}개 더 모으면 돼요`}</div>
+      ${A.stars >= w.price ? `<button class="btn small primary" data-action="avBuy" data-item="${w.id}">⭐ ${w.price} 사기</button>` : ''}
+    </div>
+  </div>`;
+}
+function viewAvAffordable(A, can) {
+  if (!can.length) return '';
+  return `<div class="card" style="gap:10px">
+    <div class="between"><span style="font-weight:700">🛍️ 지금 살 수 있어요</span><span class="eyebrow">${can.length}개</span></div>
+    <div class="av-row">${can.slice(0, 8).map((it) => avItemCard(it, A)).join('')}</div>
+  </div>`;
+}
+function viewAvShop(A) {
+  const slot = S.avSlot || 'head';
+  const items = S.avItems.filter((x) => x.slot === slot && (!x.cls || x.cls === A.cls));
+  return `<div class="card" style="gap:12px">
+    <div class="between"><span style="font-weight:700">옷장과 상점</span><span class="eyebrow">별 ${A.stars}개</span></div>
+    <div class="pz-chips" role="tablist">${AV_SLOTS.map(([id, ko]) => `<button class="chip" role="tab" data-action="avSlot" data-slot="${id}" aria-pressed="${id === slot}">${ko}</button>`).join('')}</div>
+    <div class="av-items">${items.map((it) => avItemCard(it, A)).join('')}</div>
+  </div>`;
+}
 // 그룹: 멤버 아바타
 const memberAv = (id) => (S.boardAvatars || {})[id] || null;
 function viewMemberAvSheet() {
@@ -4311,7 +4381,7 @@ function viewHomeTiles(mi, today) {
   const A = S.avatar;
   if (A && S.avItems) {
     const c = A.cls ? avClass(A.cls) : null;
-    t.push(`<button class="ht" data-action="tab" data-tab="hero"><span class="ht-ico av" aria-hidden="true">${c ? avatarHTML(A, { width: 34, crop: true }) : '🛡️'}</span><span class="ht-t">${c ? `내 ${esc(c.ko)}` : '아바타'}</span><span class="ht-s">${c ? `별 ${A.stars}개` : '골라 보세요'}</span></button>`);
+    t.push(`<button class="ht" data-action="tab" data-tab="hero"><span class="ht-ico av" aria-hidden="true">${c ? avatarHTML(A, { width: 34, crop: true }) : '🛡️'}</span><span class="ht-t">${c ? `내 ${esc(c.ko)}` : '아바타'}</span><span class="ht-s">${c ? avTileSub(A) : '골라 보세요'}</span></button>`);
   } else {
     t.push(`<button class="ht" data-action="tab" data-tab="hero"><span class="ht-ico" aria-hidden="true">🛡️</span><span class="ht-t">아바타</span><span class="ht-s">상점 · 게임</span></button>`);
   }
@@ -6580,6 +6650,8 @@ document.addEventListener('click', async (e) => {
     case 'avClassOpen': S.avClassSheet = true; render(); break;
     case 'avClassClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.avClassSheet = false; render(); break;
     case 'avSlot': S.avSlot = el.dataset.slot; render(); break;
+    case 'avTab': S.avTab = el.dataset.t; if (S.tab !== 'hero') S.tab = 'hero'; render(); window.scrollTo(0, 0); break;
+    case 'avWish': { const id = el.dataset.item || null; LS.set(avWishKey(), id); if (id) { const it = avItem(id); toast(`🎯 ${josa(it ? it.ko : '아이템', '을', '를')} 목표로 정했어요`); } render(); break; }
     case 'readDoneClose': S.readDone = null; render(); break;
     case 'readAgain': S.readDone = null; startTimer('소리내어 읽기'); break;
     case 'calMonth': { const dd = Number(el.dataset.d); calShiftMonth(dd); calSlideIn(dd); break; }
