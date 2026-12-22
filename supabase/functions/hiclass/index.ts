@@ -128,6 +128,7 @@ function toNotice(it: any, gid: string) {
     source, students: String(it?.eletter?.studentNames || '').slice(0, 120),
     posted: new Date(Number(it.posted) || Date.now()).toISOString(),
     body: toText(it.postContent || ''),
+    post_type: String(it.postType || '').slice(0, 30) || null,
   };
 }
 

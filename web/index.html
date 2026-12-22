@@ -4204,6 +4204,10 @@ async function prayerDo(fn) {
 
 // 하이클래스 학교 알림: 서버가 낮 동안 30분마다 가정통신문·공지를 가져와 두면, 앱은 그걸 읽어 보여 줘요
 const HICLASS_NEWS = 'https://www.hiclass.net/main/myboard/news';
+// 휴대폰에서는 하이클래스 앱으로 그 글을 바로 열어요(하이클래스 웹이 앱을 열 때 쓰는 주소 형식과 같아요)
+function schoolOs() { const u = navigator.userAgent || ''; return /android/i.test(u) ? 'AndroidOS' : (/iphone|ipad|ipod/i.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) ? 'iOS' : ''; }
+const SCH_TYPE = { '가정통신문': 'ALARM_PLUS', '공지': 'NOTE', '앨범': 'ALBUM' };
+function schoolAppUrl(n) { const t = n.type || SCH_TYPE[n.kind] || ''; return `hiclassapp://hiclass.net/post/detail?id=${encodeURIComponent(n.id)}${t ? `&type=${encodeURIComponent(t)}` : ''}`; }
 async function loadSchool() {
   const gid = calGid(); if (!S.store || !S.store.schoolList || !gid) { S.school = null; return; }
   if (!S.school || S.school.gid !== gid) { const c = LS.get('sch_' + gid, null); S.school = { gid, list: c ? c.list : null, status: c ? c.status : null }; }
@@ -4275,7 +4279,8 @@ function viewSchoolSheet() {
       <div class="sch-body">${n.body ? esc(n.body) : (n.files || []).some((f) => f && f.path) ? '' : '<span class="eyebrow">내용이 비어 있어요. 첨부 파일이나 설문은 하이클래스에서 확인해 주세요.</span>'}</div>
       ${viewSchoolImages(n)}
       <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">${list.length > 1 ? `<button type="button" class="btn small ghost" data-action="schoolOpen">목록으로</button>` : ''}
-      <a class="btn small ghost" href="${HICLASS_NEWS}" target="_blank" rel="noopener">하이클래스에서 보기</a></div>`;
+      ${schoolOs() ? `<a class="btn small" href="${esc(schoolAppUrl(n))}">하이클래스 앱에서 열기</a>
+      <a class="btn small ghost" href="${HICLASS_NEWS}" target="_blank" rel="noopener">웹으로 보기</a>` : `<a class="btn small ghost" href="${HICLASS_NEWS}" target="_blank" rel="noopener">하이클래스에서 보기</a>`}</div>`;
   } else if (!list.length) {
     body = `<div class="eyebrow">${Sc.busy ? '불러오는 중이에요…' : '아직 가져온 학교 알림이 없어요. 아침 7시부터 밤 10시 반까지 30분마다 새 글을 가져와요.'}</div>`;
   } else {
