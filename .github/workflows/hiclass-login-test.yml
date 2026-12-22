@@ -1,0 +1,24 @@
+# 하이클래스 로그인 시험 (손으로만 실행). 읽기만 하고, 기록에는 단계와 개수만 남겨요.
+name: 하이클래스 로그인 시험
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm i --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: 로그인 시험
+        env:
+          HICLASS_KAKAO_ID: ${{ secrets.HICLASS_KAKAO_ID }}
+          HICLASS_KAKAO_PW: ${{ secrets.HICLASS_KAKAO_PW }}
+        run: node scripts/hiclass_login_test.mjs
