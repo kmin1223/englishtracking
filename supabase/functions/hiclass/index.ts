@@ -55,7 +55,7 @@ async function test() {
   if (!t.ok) return { ok: false, step: 'token', ...t };
   const main = await api(t.idToken, 'GET', '/v5/sectionMain/PARENTS/WEB');
   const emb = main.body?._embedded ?? {};
-  const embArr = Object.values(emb).find((v) => Array.isArray(v)) as any[] | undefined;
+  const embArr = (Object.values(emb).find((v) => Array.isArray(v)) as any[] | undefined) ?? (Object.keys(emb).every((k) => /^\d+$/.test(k)) ? Object.values(emb) : undefined);
   const secs: any[] = Array.isArray(main.body) ? main.body : (main.body?.sections ?? main.body?.content ?? embArr ?? []);
   const summary = (secs || []).map((s: any) => ({ sectionId: s?.sectionId, type: s?.sectionType ?? s?.type, title: s?.title ?? s?.sectionName ?? s?.name, n: Array.isArray(s?.contents) ? s.contents.length : null, keys: keysOf(s).slice(0, 15) }));
   const news = (secs || []).find((s: any) => /news|소식/i.test(`${s?.sectionType ?? ''} ${s?.type ?? ''} ${s?.title ?? ''} ${s?.sectionName ?? ''}`)) ?? (secs || []).find((s: any) => Array.isArray(s?.contents) && s.contents.length);
