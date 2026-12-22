@@ -819,6 +819,10 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
 .sch-file { display: block; padding: 10px 12px; border-radius: 12px; background: rgba(79,124,255,.08); color: inherit; text-decoration: none; font-weight: 600; font-size: 14.5px; overflow-wrap: anywhere; }
 a.sch-file:active { opacity: .7; }
 .sch-file.off { background: rgba(0,0,0,.04); font-weight: 500; }
+.sch-imgs { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.sch-img { display: block; border-radius: 12px; overflow: hidden; background: rgba(0,0,0,.04); }
+.sch-img img { display: block; width: 100%; height: auto; }
+.sch-img.wait { padding: 28px 12px; text-align: center; }
 .sch-body { white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; font-size: 15.5px; line-height: 1.65; }
 @media (min-width: 720px) { .modal-card.sch-sheet { width: min(94vw, 760px); max-width: 760px; } .sch-body { font-size: 17px; } }
 .qt-sheet .cal-sheet-body { gap: 14px; }
@@ -4216,8 +4220,18 @@ async function schoolLoadFiles(n) {
   catch (e) { S.schoolUrlErr = true; }
   if (S.schoolSheet && S.schoolSheet.id === n.id) render();
 }
+const schoolIsImg = (f) => /^image\//.test(String(f.type || '')) || /\.(jpe?g|png|gif|webp|heic)$/i.test(String(f.name || f.path || ''));
+// 글에 붙은 사진은 본문 아래에 그림으로 바로 보여 줘요(누르면 크게 열려요)
+function viewSchoolImages(n) {
+  const im = (n.files || []).filter((f) => f && f.path && schoolIsImg(f)); if (!im.length) return '';
+  return `<div class="sch-imgs">${im.map((f) => {
+    const u = S.schoolUrls && S.schoolUrls[f.path];
+    return u ? `<a class="sch-img" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(f.name)} 크게 보기"><img src="${esc(u)}" alt="${esc(f.name)}" loading="lazy"></a>`
+      : `<div class="sch-img wait eyebrow">${S.schoolUrlErr ? '사진을 열 수 없어요' : '사진 불러오는 중…'}</div>`;
+  }).join('')}</div>`;
+}
 function viewSchoolFiles(n) {
-  const fs = (n.files || []).filter((f) => f && f.name); if (!fs.length) return '';
+  const fs = (n.files || []).filter((f) => f && f.name && !(f.path && schoolIsImg(f))); if (!fs.length) return '';
   return `<div class="sch-files">${fs.map((f) => {
     const label = `📎 ${esc(f.name)}${f.size ? ` <span class="eyebrow">(${schoolSize(f.size)})</span>` : ''}`;
     const u = f.path && S.schoolUrls && S.schoolUrls[f.path];
@@ -4252,7 +4266,8 @@ function viewSchoolSheet() {
     body = `<div class="sch-meta eyebrow">${esc(n.source)}${n.students ? ` · 받는 사람 ${esc(n.students)}` : ''} · ${esc(schoolDate(n.posted))}</div>
       <h3 class="sch-title">${esc(n.title || n.kind)}</h3>
       ${viewSchoolFiles(n)}
-      <div class="sch-body">${n.body ? esc(n.body) : '<span class="eyebrow">내용이 비어 있어요. 첨부 파일이나 설문은 하이클래스에서 확인해 주세요.</span>'}</div>
+      <div class="sch-body">${n.body ? esc(n.body) : (n.files || []).some((f) => f && f.path) ? '' : '<span class="eyebrow">내용이 비어 있어요. 첨부 파일이나 설문은 하이클래스에서 확인해 주세요.</span>'}</div>
+      ${viewSchoolImages(n)}
       <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">${list.length > 1 ? `<button type="button" class="btn small ghost" data-action="schoolOpen">목록으로</button>` : ''}
       <a class="btn small ghost" href="${HICLASS_NEWS}" target="_blank" rel="noopener">하이클래스에서 보기</a></div>`;
   } else if (!list.length) {
