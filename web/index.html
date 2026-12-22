@@ -657,6 +657,9 @@ span.gg-dan { color: var(--muted); cursor: default; }
 /* 도감·기술 카드 */
 .dex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .ib-btn { position: relative; }
+.sch-who { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 1px 7px 1px 5px; border-radius: 999px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--fg); margin-top: 2px; vertical-align: 1px; }
+.sch-who i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); display: inline-block; }
+.sch-filter { margin-bottom: 8px; }
 .ib-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #E24B4A; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .ib-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ib-row { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 12px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
@@ -4423,6 +4426,32 @@ function viewSchoolFiles(n) {
   }).join('')}</div>`;
 }
 function schoolSeen() { return LS.get('schoolSeen', 0); }
+// 학교 알림 이름표: 반 이름(예: 5학년 샘물반)을 아이에게 이어요. 가정통신문에 오는 '받는 아이' 이름이 아이 목록이고,
+// 반 글에 아이 이름이 나오면 그 반, 남은 반과 아이가 하나씩이면 서로 짝지어요.
+function schoolKids() {
+  const list = (S.school && S.school.list) || [];
+  const mem = (S.calHome && S.calHome.members && S.calHome.members.length ? S.calHome.members : calMembers()) || [];
+  const names = new Set(); list.forEach((n) => String(n.students || '').split(',').map((x) => calGiven(x.trim())).filter(Boolean).forEach((x) => names.add(x)));
+  const kids = mem.filter((m) => names.has(calGiven(m.name)));
+  const classes = [...new Set(list.map((n) => n.source).filter((x) => /\d+학년/.test(x || '')))];
+  const map = {};
+  classes.forEach((c) => { const hit = kids.filter((k) => list.some((n) => n.source === c && `${n.title || ''} ${n.body || ''}`.includes(calGiven(k.name)))); if (hit.length === 1) map[c] = hit[0].id; });
+  const freeC = classes.filter((c) => !map[c]); const freeK = kids.filter((k) => !Object.values(map).includes(k.id));
+  if (freeC.length === 1 && freeK.length === 1) map[freeC[0]] = freeK[0].id;
+  return { map, kids, mem };
+}
+function schoolTag(n, K) {
+  const src = n.source || '';
+  if (n.type === 'HINOTICE' || !src) return { key: 'school', label: '하이클래스', color: 'var(--tag0)' };
+  const gradeOf = (id) => { const c = Object.keys(K.map).find((x) => K.map[x] === id); return c ? (c.match(/\d+학년/) || [''])[0] : ''; };
+  const kidTag = (id) => { const m = K.mem.find((x) => x.id === id); return { key: id, label: `${calGiven(m ? m.name : '')} ${gradeOf(id)}`.trim(), color: calMemberColor(id, K.mem) }; };
+  if (/\d+학년/.test(src)) return K.map[src] ? kidTag(K.map[src]) : { key: `c:${src}`, label: src, color: 'var(--tag0)' };
+  const to = String(n.students || '').split(',').map((x) => calGiven(x.trim())).filter(Boolean);
+  const hit = K.kids.filter((k) => to.includes(calGiven(k.name)));
+  if (hit.length === 1 && to.length === 1) return kidTag(hit[0].id);
+  return { key: 'school', label: '학교 전체', color: 'var(--tag0)' };
+}
+const schoolChip = (t) => `<span class="sch-who" style="--c:${t.color}"><i></i>${esc(t.label)}</span>`;
 function schoolDate(iso) { const d = new Date(iso); const t = new Date(); const same = ymd(d) === ymd(t); return same ? '오늘' : `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`; }
 function viewHomeSchool() {
   const Sc = S.school; if (!Sc || Sc.gid !== calGid()) return '';
@@ -4432,10 +4461,10 @@ function viewHomeSchool() {
   return `<div class="card sch-home">
     <div class="between"><div style="font-weight:700">🏫 학교 알림${fresh ? ` <span class="pill sch-new">새 글 ${fresh}</span>` : ''}</div><span class="eyebrow">하이클래스</span></div>
     ${st.broken ? `<div class="notice" style="margin:6px 0 0">${ICON.info}<span>하이클래스 연결이 끊겨서 새 글을 못 가져오고 있어요. 경민님이 토큰을 다시 넣으면 돼요.</span></div>` : ''}
-    <ul class="sch-list">${list.slice(0, 3).map((n) => `<li><button type="button" class="sch-row" data-action="schoolOpen" data-id="${esc(n.id)}">
+    <ul class="sch-list">${(() => { const K = schoolKids(); return list.slice(0, 3).map((n) => `<li><button type="button" class="sch-row" data-action="schoolOpen" data-id="${esc(n.id)}">
       <span class="sch-kind${n.kind === '가정통신문' ? ' letter' : ''}">${esc(n.kind)}</span>
-      <span class="sch-t">${Date.parse(n.posted) > seen ? '<i class="sch-dot" aria-label="새 글"></i>' : ''}${esc(n.title || n.kind)}</span>
-      <span class="eyebrow sch-d">${esc(schoolDate(n.posted))}</span></button></li>`).join('')}</ul>
+      <span class="sch-t">${Date.parse(n.posted) > seen ? '<i class="sch-dot" aria-label="새 글"></i>' : ''}${esc(n.title || n.kind)}<span style="display:block">${schoolChip(schoolTag(n, K))}</span></span>
+      <span class="eyebrow sch-d">${esc(schoolDate(n.posted))}</span></button></li>`).join(''); })()}</ul>
     ${list.length > 3 ? `<button type="button" class="btn small ghost" data-action="schoolOpen" style="align-self:flex-start">전체 ${list.length}개 보기</button>` : ''}
   </div>`;
 }
@@ -4445,7 +4474,7 @@ function viewSchoolSheet() {
   const head = n ? esc(n.kind) : '학교 알림';
   let body;
   if (n) {
-    body = `<div class="sch-meta eyebrow">${esc(n.source)}${n.students ? ` · 받는 사람 ${esc(n.students)}` : ''} · ${esc(schoolDate(n.posted))}</div>
+    body = `<div style="margin-bottom:4px">${schoolChip(schoolTag(n, schoolKids()))}</div><div class="sch-meta eyebrow">${esc(n.source)}${n.students ? ` · 받는 사람 ${esc(n.students)}` : ''} · ${esc(schoolDate(n.posted))}</div>
       <h3 class="sch-title">${esc(n.title || n.kind)}</h3>
       ${viewSchoolFiles(n)}
       <div class="sch-body">${n.body ? esc(n.body) : (n.files || []).some((f) => f && f.path) ? '' : '<span class="eyebrow">내용이 비어 있어요. 첨부 파일이나 설문은 하이클래스에서 확인해 주세요.</span>'}</div>
@@ -4455,9 +4484,16 @@ function viewSchoolSheet() {
   } else if (!list.length) {
     body = `<div class="eyebrow">${Sc.busy ? '불러오는 중이에요…' : '아직 가져온 학교 알림이 없어요. 아침 7시부터 밤 10시 반까지 30분마다 새 글을 가져와요.'}</div>`;
   } else {
-    body = `<ul class="sch-list">${list.map((x) => `<li><button type="button" class="sch-row" data-action="schoolOpen" data-id="${esc(x.id)}">
+    const K = schoolKids(); const tagged = list.map((x) => ({ x, t: schoolTag(x, K) }));
+    const keys = [...new Set(tagged.map((r) => r.t.key))];
+    const flt = S.schoolFilter && (S.schoolFilter === 'all' || keys.includes(S.schoolFilter)) ? S.schoolFilter : 'all';
+    const kidKeys = K.kids.map((k) => k.id).filter((id) => keys.includes(id)).concat(keys.filter((k) => k.startsWith('c:')));
+    const chips = [['all', '전체'], ...kidKeys.map((k) => [k, tagged.find((r) => r.t.key === k).t.label]), ...(keys.includes('school') ? [['school', '학교']] : [])];
+    const shown = tagged.filter((r) => flt === 'all' || r.t.key === flt);
+    body = `${chips.length > 2 ? `<div class="pz-chips sch-filter" role="tablist" aria-label="누구 알림만 볼지">${chips.map(([k, l]) => `<button class="chip" role="tab" data-action="schoolFilter" data-k="${esc(k)}" aria-pressed="${k === flt}">${esc(l)} <span class="eyebrow" style="font-size:11px">${k === 'all' ? list.length : tagged.filter((r) => r.t.key === k).length}</span></button>`).join('')}</div>` : ''}
+    <ul class="sch-list">${shown.map(({ x, t }) => `<li><button type="button" class="sch-row" data-action="schoolOpen" data-id="${esc(x.id)}">
       <span class="sch-kind${x.kind === '가정통신문' ? ' letter' : ''}">${esc(x.kind)}</span>
-      <span class="sch-t">${esc(x.title || x.kind)}<span class="eyebrow" style="display:block">${esc(x.source)}${(x.files || []).some((f) => f.path) ? ' · 📎' : ''}</span></span>
+      <span class="sch-t">${esc(x.title || x.kind)}<span class="eyebrow" style="display:block">${schoolChip(t)} ${esc(x.source)}${(x.files || []).some((f) => f.path) ? ' · 📎' : ''}</span></span>
       <span class="eyebrow sch-d">${esc(schoolDate(x.posted))}</span></button></li>`).join('')}</ul>
       <p class="eyebrow" style="margin-top:10px">아침 7시부터 밤 10시 반까지 30분마다 하이클래스 '내 소식'에서 새 글을 가져와요. 최근 90일치만 남겨요.</p>`;
   }
@@ -6784,6 +6820,7 @@ document.addEventListener('click', async (e) => {
       else if (q.get('qt')) { S.tab = 'home'; }
       render(); break; }
     case 'pushNudgeOn': pushOn(); break;
+    case 'schoolFilter': S.schoolFilter = el.dataset.k; render(); { const b = document.querySelector('.cal-sheet-body'); if (b) b.scrollTop = 0; } break;
     case 'pushNudgeClose': LS.set('pushNudgeAt', Date.now()); render(); break;
     case 'gmLevelUp': { LS.set(gmLevelKey(), el.dataset.lv); const lvko = (GM_LEVELS.find((x) => x[0] === el.dataset.lv) || [])[1]; toast(`${lvko} 단계로 바꿨어요. 다음 판부터 적용돼요`); render(); break; }
     case 'wordBookOpen': S.wordBook = { lv: S.wordBook ? S.wordBook.lv : 1 }; render(); gmWords().then(() => loadWordStats(true)).then(() => { if (S.wordBook) render(); }); break;
