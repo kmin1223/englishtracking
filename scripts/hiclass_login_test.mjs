@@ -66,6 +66,8 @@ async function main() {
     for (const cb of await page.locator('input[type="checkbox"]').all()) {
       if (await cb.isChecked().catch(() => false)) await cb.uncheck({ force: true }).catch(() => {});
     }
+    const desc = async (l) => l.evaluate(e => [e.name, e.type, e.placeholder].join('|')).catch(() => '?');
+    log('  아이디 칸', await desc(idBox), '/ 비밀번호 칸', await desc(pwBox));
     await idBox.fill(ID);
     await pwBox.fill(PW);
     await page.getByRole('button', { name: /^(로그인|Log In)$/ }).first().click();
@@ -81,6 +83,17 @@ async function main() {
     }
     await page.waitForLoadState('networkidle').catch(() => {});
     log('4 도착', where(page.url()));
+    if (page.url().includes('kakao.com')) {
+      const diag = await page.evaluate(() => {
+        const frames = [...document.querySelectorAll('iframe')].map(f => { try { return new URL(f.src).host; } catch { return 'inline'; } });
+        const msgs = [...document.querySelectorAll('[role="alert"], [class*="error"], [class*="Error"], [class*="desc_error"], [class*="txt_message"]')]
+          .map(e => (e.innerText || '').trim()).filter(t => t && t.length < 120 && !/@|\d{3,}/.test(t)).slice(0, 5);
+        const btn = [...document.querySelectorAll('button')].find(b => /^(로그인|Log In)$/.test((b.innerText||'').trim()));
+        return { frames, msgs, btnDisabled: btn ? btn.disabled : null, heads: [...document.querySelectorAll('h1,h2,h3,strong')].map(e=>(e.innerText||'').trim()).filter(t=>t && t.length<60 && !/@|\d{3,}/.test(t)).slice(0,6) };
+      }).catch(() => ({}));
+      log('  진단', JSON.stringify(diag));
+      result = 'stuck-kakao'; return;
+    }
     const info = await page.evaluate(async () => {
       const has = !!localStorage.getItem('idToken') && !!localStorage.getItem('refreshToken');
       let news = -1, status = 0;
