@@ -144,7 +144,7 @@ async function copyFiles(d: any, idToken: string, gid: string, noticeId: string,
     const name = String(f.fileName || f.fileOriginName || `첨부 ${i + 1}`).replace(/^.*[\\/]/, '').slice(0, 120);
     const size = Number(f.fileSize) || 0;
     const url = String(f.fileOriginalPath || f.fileTranscodePath || f.fileConvertPath || '');
-    if (!/^https:\/\//.test(url) || size > 20 * 1024 * 1024) { out.push({ name, size, err: 'skip' }); continue; }
+    if (!/^https:\/\//.test(url) || size > 15 * 1024 * 1024) { out.push({ name, size, err: 'skip' }); continue; }
     let r: Response | null = null;
     for (const auth of [false, true]) {
       try {
@@ -155,8 +155,13 @@ async function copyFiles(d: any, idToken: string, gid: string, noticeId: string,
     }
     if (!r) { out.push({ name, size, err: 'fetch' }); continue; }
     const type = String(f.fileContentType || r.headers.get('content-type') || 'application/octet-stream').split(';')[0];
+    // 동영상이나 큰 파일은 받지 않아요(서버 함수 메모리 한도). 하이클래스에서 열면 돼요.
+    const clen = Number(r.headers.get('content-length')) || 0;
+    if (/^video\//.test(type) || /\.(mp4|mov|m4v|avi|wmv|mkv|webm)$/i.test(name) || clen > 15 * 1024 * 1024 || (!clen && !size)) {
+      await r.body?.cancel(); out.push({ name, size: clen || size, err: 'big' }); continue;
+    }
     let buf: Uint8Array | null = new Uint8Array(await r.arrayBuffer());
-    if (buf.byteLength > 20 * 1024 * 1024) { out.push({ name, size: buf.byteLength, err: 'big' }); continue; }
+    if (buf.byteLength > 15 * 1024 * 1024) { out.push({ name, size: buf.byteLength, err: 'big' }); continue; }
     const path = `${gid}/${noticeId}/${i}.${extOf(name, type)}`;
     const len = buf.byteLength;
     const { error } = await d.storage.from('school-files').upload(path, buf, { contentType: type, upsert: true });
