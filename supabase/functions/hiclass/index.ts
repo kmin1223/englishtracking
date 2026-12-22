@@ -80,7 +80,18 @@ async function test() {
       feed.detail = { status: d.status, keys: keysOf(d.body), contentLen: String(d.body?.content ?? d.body?.contents ?? '').length };
     }
   }
-  return { ok: main.status === 200, source: t.source, rotated: t.rotated, mainStatus: main.status, mainKeys: Array.isArray(main.body) ? 'array' : keysOf(main.body), embKeys: keysOf(emb), sections: summary.slice(0, 12), feed };
+  let files: any = null;
+  if (news?.sectionId) {
+    const q2 = new URLSearchParams({ userType: 'PARENTS', deviceType: 'WEB', sectionId: String(news.sectionId), page: '0', size: '7', sort: 'posted,desc' });
+    const its: any[] = (await api(t.idToken, 'POST', `/sectionMain/more?${q2}`)).body?.contents ?? [];
+    const pick = its.find((x) => /주간학습/.test(String(x.postTitle || ''))) || its[0];
+    if (pick?.currentId) {
+      const det = await api(t.idToken, 'GET', `/posts/${pick.currentId}`);
+      const l1 = filesOf(pick), l2 = filesOf(det.body);
+      files = { inList: l1.length, inDetail: l2.length, keys: (l2[0] || l1[0]) ? Object.keys(l2[0] || l1[0]) : [] };
+    }
+  }
+  return { ok: main.status === 200, files, source: t.source, rotated: t.rotated, mainStatus: main.status, mainKeys: Array.isArray(main.body) ? 'array' : keysOf(main.body), embKeys: keysOf(emb), sections: summary.slice(0, 12), feed };
 }
 
 
@@ -110,6 +121,47 @@ function toNotice(it: any, gid: string) {
     posted: new Date(Number(it.posted) || Date.now()).toISOString(),
     body: toText(it.postContent || ''),
   };
+}
+
+
+// 첨부 파일: 하이클래스 글 안의 파일 목록을 찾아요(목록이나 글 상세 어디에 있든)
+function filesOf(o: any): any[] {
+  for (const k of ['files', 'postFiles', 'attachFiles', 'attachments']) {
+    const v = o?.[k];
+    if (Array.isArray(v)) return v.filter((f) => f && (f.fileOriginalPath || f.fileTranscodePath || f.fileConvertPath));
+  }
+  return [];
+}
+const EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' };
+function extOf(name: string, type: string) {
+  const m = /\.([a-z0-9]{1,5})$/i.exec(name || '');
+  return (m ? m[1].toLowerCase() : EXT[type] || 'bin');
+}
+// 파일을 받아 비공개 저장소에 둬요. 먼저 로그인 없이, 안 되면 하이클래스 출입 토큰을 붙여서 받아요.
+async function copyFiles(d: any, idToken: string, gid: string, noticeId: string, list: any[]) {
+  const out: any[] = [];
+  for (const [i, f] of list.slice(0, 6).entries()) {
+    const name = String(f.fileName || f.fileOriginName || `첨부 ${i + 1}`).replace(/^.*[\\/]/, '').slice(0, 120);
+    const size = Number(f.fileSize) || 0;
+    const url = String(f.fileOriginalPath || f.fileTranscodePath || f.fileConvertPath || '');
+    if (!/^https:\/\//.test(url) || size > 20 * 1024 * 1024) { out.push({ name, size, err: 'skip' }); continue; }
+    let r: Response | null = null;
+    for (const auth of [false, true]) {
+      try {
+        const res = await fetch(url, { headers: { 'User-Agent': UA, ...(auth ? { Authorization: `Bearer ${idToken}` } : {}) } });
+        if (res.ok && !/text\/html|application\/json/.test(res.headers.get('content-type') || '')) { r = res; break; }
+        await res.body?.cancel();
+      } catch (_) { /* 다음 방법 */ }
+    }
+    if (!r) { out.push({ name, size, err: 'fetch' }); continue; }
+    const type = String(f.fileContentType || r.headers.get('content-type') || 'application/octet-stream').split(';')[0];
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (buf.byteLength > 20 * 1024 * 1024) { out.push({ name, size: buf.byteLength, err: 'big' }); continue; }
+    const path = `${gid}/${noticeId}/${i}.${extOf(name, type)}`;
+    const { error } = await d.storage.from('school-files').upload(path, buf, { contentType: type, upsert: true });
+    out.push(error ? { name, size: buf.byteLength, err: 'save' } : { name, size: buf.byteLength, type, path });
+  }
+  return out;
 }
 
 async function pushTo(d: any, userIds: string[], payload: Record<string, string>): Promise<number> {
@@ -167,6 +219,17 @@ async function daily() {
   const fresh = rows.filter((r) => !oldIds.has(r.id));
   const { error } = await d.from('school_notices').upsert(rows);
   if (error) return { ok: false, why: 'save', detail: error.message };
+  // 첨부 파일: 새 글과 아직 확인 안 한 글(한 번에 25개까지)
+  const byId = new Map(items.map((x) => [String(x.currentId), x]));
+  const { data: need } = await d.from('school_notices').select('id').eq('group_id', gid).is('files', null).order('posted', { ascending: false }).limit(25);
+  let filesSaved = 0;
+  for (const n of need ?? []) {
+    let list = filesOf(byId.get(n.id));
+    if (!list.length) { const det = await api(t.idToken, 'GET', `/posts/${n.id}`); if (det.status === 200) list = filesOf(det.body); }
+    const saved = list.length ? await copyFiles(d, t.idToken, gid, n.id, list) : [];
+    filesSaved += saved.filter((x) => x.path).length;
+    await d.from('school_notices').update({ files: saved }).eq('id', n.id);
+  }
   let sent = 0;
   // 처음 가져올 때는 지난 글을 한꺼번에 알리지 않아요
   if (fresh.length && (had ?? 0) > 0 && await claim(d, `school-${day}`)) {
@@ -178,9 +241,13 @@ async function daily() {
     if (fresh.length > 4) shown.push(`외 ${fresh.length - 4}개`);
     sent = await pushTo(d, ids.filter((i: string) => !off.has(i)), { title: `🏫 새 학교 알림 ${fresh.length}개`, body: shown.join('\n'), url: './?school=1', tag: `school-${day}` });
   }
-  // 오래된 글(90일 지남)은 정리해요
-  await d.from('school_notices').delete().eq('group_id', gid).lt('posted', new Date(Date.now() - 90 * 86400000).toISOString());
-  return { ok: true, fetched: rows.length, fresh: fresh.length, first: (had ?? 0) === 0, sent };
+  // 오래된 글(90일 지남)은 첨부 파일과 함께 정리해요
+  const cut = new Date(Date.now() - 90 * 86400000).toISOString();
+  const { data: olds } = await d.from('school_notices').select('id, files').eq('group_id', gid).lt('posted', cut);
+  const paths = (olds ?? []).flatMap((o: any) => (o.files || []).map((f: any) => f.path).filter(Boolean));
+  if (paths.length) await d.storage.from('school-files').remove(paths);
+  if ((olds ?? []).length) await d.from('school_notices').delete().in('id', olds!.map((o: any) => o.id));
+  return { ok: true, fetched: rows.length, fresh: fresh.length, first: (had ?? 0) === 0, sent, filesChecked: (need ?? []).length, filesSaved };
 }
 
 Deno.serve(async (req) => {
