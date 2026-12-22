@@ -35,19 +35,27 @@ async function main() {
   try {
     await page.goto('https://www.hiclass.net/login/parents', { waitUntil: 'networkidle' });
     log('1 하이클래스 로그인 화면', where(page.url()));
-    const kakaoBtn = page.locator('button, a').filter({ hasText: /카카오/ }).first();
-    if (await kakaoBtn.count()) {
-      await Promise.all([page.waitForURL(/kakao\.com/, { timeout: 20000 }), kakaoBtn.click()]);
-    } else {
-      log('카카오 버튼 못 찾음, /login/kakao 시도');
-      await page.goto('https://www.hiclass.net/login/kakao');
-      await page.waitForURL(/kakao\.com/, { timeout: 20000 });
+    const kakaoBtn = page.getByRole('button', { name: /카카오로 시작하기/ });
+    await kakaoBtn.waitFor({ state: 'visible', timeout: 20000 });
+    await page.waitForTimeout(1000);
+    await kakaoBtn.click();
+    let reached = false;
+    for (let i = 0; i < 20 && !reached; i++) {
+      await page.waitForTimeout(2000);
+      reached = page.url().includes('accounts.kakao.com');
+      if (i % 4 === 3) log('  이동 중', where(page.url()));
+    }
+    if (!reached) {
+      const html = await page.content().catch(() => '');
+      log('카카오 화면으로 못 감', where(page.url()), '/ 제목:', JSON.stringify(await page.title().catch(() => '')),
+        '/ 차단 표시:', /incapsula|_Incapsula_Resource|Request unsuccessful/i.test(html));
+      result = 'no-kakao'; return;
     }
     await page.waitForLoadState('networkidle').catch(() => {});
     log('2 카카오 로그인 화면', where(page.url()));
     if (await stopCheck(page, 'before')) { result = 'stopped'; return; }
 
-    const idBox = page.locator('input[name="loginId"], input#loginId--1, input[type="email"], input[autocomplete="username"]').first();
+    const idBox = page.locator('input[name="loginId"], input[type="email"], input[autocomplete="username"], input[type="text"]').first();
     const pwBox = page.locator('input[type="password"]').first();
     if (!(await idBox.count()) || !(await pwBox.count())) {
       const labels = await page.locator('button, a[role="button"]').allInnerTexts().catch(() => []);
@@ -60,8 +68,7 @@ async function main() {
     }
     await idBox.fill(ID);
     await pwBox.fill(PW);
-    const submit = page.locator('button[type="submit"], button.submit').filter({ hasText: /로그인/ }).first();
-    await (await submit.count() ? submit : page.locator('button[type="submit"]').first()).click();
+    await page.getByRole('button', { name: /^(로그인|Log In)$/ }).first().click();
     log('3 로그인 누름');
 
     // 하이클래스로 돌아오거나, 멈춤 화면이 나올 때까지 기다려요.
