@@ -5892,6 +5892,15 @@ function closeChat() {
   S.chat = null;
 }
 const nearBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
+// 채팅을 연 뒤 사진이 늦게 들어와 길이가 바뀌어도, 사람이 직접 스크롤하기 전까지는 가려던 자리(맨 아래나 '안 읽음' 줄)를 지켜요
+let chatAnchor = null;
+function chatAnchorApply() {
+  if (!chatAnchor || !S.chat || Date.now() > chatAnchor.until) { chatAnchor = null; return; }
+  if (chatAnchor.kind === 'unread') { const ln = document.getElementById('unreadLine'); if (ln) { window.scrollTo(0, Math.max(0, ln.getBoundingClientRect().top + window.scrollY - 110)); return; } }
+  window.scrollTo(0, document.body.scrollHeight);
+}
+document.addEventListener('load', (e) => { if (chatAnchor && e.target && e.target.tagName === 'IMG') chatAnchorApply(); }, true);
+['touchmove', 'wheel', 'mousedown'].forEach((ev) => window.addEventListener(ev, () => { chatAnchor = null; }, { passive: true }));
 // 입력 중이던 글자와 커서를 지키면서 다시 그리기
 function chatRender(scroll) {
   const inp = document.getElementById('chatInput');
@@ -5900,15 +5909,17 @@ function chatRender(scroll) {
   render();
   const el = document.getElementById('chatInput');
   if (el && focused) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) {} }
-  if (scroll === 'unread') { const ln = document.getElementById('unreadLine'); if (ln) { window.scrollTo(0, Math.max(0, ln.getBoundingClientRect().top + window.scrollY - 110)); return; } scroll = true; }
-  if (scroll) window.scrollTo(0, document.body.scrollHeight);
+  if (scroll === 'unread') { const ln = document.getElementById('unreadLine'); if (ln) { window.scrollTo(0, Math.max(0, ln.getBoundingClientRect().top + window.scrollY - 110)); chatAnchor = { kind: 'unread', until: Date.now() + 6000 }; return; } scroll = true; }
+  if (scroll) { window.scrollTo(0, document.body.scrollHeight); chatAnchor = { kind: 'bottom', until: Date.now() + 6000 }; requestAnimationFrame(() => { if (chatAnchor) chatAnchorApply(); }); }
 }
 let chatLoading = false;
 async function loadChat(first) {
-  const c = S.chat; if (!c || chatLoading) return;
+  const c = S.chat; if (!c) return;
+  if (chatLoading) { if (first) setTimeout(() => { if (S.chat === c) loadChat(true); }, 400); return; }
   chatLoading = true;
-  const stick = first || nearBottom();
   const initial = !c.list;
+  // 처음 불러올 때는 누가 불렀든(열기, 실시간 알림, 8초 확인) 최신 메시지나 '안 읽음' 줄로 가요
+  const stick = first || initial || nearBottom();
   try {
     if (initial) await syncChatReads(true);
     const list = await S.store.listMessages(c.gid, 100);
