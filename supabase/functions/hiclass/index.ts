@@ -64,7 +64,14 @@ async function test() {
     const q = new URLSearchParams({ userType: 'PARENTS', deviceType: 'WEB', sectionId: String(news.sectionId), page: '0', size: '7', sort: 'posted,desc' });
     const f = await api(t.idToken, 'POST', `/sectionMain/more?${q}`);
     const items: any[] = f.body?.contents ?? [];
-    feed = { status: f.status, count: items.length, itemKeys: keysOf(items[0]), first: items[0] ? { postType: items[0].postType, title: String(items[0].title ?? '').slice(0, 40), posted: items[0].posted, currentId: !!items[0].currentId } : null };
+    const shape = (o: any, depth = 0): any => {
+      if (o == null || typeof o !== 'object') return typeof o === 'string' ? o.slice(0, 160) : o;
+      if (depth > 1) return Array.isArray(o) ? `[${o.length}]` : `{${Object.keys(o).slice(0, 12).join(',')}}`;
+      if (Array.isArray(o)) return o.slice(0, 2).map((x) => shape(x, depth + 1));
+      const r: any = {}; for (const [k, v] of Object.entries(o).slice(0, 30)) if (v != null && v !== '' && v !== false) r[k] = shape(v, depth + 1); return r;
+    };
+    const samples = items.slice(0, 4).map((it) => ({ postType: it.postType, postTitle: it.postTitle, postTitleSub: it.postTitleSub, posted: it.posted, letterType: it.letterType, mustRead: it.postMustRead, parent: shape(it.parent), board: shape(it.board), alarmPlus: shape(it.alarmPlus), eletter: shape(it.eletter), content: String(it.postContent ?? '').slice(0, 200), links: it._links ? Object.keys(it._links) : null, currentId: it.currentId }));
+    feed = { status: f.status, count: items.length, samples, itemKeys: keysOf(items[0]), first: items[0] ? { postType: items[0].postType, title: String(items[0].title ?? '').slice(0, 40), posted: items[0].posted, currentId: !!items[0].currentId } : null };
     if (items[0]?.currentId) {
       const d = await api(t.idToken, 'GET', `/posts/${items[0].currentId}`);
       feed.detail = { status: d.status, keys: keysOf(d.body), contentLen: String(d.body?.content ?? d.body?.contents ?? '').length };
