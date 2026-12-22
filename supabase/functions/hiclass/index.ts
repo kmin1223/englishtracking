@@ -54,8 +54,10 @@ async function test() {
   const t = await getIdToken();
   if (!t.ok) return { ok: false, step: 'token', ...t };
   const main = await api(t.idToken, 'GET', '/v5/sectionMain/PARENTS/WEB');
-  const secs: any[] = Array.isArray(main.body) ? main.body : (main.body?.sections ?? main.body?.content ?? main.body?._embedded?.sectionMains ?? []);
-  const summary = (secs || []).map((s: any) => ({ sectionId: s?.sectionId, type: s?.sectionType ?? s?.type, title: s?.title ?? s?.sectionName, n: Array.isArray(s?.contents) ? s.contents.length : null }));
+  const emb = main.body?._embedded ?? {};
+  const embArr = Object.values(emb).find((v) => Array.isArray(v)) as any[] | undefined;
+  const secs: any[] = Array.isArray(main.body) ? main.body : (main.body?.sections ?? main.body?.content ?? embArr ?? []);
+  const summary = (secs || []).map((s: any) => ({ sectionId: s?.sectionId, type: s?.sectionType ?? s?.type, title: s?.title ?? s?.sectionName ?? s?.name, n: Array.isArray(s?.contents) ? s.contents.length : null, keys: keysOf(s).slice(0, 15) }));
   const news = (secs || []).find((s: any) => /news|소식/i.test(`${s?.sectionType ?? ''} ${s?.type ?? ''} ${s?.title ?? ''} ${s?.sectionName ?? ''}`)) ?? (secs || []).find((s: any) => Array.isArray(s?.contents) && s.contents.length);
   let feed: any = null;
   if (news?.sectionId) {
@@ -68,7 +70,7 @@ async function test() {
       feed.detail = { status: d.status, keys: keysOf(d.body), contentLen: String(d.body?.content ?? d.body?.contents ?? '').length };
     }
   }
-  return { ok: main.status === 200, source: t.source, rotated: t.rotated, mainStatus: main.status, mainKeys: Array.isArray(main.body) ? 'array' : keysOf(main.body), sections: summary.slice(0, 12), feed };
+  return { ok: main.status === 200, source: t.source, rotated: t.rotated, mainStatus: main.status, mainKeys: Array.isArray(main.body) ? 'array' : keysOf(main.body), embKeys: keysOf(emb), sections: summary.slice(0, 12), feed };
 }
 
 Deno.serve(async (req) => {
