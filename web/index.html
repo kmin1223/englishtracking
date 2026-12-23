@@ -199,6 +199,10 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .ce-time { font-size: 13px; color: var(--muted); white-space: nowrap; font-weight: 600; }
 .ce-line { font-size: 14px; line-height: 1.45; color: var(--fg); }
 .ce-note { white-space: pre-line; color: var(--muted); }
+.ce-warn { color: #b45309; font-weight: 600; font-size: 13px; }
+.tw-warn { color: #b45309; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ce-warn, :root:not([data-theme="light"]) .tw-warn { color: #fbbf24; } }
+:root[data-theme="dark"] .ce-warn, :root[data-theme="dark"] .tw-warn { color: #fbbf24; }
 .ce-who { display: flex; gap: 6px; flex-wrap: wrap; }
 .cw { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--track); color: var(--fg); }
 .cw i, .cdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -4091,6 +4095,36 @@ function calWhoHTML(ev) {
 function calEvColors(ev, members) { const who = calWho(ev, members); return who.length ? who.map((id) => calMemberColor(id, members)) : [ev.kind === 'soccer' ? 'var(--cal-soccer)' : 'var(--tag0)']; }
 function calEvColor(ev) { return calEvColors(ev)[0]; }
 // 달력 칸 안의 짧은 일정 막대: 사람 색, 이름은 색으로 보이니 제목에서 빼요. 폰 2개, 넓은 화면 3개, 나머지는 +N
+/* 제목에 쓴 시간(예: "3시. 줄넘기", "6:30도울레슨")이 실제 시작 시각과 다르면 알려 줘요. 1시간 전 알림이 엉뚱한 때 가는 걸 막으려고요 */
+function calTitleTime(title) {
+  const t = String(title || '');
+  let m = t.match(/(오전|오후|아침|저녁|밤)?\s*(\d{1,2}):(\d{2})/);
+  if (m && +m[2] <= 23 && +m[3] <= 59) return { ap: m[1] || '', h: +m[2], m: +m[3], text: m[0].trim() };
+  m = t.match(/(오전|오후|아침|저녁|밤)?\s*(\d{1,2})(?:\s*[-~]\s*\d{1,2})?\s*시(?!간)(?:\s*(\d{1,2})\s*분|\s*(반))?/);
+  if (m && +m[2] >= 1 && +m[2] <= 23) return { ap: m[1] || '', h: +m[2], m: m[3] ? +m[3] : m[4] ? 30 : 0, text: m[0].trim() };
+  return null;
+}
+function calTitleGuess(tt) { // 제목 시간을 24시 기준으로: 오후·저녁·밤은 +12, 1~8시는 오후로, 9~12시는 그대로
+  let h = tt.h;
+  if (h < 12 && /오후|저녁|밤/.test(tt.ap)) h += 12;
+  else if (h >= 1 && h <= 8 && !/오전|아침/.test(tt.ap)) h += 12;
+  return String(h % 24).padStart(2, '0') + ':' + String(tt.m).padStart(2, '0');
+}
+function calTimeOff(title, allDay, startTime) { // startTime "HH:MM"
+  if (allDay || !startTime || !/^\d{1,2}:\d{2}$/.test(startTime)) return null;
+  const tt = calTitleTime(title); if (!tt) return null;
+  const [sh, sm] = startTime.split(':').map(Number); const s = sh * 60 + sm;
+  const want = (tt.h % 12) * 60 + tt.m;
+  let d;
+  if (tt.h > 12) d = Math.abs(s - (tt.h * 60 + tt.m));
+  else if (/오전|아침/.test(tt.ap)) d = Math.abs(s - want);
+  else if (/오후|저녁|밤/.test(tt.ap)) d = Math.abs(s - (want + 720));
+  else { d = Math.abs((s % 720) - want); d = Math.min(d, 720 - d); }
+  if (d <= 15) return null;
+  return { said: tt.text, at: startTime, guess: calTitleGuess(tt) };
+}
+function calEvTimeOff(ev) { if (!ev || ev.allDay || !ev.start || ev.source === 'band') return null; const d = new Date(ev.start); return calTimeOff(ev.title, ev.allDay, `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`); }
+function calTimeOffHTML(off) { return off ? `<div class="ce-line ce-warn">⚠️ 제목은 ${esc(off.said)}인데 시간은 ${esc(off.at)}로 들어가 있어요</div>` : ''; }
 function calShortTitle(ev) {
   let t = String(ev.title || '').trim();
   const names = calWho(ev).map((id) => calGiven(calMemberName(id))).filter((g) => g && g.length >= 2);
@@ -4100,6 +4134,7 @@ function calShortTitle(ev) {
 }
 function calEvCard(ev, day) { const cs = calEvColors(ev); const bar = cs.length > 1 ? `linear-gradient(${cs.map((c, i) => `${c} ${i * 100 / cs.length}% ${(i + 1) * 100 / cs.length}%`).join(',')})` : cs[0]; return `<button class="card ce${cs.length > 1 ? ' multi' : ''}" data-action="calOpen" data-id="${esc(ev.id)}" style="--c:${cs[0]};--cbar:${bar}">
       <div class="between" style="align-items:flex-start"><div style="font-weight:700;text-align:left">${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}</div><span class="num ce-time">${esc(calTimeText(ev, day))}</span></div>
+      ${calTimeOffHTML(calEvTimeOff(ev))}
       ${ev.place ? `<div class="ce-line">📍 ${esc(ev.place)}</div>` : ''}
       ${ev.note ? `<div class="ce-line ce-note">${ev.kind === 'soccer' ? '' : '📝 '}${esc(ev.note)}</div>` : ''}
       <div class="ce-who">${calWhoHTML(ev)}${ev.source === 'band' ? '<span class="cw band">밴드</span>' : ''}</div>
@@ -4749,7 +4784,7 @@ function viewHomeCal() {
   const nameOf = (id) => (members.find((x) => x.id === id) || {}).name || '가족';
   const row = (ev, day) => `<button class="hc-row" data-action="calOpenHome" data-id="${esc(ev.id)}" data-day="${ymd(day)}">
       <span class="hc-time num">${esc(calTimeText(ev, day))}</span>
-      <span class="hc-t"><span class="hc-dots" aria-hidden="true">${calEvColors(ev, members).map((c) => `<i style="background:${c}"></i>`).join('')}</span>${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}${ev.place ? `<span class="eyebrow"> · ${esc(ev.place)}</span>` : ''}${calWho(ev, members).length ? `<span class="eyebrow"> · ${calWho(ev, members).map((id) => esc(nameOf(id))).join(', ')}</span>` : ''}</span>
+      <span class="hc-t"><span class="hc-dots" aria-hidden="true">${calEvColors(ev, members).map((c) => `<i style="background:${c}"></i>`).join('')}</span>${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}${calEvTimeOff(ev) ? '<span class="tw-warn" title="제목 시간과 달라요"> ⚠️</span>' : ''}${ev.place ? `<span class="eyebrow"> · ${esc(ev.place)}</span>` : ''}${calWho(ev, members).length ? `<span class="eyebrow"> · ${calWho(ev, members).map((id) => esc(nameOf(id))).join(', ')}</span>` : ''}</span>
     </button>`;
   const t = calEventsOn(today, H.events), n = calEventsOn(tmr, H.events);
   const wearOf = (ev) => { const l = (ev.note || '').split('\n').find((x) => x.includes('👕')); return l ? l.replace(/^.*?👕\s*/, '').replace(/^복장\s*:\s*/, '').trim() : ''; };
@@ -4793,7 +4828,7 @@ function viewCal() {
   const upcoming = D ? calFiltered(D.events).filter((ev) => { const t = new Date(ev.start).getTime(); return t >= upFrom && t < upTo; }).sort((a, b) => new Date(a.start) - new Date(b.start)).slice(0, 12) : [];
   const upRow = (ev) => { const d = new Date(ev.start); return `<button class="hc-row up-row" data-action="calOpen" data-id="${esc(ev.id)}">
       <span class="hc-time num">${d.getMonth() + 1}/${d.getDate()} ${WEEKDAYS[d.getDay()]}</span>
-      <span class="hc-t"><span class="hc-dots" aria-hidden="true">${calEvColors(ev).map((c) => `<i style="background:${c}"></i>`).join('')}</span>${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}<span class="eyebrow"> · ${esc(calTimeText(ev, dayStart(d)))}</span></span></button>`; };
+      <span class="hc-t"><span class="hc-dots" aria-hidden="true">${calEvColors(ev).map((c) => `<i style="background:${c}"></i>`).join('')}</span>${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}${calEvTimeOff(ev) ? '<span class="tw-warn" title="제목 시간과 달라요"> ⚠️</span>' : ''}<span class="eyebrow"> · ${esc(calTimeText(ev, dayStart(d)))}</span></span></button>`; };
   const evCard = calEvCard;
   const band = D && !local ? viewCalBand(D) : '';
   return `<div class="screen cal-screen${S.calCompact ? ' compact' : ''}">
@@ -5012,6 +5047,7 @@ function viewCalEdit() {
         ? `<label class="f" for="calEndDate">끝나는 날 (여러 날이면)<input class="input" type="date" id="calEndDate" ${lock ? 'disabled' : ''} value="${esc(E.endDate || '')}"></label>`
         : `<div class="grid2"><label class="f" for="calStart">시작<input class="input" type="time" id="calStart" ${lock ? 'disabled' : ''} value="${esc(E.startTime)}"></label>
            <label class="f" for="calEnd">끝 (선택)<input class="input" type="time" id="calEnd" ${lock ? 'disabled' : ''} value="${esc(E.endTime || '')}"></label></div>`}
+      ${(() => { const off = !lock && calTimeOff(E.title, E.allDay, E.startTime); return off ? `<div class="notice ce-warn cal-tw" style="margin:0;align-items:center;flex-wrap:wrap"><span>⚠️ 제목은 ${esc(off.said)}인데 시작은 ${esc(off.at)}예요.</span><button type="button" class="btn small" data-action="calTimeFix" data-t="${esc(off.guess)}">${esc(off.guess)}로 맞추기</button></div>` : ''; })()}
       ${!E.id && !lock ? viewCalRepeat(E) : ''}
       ${series ? `<div class="f">${ICON.repeat} 반복 일정이에요. 어디까지 바꿀까요?
         <div class="chips"><button type="button" class="chip" aria-pressed="${E.scope !== 'all'}" data-action="calScope" data-v="one">이 일정만</button><button type="button" class="chip" aria-pressed="${E.scope === 'all'}" data-action="calScope" data-v="all">이 일정과 이후 모두</button></div></div>` : ''}
@@ -5085,7 +5121,7 @@ function calSearchResHTML() {
   const now = Date.now();
   const row = (ev) => { const d = new Date(ev.start); return `<button class="hc-row cs-row" data-action="calSearchGo" data-day="${ymd(d)}">
       <span class="hc-time num">${d.getFullYear() !== new Date().getFullYear() ? `${d.getFullYear()}.` : ''}${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})</span>
-      <span class="hc-t">${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}${ev.place ? `<span class="eyebrow"> · ${esc(ev.place)}</span>` : ''}</span></button>`; };
+      <span class="hc-t">${ev.kind === 'soccer' ? '⚽ ' : ''}${esc(ev.title)}${calEvTimeOff(ev) ? '<span class="tw-warn" title="제목 시간과 달라요"> ⚠️</span>' : ''}${ev.place ? `<span class="eyebrow"> · ${esc(ev.place)}</span>` : ''}</span></button>`; };
   const up = C.res.filter((ev) => new Date(ev.end || ev.start).getTime() >= now - 86400000).sort((a, b) => new Date(a.start) - new Date(b.start));
   const past = C.res.filter((ev) => !up.includes(ev)).sort((a, b) => new Date(b.start) - new Date(a.start));
   return `${up.length ? `<div class="eyebrow">다가오는 일정</div>${up.map(row).join('')}` : ''}${past.length ? `<div class="eyebrow" style="margin-top:6px">지난 일정</div>${past.map(row).join('')}` : ''}`;
@@ -5163,6 +5199,8 @@ async function calSubmit() {
     if (E.endTime) { end = new Date(`${E.date}T${E.endTime}`); if (end <= start) end = new Date(end.getTime() + 86400000); }
   }
   if (isNaN(start) || (end && isNaN(end))) { E.error = '날짜와 시각을 확인해 주세요.'; render(); return; }
+  { const off = !(E.source === 'band' || (E.source === 'gcal' && E.recurring)) && calTimeOff(title, E.allDay, E.startTime); const key = off ? `${title}|${E.startTime}` : '';
+    if (off && E.timeOk !== key) { E.timeOk = key; E.error = `제목은 ${off.said}인데 시작이 ${off.at}예요. 맞으면 저장을 한 번 더 눌러 주세요.`; render(); return; } }
   const rep = !E.id && E.repeat && E.repeat !== 'none';
   let starts = null;
   if (rep) {
@@ -6886,6 +6924,9 @@ document.addEventListener('click', async (e) => {
     case 'calOpenHome': { const d = new Date(el.dataset.day + 'T00:00:00'); S.tab = 'cal'; S.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); S.calSel = el.dataset.day; render(); window.scrollTo(0, 0); loadCal(); break; }
     case 'calClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.calEdit = null; render(); if (S.calNeedReload) { S.calNeedReload = false; loadCal(true); } break;
     case 'calFilter': S.calWhoFilter = el.dataset.id || null; render(); break;
+    case 'calTimeFix': { calReadForm(); const E = S.calEdit; if (!E || !el.dataset.t) break; const old = E.startTime; E.startTime = el.dataset.t;
+      if (E.endTime && old) { const mins = (x) => { const [a, b] = x.split(':').map(Number); return a * 60 + b; }; const dur = (mins(E.endTime) - mins(old) + 1440) % 1440; const n = (mins(E.startTime) + dur) % 1440; E.endTime = String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }
+      E.error = ''; E.timeOk = ''; render(); break; }
     case 'calWho': { calReadForm(); const E = S.calEdit; if (!E) break; const id = el.dataset.id; if (!id) E.who = []; else E.who = E.who.includes(id) ? E.who.filter((x) => x !== id) : [...E.who, id]; render(); break; }
     case 'calDel': calReadForm(); S.calEdit.confirmDel = true; render(); break;
     case 'calDelNo': S.calEdit.confirmDel = false; render(); break;
@@ -7055,6 +7096,7 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
+  if ((e.target.id === 'calTitle' || e.target.id === 'calStart') && S.calEdit) { const E = S.calEdit; const was = !!calTimeOff(E.title, E.allDay, E.startTime); calReadForm(); if (was !== !!calTimeOff(E.title, E.allDay, E.startTime)) render(); return; }
   if (e.target.id === 'calAllDay') { calReadForm(); if (S.calEdit) { S.calEdit.allDay = e.target.checked; render(); } return; }
   if (e.target.id === 'calRepeat' || e.target.id === 'calUntil' || (e.target.id === 'calDate' && S.calEdit && S.calEdit.repeat && S.calEdit.repeat !== 'none')) { calReadForm(); if (S.calEdit) render(); return; }
   if (e.target.id === 'chatPhoto') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendChatPhoto(f); return; }
