@@ -452,6 +452,17 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .cphoto img { display: block; width: 220px; max-width: 100%; height: auto; aspect-ratio: 3 / 4; max-height: 300px; object-fit: cover; background: var(--seg-bg); }
 .cphoto-ph { display: flex; align-items: center; justify-content: center; width: 220px; max-width: 100%; aspect-ratio: 3 / 4; max-height: 300px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 16px; }
 .cphoto-ph.expired { height: 64px; }
+.cfile { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); width: 250px; max-width: 72vw; color: var(--fg); text-decoration: none; text-align: left; font: inherit; cursor: pointer; }
+.cfile.wait { opacity: .6; cursor: default; }
+.cf-ic { flex: none; font-size: 28px; line-height: 1; }
+.cf-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cf-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all; }
+.cf-sub { font-size: 12px; color: var(--muted); }
+.ftext { white-space: pre-wrap; word-break: break-word; font: 14px/1.6 ui-monospace, Menlo, monospace; margin: 0; }
+.ftable-wrap { overflow: auto; max-width: 100%; }
+.ftable { border-collapse: collapse; font-size: 13px; }
+.ftable th, .ftable td { border: 1px solid var(--line); padding: 4px 8px; white-space: nowrap; text-align: left; }
+.ftable th { background: var(--surface); position: sticky; top: 0; }
 .caudio { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); width: 240px; max-width: 72vw; }
 .ca-play { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); font-size: 16px; cursor: pointer; }
 .ca-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -1339,6 +1350,22 @@ class SupaStore {
     if (error) throw error;
     const out = {}; (data || []).forEach((d) => { if (d.signedUrl) out[d.path] = d.signedUrl; }); return out;
   }
+  // 채팅 파일(문서·PDF): 비공개 저장소에 {그룹}/{나}/{파일} 로 올리고 메시지로 남김
+  async sendFile(gid, file, ext, mime, name, caption) {
+    const path = `${gid}/${this.uid}/${uuid()}.${ext}`;
+    const up = await this.db.storage.from('chat-files').upload(path, file, { contentType: mime, upsert: false });
+    if (up.error) throw up.error;
+    const { data, error } = await this.db.rpc('send_file', { p_group: gid, p_path: path, p_name: name, p_size: file.size || 0, p_body: caption || '' });
+    if (error) { this.db.storage.from('chat-files').remove([path]).then(() => {}, () => {}); throw error; }
+    this.notify({ type: 'chat', message_id: data });
+    return data;
+  }
+  async fileUrls(paths) {
+    const { data, error } = await this.db.storage.from('chat-files').createSignedUrls(paths, 3600);
+    if (error) throw error;
+    const out = {}; (data || []).forEach((d) => { if (d.signedUrl) out[d.path] = d.signedUrl; }); return out;
+  }
+  async removeFile(path) { const { error } = await this.db.storage.from('chat-files').remove([path]); if (error) throw error; }
   async removeAudio(path) { const { error } = await this.db.storage.from('chat-audio').remove([path]); if (error) throw error; }
   async photoUrls(paths) {
     const { data, error } = await this.db.storage.from('chat-photos').createSignedUrls(paths, 3600);
@@ -3904,6 +3931,7 @@ function render() {
     if (S.timer && S.timerOpen) html += viewTimer();
     if (S.cheerTo) html += viewCheerSheet();
     if (S.photoView && S.chat) html += viewPhoto();
+    if (S.fileView && S.chat) html += viewFileText();
     if (S.inviteSheet && S.tab === 'group') html += viewInviteSheet();
     if (S.pickTag && !S.timer) html += viewPickTag();
     if (S.timer && S.askStill) html += viewAskStill();
@@ -3932,7 +3960,7 @@ function render() {
   if (chatAudio && chatAudio.id) chatAudioPaint();
   if (document.getElementById('avLive')) av3MountLive();
   if (S.tab === 'cal' && S.screen === 'app') calCompactCheck();
-  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu || (S.calEdit && S.tab === 'cal') || (S.calDaySheet && S.tab === 'cal') || S.qt ? 'hidden' : '';
+  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.fileView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu || (S.calEdit && S.tab === 'cal') || (S.calDaySheet && S.tab === 'cal') || S.qt ? 'hidden' : '';
 }
 
 function viewLogin() {
@@ -6153,6 +6181,10 @@ function chatErrorText(err) {
   if (/photos_off/.test(m)) return '방장이 사진 보내기를 꺼 두었어요.';
   if (/photo_limit/.test(m)) return '사진은 하루 20장까지 보낼 수 있어요.';
   if (/audio_limit/.test(m)) return '음원은 하루 10개까지 보낼 수 있어요.';
+  if (/file_limit/.test(m)) return '파일은 하루 20개까지 보낼 수 있어요.';
+  if (/send_file|chat-files/.test(m)) return '파일 보내기가 아직 서버에 설정되지 않았어요.';
+  if (S.chat && S.chat.uploading === 'file' && /exceeded the maximum allowed size|Payload too large|413/.test(m)) return '파일은 20MB까지 보낼 수 있어요.';
+  if (S.chat && S.chat.uploading === 'file' && /mime type|invalid_mime/i.test(m)) return '이 형식의 파일은 보낼 수 없어요. PDF, 한글, 워드, 엑셀, 파워포인트, 텍스트 파일을 골라 주세요.';
   if (/send_audio|chat-audio/.test(m)) return '음원 기능이 아직 서버에 설정되지 않았어요.';
   if (/exceeded the maximum allowed size|Payload too large|413/.test(m)) return '음원은 20MB까지 보낼 수 있어요.';
   if (/mime type|invalid_mime/i.test(m)) return '이 형식의 음원은 보낼 수 없어요. mp3나 m4a 파일을 골라 주세요.';
@@ -6287,6 +6319,7 @@ async function deleteChat(id) {
   const m = (c.list || []).find((x) => x.id === id);
   try {
     if (m && m.image_path) await S.store.removePhoto(m.image_path);
+    if (m && m.file_path && S.store.removeFile) await S.store.removeFile(m.file_path);
     if (m && m.audio_path && S.store.removeAudio) { if (chatAudio.id === id) chatAudioStop(); await S.store.removeAudio(m.audio_path); }
     await S.store.deleteMessage(id); c.selId = null; c.list = (c.list || []).filter((m) => m.id !== id); chatRender(false); loadChat(); }
   catch (err) { c.error = chatErrorText(err); chatRender(false); }
@@ -6322,6 +6355,11 @@ async function ensurePhotoUrls(list) {
   const needA = [...new Set(list.filter((m) => m.audio_path).map((m) => m.audio_path))].filter((p) => !S.chatUrls['a:' + p] || S.chatUrls['a:' + p].exp < now + 60000);
   if (needA.length && S.store.audioUrls) {
     try { const urls = await S.store.audioUrls(needA); Object.entries(urls).forEach(([p, u]) => { S.chatUrls['a:' + p] = { url: u, exp: now + 3500 * 1000 }; }); got = true; } catch (e) {}
+  }
+  // 파일 주소도 미리 받아 둬요 (아이폰은 누른 순간 바로 열어야 해서)
+  const needF = [...new Set(list.filter((m) => m.file_path).map((m) => m.file_path))].filter((p) => !S.chatUrls['f:' + p] || S.chatUrls['f:' + p].exp < now + 60000);
+  if (needF.length && S.store.fileUrls) {
+    try { const urls = await S.store.fileUrls(needF); Object.entries(urls).forEach(([p, u]) => { S.chatUrls['f:' + p] = { url: u, exp: now + 3500 * 1000 }; }); got = true; } catch (e) {}
   }
   return got;
 }
@@ -6386,6 +6424,76 @@ const audioSeconds = (file) => new Promise((ok) => {
     a.preload = 'metadata'; a.onloadedmetadata = () => fin(isFinite(a.duration) ? Math.round(a.duration) : 0); a.onerror = () => fin(0); setTimeout(() => fin(0), 4000); a.src = u;
   } catch (e) { ok(0); }
 });
+const FILE_MAX = 20 * 1024 * 1024;
+const FILE_TYPES = {
+  pdf: ['application/pdf', '📕', 'PDF'], txt: ['text/plain', '📄', '텍스트'], md: ['text/markdown', '📄', '텍스트'], csv: ['text/csv', '📊', 'CSV'],
+  doc: ['application/msword', '📘', '워드'], docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', '📘', '워드'],
+  xls: ['application/vnd.ms-excel', '📗', '엑셀'], xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '📗', '엑셀'],
+  ppt: ['application/vnd.ms-powerpoint', '📙', '파워포인트'], pptx: ['application/vnd.openxmlformats-officedocument.presentationml.presentation', '📙', '파워포인트'],
+  hwp: ['application/x-hwp', '📝', '한글'], hwpx: ['application/vnd.hancom.hwpx', '📝', '한글'],
+  pages: ['application/vnd.apple.pages', '📝', 'Pages'], numbers: ['application/vnd.apple.numbers', '📊', 'Numbers'], key: ['application/vnd.apple.keynote', '📙', 'Keynote'],
+  rtf: ['application/rtf', '📄', '문서'],
+};
+const FILE_TEXT = { txt: 1, md: 1, csv: 1 }; // 앱 안에서 바로 읽어 보여 줄 것
+const fileExt = (name) => (((name || '').match(/\.([a-z0-9]{1,7})$/i) || [])[1] || '').toLowerCase();
+const fileType = (f) => { const e = fileExt(f.name); return FILE_TYPES[e] ? { ext: e, mime: FILE_TYPES[e][0] } : null; };
+const fileIcon = (name) => (FILE_TYPES[fileExt(name)] || [0, '📎'])[1];
+const fileKind = (name) => (FILE_TYPES[fileExt(name)] || [0, 0, '파일'])[2];
+const fileSize = (n) => !n ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))}KB` : `${(n / 1048576).toFixed(1)}MB`;
+// 📎 버튼 하나로 받은 파일을 종류대로 보내요: 사진은 사진으로, 음원은 음원으로, 문서는 파일로
+function sendChatAny(file) {
+  if (!file) return;
+  if (/^image\//.test(file.type) || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name || '')) return sendChatPhoto(file);
+  if (audioType(file)) return sendChatAudio(file);
+  return sendChatFile(file);
+}
+async function sendChatFile(file) {
+  const c = S.chat; if (!c || c.sending || !file) return;
+  const t = fileType(file);
+  if (!t) { c.error = 'PDF, 한글, 워드, 엑셀, 파워포인트, 텍스트 파일과 사진, 음원을 보낼 수 있어요.'; chatRender(false); return; }
+  if (file.size > FILE_MAX) { c.error = `파일은 20MB까지 보낼 수 있어요. 이 파일은 ${(file.size / 1048576).toFixed(1)}MB예요.`; chatRender(false); return; }
+  if (!file.size) { c.error = '빈 파일이에요. 다른 파일을 골라 주세요.'; chatRender(false); return; }
+  const inp = document.getElementById('chatInput');
+  const caption = (inp ? inp.value : '').trim();
+  if ([...caption].length > CHAT_MAX) { c.error = `메시지는 ${CHAT_MAX}자까지 쓸 수 있어요.`; chatRender(false); return; }
+  if (isBadMessage(caption)) { c.error = '고운 말로 써 주세요.'; chatRender(false); return; }
+  c.sending = true; c.uploading = 'file'; c.error = ''; c.draft = caption; chatRender(true);
+  try {
+    const name = String(file.name || '파일').slice(-100);
+    await S.store.sendFile(c.gid, file, t.ext, t.mime, name, caption);
+    c.draft = ''; const el = document.getElementById('chatInput'); if (el) el.value = '';
+    c.sending = false; c.uploading = false;
+    await loadChat(true);
+  } catch (err) { c.error = chatErrorText(err); c.sending = false; c.uploading = false; chatRender(false); }
+}
+// 텍스트·CSV 파일은 앱 안에서 바로 읽어 보여 줘요 (앞부분 200KB까지)
+async function openChatText(id) {
+  const m = S.chat && (S.chat.list || []).find((x) => x.id === id); if (!m || !m.file_path) return;
+  const u = S.chatUrls['f:' + m.file_path];
+  S.fileView = { id, name: m.file_name || '파일', text: null, err: false, cut: false, url: u ? u.url : '' }; chatRender(false);
+  try {
+    if (!u) throw new Error('no url');
+    const r = await fetch(u.url); if (!r.ok) throw new Error('http ' + r.status);
+    const buf = await r.arrayBuffer(); const cut = buf.byteLength > 200 * 1024;
+    let text; const bytes = new Uint8Array(buf.slice(0, 200 * 1024));
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch (e) { try { text = new TextDecoder('euc-kr').decode(bytes); } catch (e2) { text = new TextDecoder('utf-8').decode(bytes); } }
+    if (S.fileView && S.fileView.id === id) { S.fileView.text = text; S.fileView.cut = cut; }
+  } catch (e) { if (S.fileView && S.fileView.id === id) S.fileView.err = true; }
+  chatRender(false);
+}
+function viewFileText() {
+  const v = S.fileView; if (!v) return '';
+  const csv = fileExt(v.name) === 'csv';
+  const body = v.err ? '<div class="empty">파일을 열지 못했어요. 잠시 후 다시 해 주세요.</div>'
+    : v.text == null ? '<div class="empty">불러오는 중…</div>'
+    : csv ? `<div class="ftable-wrap"><table class="ftable">${v.text.split(/\r?\n/).filter((l) => l.length).slice(0, 500).map((l, i) => `<tr>${l.split(',').map((x) => i ? `<td>${esc(x.replace(/^"|"$/g, ''))}</td>` : `<th>${esc(x.replace(/^"|"$/g, ''))}</th>`).join('')}</tr>`).join('')}</table></div>`
+    : `<pre class="ftext">${esc(v.text)}</pre>`;
+  return `<div class="modal cal-modal" role="dialog" aria-modal="true" aria-label="${esc(v.name)}" data-action="fileClose"><div class="modal-card cal-sheet" data-stop="1">
+    <div class="cal-sheet-head"><h2 style="font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fileIcon(v.name)} ${esc(v.name)}</h2><button type="button" class="cal-sheet-x" data-action="fileClose" aria-label="닫기">${ICON.close}</button></div>
+    <div class="cal-sheet-body">${body}${v.cut ? '<p class="eyebrow" style="margin:0">파일이 길어서 앞부분만 보여요. 전체는 아래 "파일로 열기"로 볼 수 있어요.</p>' : ''}</div>
+    <div class="cal-sheet-foot">${v.url ? `<a class="btn ghost" href="${esc(v.url)}" target="_blank" rel="noopener">파일로 열기</a>` : ''}<button type="button" class="btn primary" data-action="fileClose">닫기</button></div>
+  </div></div>`;
+}
 async function sendChatAudio(file) {
   const c = S.chat; if (!c || c.sending || !file) return;
   const t = audioType(file);
@@ -6480,7 +6588,16 @@ function viewChat() {
       <div class="cwrap">
         ${!m.mine && first ? `<div class="cname">${esc(m.name)}</div>` : ''}
         <div class="cline">
-          ${m.has_audio
+          ${m.has_file
+            ? `<div class="cphoto-wrap">${m.file_path
+                ? (() => { const u = S.chatUrls['f:' + m.file_path]; const inner = `<span class="cf-ic" aria-hidden="true">${fileIcon(m.file_name)}</span><span class="cf-info"><span class="cf-name">${esc(m.file_name || '파일')}</span><span class="cf-sub">${fileKind(m.file_name)}${m.file_size ? ` · ${fileSize(m.file_size)}` : ''} · ${FILE_TEXT[fileExt(m.file_name)] ? '눌러서 읽기' : '눌러서 열기'}</span></span>`;
+                    return FILE_TEXT[fileExt(m.file_name)] ? `<button type="button" class="cfile" data-action="fileText" data-id="${m.id}">${inner}</button>`
+                      : u ? `<a class="cfile" href="${esc(u.url)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="cfile wait">${inner}</span>`; })()
+                : '<span class="cphoto-ph expired">📎 기간이 지난 파일이에요</span>'}
+                ${m.body ? `<button class="cbubble" ${m.can_delete ? `data-action="chatSel" data-id="${m.id}"` : 'disabled'}>${esc(m.body)}</button>` : ''}
+                ${m.can_delete && !m.body ? `<button class="btn small ghost" data-action="chatSel" data-id="${m.id}" style="align-self:${m.mine ? 'flex-end' : 'flex-start'};min-height:28px" aria-label="파일 메시지 지우기">⋯</button>` : ''}
+              </div>`
+            : m.has_audio
             ? `<div class="cphoto-wrap">${m.audio_path
                 ? `<div class="caudio" data-id="${m.id}" data-sec="${m.audio_sec || 0}"><button type="button" class="ca-play" data-action="audioPlay" data-id="${m.id}" aria-label="재생">${chatAudio.id === m.id && chatAudio.el && !chatAudio.el.paused ? '⏸' : '▶'}</button>
                     <div class="ca-info"><div class="ca-name">🎵 ${esc(m.audio_name || '음원')}</div><button type="button" class="ca-bar" data-action="audioSeek" data-id="${m.id}" aria-label="재생 위치 옮기기"><i></i></button><span class="ca-time num">${fmtMS(m.audio_sec)}</span></div></div>`
@@ -6518,12 +6635,14 @@ function viewChat() {
     </div>
     ${amOwner || (c.list && c.list.some((m) => m.mine)) ? `<p class="eyebrow" style="text-align:center;margin:0;font-size:12px">${amOwner ? '방장은 메시지를 눌러 지울 수 있어요.' : '내 메시지를 누르면 지울 수 있어요.'}</p>` : ''}
     ${on && !photosOn ? `<p class="eyebrow" style="text-align:center;margin:0;font-size:12px">${amOwner ? '사진 보내기가 꺼져 있어요.' : '방장이 사진 보내기를 꺼 두었어요.'}</p>` : ''}
-    ${c.uploading ? `<p class="eyebrow" style="text-align:center;margin:0">${c.uploading === 'audio' ? '🎵 음원 보내는 중… (파일이 크면 조금 걸려요)' : '📷 사진 보내는 중…'}</p>` : ''}
+    ${c.uploading ? `<p class="eyebrow" style="text-align:center;margin:0">${c.uploading === 'audio' ? '🎵 음원 보내는 중… (파일이 크면 조금 걸려요)' : c.uploading === 'file' ? '📎 파일 보내는 중… (파일이 크면 조금 걸려요)' : '📷 사진 보내는 중…'}</p>` : ''}
     ${c.error ? `<p class="err" role="alert" style="margin:0;text-align:center">${esc(c.error)}</p>` : ''}
     <form id="chatForm" class="composer" novalidate>
       <label class="btn photo-btn ${on && photosOn && !c.sending ? '' : 'off'}" for="chatPhoto" aria-label="사진 보내기">📷</label>
       <input type="file" id="chatPhoto" accept="image/*" hidden ${on && photosOn && !c.sending ? '' : 'disabled'}>
-      ${S.store && S.store.sendAudio ? `<label class="btn photo-btn ${on && !c.sending ? '' : 'off'}" for="chatAudioFile" aria-label="음원 보내기">🎵</label>
+      ${S.store && S.store.sendFile ? `<label class="btn photo-btn ${on && !c.sending ? '' : 'off'}" for="chatAnyFile" aria-label="파일 보내기 (문서, PDF, 음원)">📎</label>
+      <input type="file" id="chatAnyFile" hidden ${on && !c.sending ? '' : 'disabled'}>`
+      : S.store && S.store.sendAudio ? `<label class="btn photo-btn ${on && !c.sending ? '' : 'off'}" for="chatAudioFile" aria-label="음원 보내기">🎵</label>
       <input type="file" id="chatAudioFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden ${on && !c.sending ? '' : 'disabled'}>` : ''}
       <input class="input" id="chatInput" maxlength="${CHAT_MAX}" autocomplete="off" enterkeyhint="send" placeholder="${on ? '메시지 보내기 (100자까지)' : '채팅이 꺼져 있어요'}" value="${esc(c.draft || '')}" ${on ? '' : 'disabled'} aria-label="메시지">
       <button type="submit" class="btn primary" ${on ? '' : 'disabled'} aria-label="보내기">${ICON.send}</button>
@@ -6814,6 +6933,8 @@ document.addEventListener('click', async (e) => {
     case 'statusEdit': S.profileDraft = null; S.profileError = ''; S.member = null; S.tab = 'settings'; render(); window.scrollTo(0, 0); setTimeout(() => document.getElementById('statusInput')?.focus(), 50); break;
     case 'chatOpen': openChat(); break;
     case 'audioPlay': chatAudioToggle(el.dataset.id); break;
+    case 'fileText': openChatText(el.dataset.id); break;
+    case 'fileClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.fileView = null; chatRender(false); break;
     case 'audioSeek': { const r = el.getBoundingClientRect(); chatAudioSeek(el.dataset.id, r.width ? (e.clientX - r.left) / r.width : 0); break; }
     case 'photosToggle': togglePhotos(el.dataset.on === '1'); break;
     case 'photoOpen': {
@@ -6824,7 +6945,7 @@ document.addEventListener('click', async (e) => {
     case 'photoClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.photoView = null; chatRender(false); break;
     case 'photoDelAsk': if (S.photoView) { S.photoView.confirm = true; chatRender(false); } break;
     case 'photoDelYes': { const id = S.photoView && S.photoView.id; S.photoView = null; if (id) deleteChat(id); break; }
-    case 'chatClose': S.photoView = null; closeChat(); render(); window.scrollTo(0, 0); refreshBoard(); break;
+    case 'chatClose': S.photoView = null; S.fileView = null; closeChat(); render(); window.scrollTo(0, 0); refreshBoard(); break;
     case 'chatSel': if (S.chat) { S.chat.selId = S.chat.selId === el.dataset.id ? null : el.dataset.id; chatRender(false); } break;
     case 'chatDel': deleteChat(el.dataset.id); break;
     case 'chatToggle': toggleChat(el.dataset.on === '1'); break;
@@ -7116,6 +7237,7 @@ document.addEventListener('change', async (e) => {
   if (e.target.id === 'calAllDay') { calReadForm(); if (S.calEdit) { S.calEdit.allDay = e.target.checked; render(); } return; }
   if (e.target.id === 'calRepeat' || e.target.id === 'calUntil' || (e.target.id === 'calDate' && S.calEdit && S.calEdit.repeat && S.calEdit.repeat !== 'none')) { calReadForm(); if (S.calEdit) render(); return; }
   if (e.target.id === 'chatPhoto') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendChatPhoto(f); return; }
+  if (e.target.id === 'chatAnyFile') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendChatAny(f); return; }
   if (e.target.id === 'chatAudioFile') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendChatAudio(f); return; }
   if (e.target.id === 'pushInput') { if (e.target.checked) pushOn(); else pushOff(); return; }
   if (e.target.id === 'remindInput') {
