@@ -4098,28 +4098,44 @@ function calEvColor(ev) { return calEvColors(ev)[0]; }
 /* 제목에 쓴 시간(예: "3시. 줄넘기", "6:30도울레슨")이 실제 시작 시각과 다르면 알려 줘요. 1시간 전 알림이 엉뚱한 때 가는 걸 막으려고요 */
 function calTitleTime(title) {
   const t = String(title || '');
-  let m = t.match(/(오전|오후|아침|저녁|밤)?\s*(\d{1,2}):(\d{2})/);
+  if (/자정/.test(t)) return { ap: '밤', h: 12, m: 0, text: '자정' };
+  if (/정오/.test(t)) return { ap: '낮', h: 12, m: 0, text: '정오' };
+  const AP = '(오전|오후|아침|낮|저녁|밤|새벽)?\\s*';
+  // 숫자 앞에 글자·숫자가 붙어 있으면(U12, A3) 시간으로 보지 않아요
+  let m = t.match(new RegExp(AP + '(?<![A-Za-z0-9])(\\d{1,2}):(\\d{2})'));
   if (m && +m[2] <= 23 && +m[3] <= 59) return { ap: m[1] || '', h: +m[2], m: +m[3], text: m[0].trim() };
-  m = t.match(/(오전|오후|아침|저녁|밤)?\s*(\d{1,2})(?:\s*[-~]\s*\d{1,2})?\s*시(?!간)(?:\s*(\d{1,2})\s*분|\s*(반))?/);
-  if (m && +m[2] >= 1 && +m[2] <= 23) return { ap: m[1] || '', h: +m[2], m: m[3] ? +m[3] : m[4] ? 30 : 0, text: m[0].trim() };
+  // "3시", "오후 5-6시", "7시 반", "3시 20분". "3 시험", "U12 시합", "2시간"처럼 시 뒤에 낱말이 이어지면 시간이 아니에요
+  m = t.match(new RegExp(AP + '(?<![A-Za-z0-9])(\\d{1,2})(?:\\s*[-~]\\s*\\d{1,2})?(\\s*)시(?!간|합|험|즌|작|청|장|상|설|민|리|계|각|트|스|즈|티|도[^울]|도$)(?:\\s*(\\d{1,2})\\s*분|\\s*(반))?'));
+  if (m && +m[2] >= 1 && +m[2] <= 24) {
+    const after = t.slice(m.index + m[0].length);
+    if (m[3] && /^[가-힣]/.test(after) && !/^(부터|에|까지|쯤|경|정각)/.test(after)) return null; // "3 시험"처럼 띄어 쓴 숫자 뒤 낱말
+    return { ap: m[1] || '', h: +m[2], m: m[4] ? +m[4] : m[5] ? 30 : 0, text: m[0].trim() };
+  }
   return null;
 }
-function calTitleGuess(tt) { // 제목 시간을 24시 기준으로: 오후·저녁·밤은 +12, 1~8시는 오후로, 9~12시는 그대로
-  let h = tt.h;
-  if (h < 12 && /오후|저녁|밤/.test(tt.ap)) h += 12;
-  else if (h >= 1 && h <= 8 && !/오전|아침/.test(tt.ap)) h += 12;
-  return String(h % 24).padStart(2, '0') + ':' + String(tt.m).padStart(2, '0');
+function calTitleMin(tt) { // 제목 시간을 하루 중 분으로. 밤·저녁 12시와 24시는 자정(0시), 낮 12시는 정오로 봐요. 어느 쪽인지 모르면 null
+  const h = tt.h, mm = tt.m;
+  if (h === 24) return mm;
+  if (h > 12) return h * 60 + mm;
+  if (/밤|저녁|새벽/.test(tt.ap) && h === 12) return mm;
+  if (/새벽|오전|아침/.test(tt.ap)) return (h % 12) * 60 + mm;
+  if (/오후|저녁|밤|낮/.test(tt.ap)) return (h === 12 ? 12 : h + 12) * 60 + mm;
+  return null;
+}
+function calTitleGuess(tt) { // 제목 시간을 24시 기준으로: 오전·오후·밤 같은 말이 있으면 따르고, 없으면 1~8시는 오후, 9~12시는 그대로
+  let v = calTitleMin(tt);
+  if (v == null) { let h = tt.h; if (h >= 1 && h <= 8) h += 12; v = h * 60 + tt.m; }
+  v = ((v % 1440) + 1440) % 1440;
+  return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
 }
 function calTimeOff(title, allDay, startTime) { // startTime "HH:MM"
   if (allDay || !startTime || !/^\d{1,2}:\d{2}$/.test(startTime)) return null;
   const tt = calTitleTime(title); if (!tt) return null;
   const [sh, sm] = startTime.split(':').map(Number); const s = sh * 60 + sm;
-  const want = (tt.h % 12) * 60 + tt.m;
+  const exact = calTitleMin(tt);
   let d;
-  if (tt.h > 12) d = Math.abs(s - (tt.h * 60 + tt.m));
-  else if (/오전|아침/.test(tt.ap)) d = Math.abs(s - want);
-  else if (/오후|저녁|밤/.test(tt.ap)) d = Math.abs(s - (want + 720));
-  else { d = Math.abs((s % 720) - want); d = Math.min(d, 720 - d); }
+  if (exact != null) { d = Math.abs(s - exact); d = Math.min(d, 1440 - d); }
+  else { const want = (tt.h % 12) * 60 + tt.m; d = Math.abs((s % 720) - want); d = Math.min(d, 720 - d); }
   if (d <= 15) return null;
   return { said: tt.text, at: startTime, guess: calTitleGuess(tt) };
 }
