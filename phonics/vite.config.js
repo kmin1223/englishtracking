@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import legacy from '@vitejs/plugin-legacy'
 import { execSync } from 'node:child_process'
 
 // 화면에 표시할 버전: 빌드 날짜(한국 시간) + 커밋 번호
@@ -25,6 +26,12 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    // 오래된 아이패드(iPadOS 16.4 미만)에서도 열리게: Vite 8 기본값은 iOS 16.4+ 문법이라 흰 화면이 됨
+    // 기본 modernTargets(iOS 12+)로 본 번들을 낮춰 빌드하고, 쓰는 최신 기능만 폴리필로 채움
+    legacy({
+      targets: ['defaults', 'iOS >= 12', 'Safari >= 12'],
+      modernPolyfills: true,
+    }),
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {

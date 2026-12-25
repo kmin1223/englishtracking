@@ -9,6 +9,35 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- 앱이 못 뜨면 흰 화면 대신 이유를 보여 줌 (오래된 브라우저에서도 돌도록 ES5로 작성) -->
+    <script>
+      (function () {
+        function show(msg) {
+          var r = document.getElementById('root');
+          if (!r || r.childElementCount) return;   // 앱이 이미 떴으면 그대로 둠
+          var box = document.createElement('div');
+          box.style.cssText = 'padding:28px 20px;font:16px/1.6 sans-serif;color:#4E342E;text-align:center';
+          var t = document.createElement('div'); t.style.cssText = 'font-size:20px;font-weight:bold;margin-bottom:8px';
+          t.textContent = '앱을 열지 못했어요 😢';
+          var m = document.createElement('div'); m.textContent = msg;
+          var ua = document.createElement('div'); ua.style.cssText = 'margin-top:14px;font-size:12px;color:#8D6E63;word-break:break-all';
+          ua.textContent = navigator.userAgent;
+          var b = document.createElement('button'); b.textContent = '다시 열기';
+          b.style.cssText = 'margin-top:16px;padding:10px 20px;font-size:16px;border-radius:999px;border:1px solid #ddd;background:#fff';
+          b.onclick = function () { location.reload(); };
+          box.appendChild(t); box.appendChild(m); box.appendChild(ua); box.appendChild(b);
+          r.appendChild(box);
+        }
+        // 오래된 브라우저에선 최신 번들이 일부러 오류를 내고 구형 번들로 넘어가므로, 오류가 나도 바로 띄우지 않고
+        // 8초 뒤에도 화면이 비어 있을 때만 마지막 오류와 함께 보여 줌
+        var last = '';
+        window.addEventListener('error', function (e) { last = e.message || last; });
+        window.addEventListener('unhandledrejection', function (e) { last = (e.reason && e.reason.message) || String(e.reason || '') || last; });
+        setTimeout(function () {
+          show(last ? '오류: ' + last : '화면이 뜨지 않아요. 인터넷 연결을 확인하고 다시 열어 주세요.');
+        }, 8000);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
