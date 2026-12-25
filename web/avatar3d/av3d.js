@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const BASE = new URL('./', import.meta.url).href;
 const loader = new GLTFLoader();
@@ -473,15 +474,148 @@ async function build(look) {
     });
     ticks.forEach((f) => f(0.6));
   }
-  root.userData.tick = (t) => ticks.forEach((f) => f(t));
+  // 화려한 효과: 마법진·오라·반짝이 (내 캐릭터만, 얼굴 사진·적 몬스터는 빼고)
+  if ((look.cls in PARTS) && !look.variant && !look.crop && look.fx !== false) addFx(root, ticks, H, tier, (skin && skin.glow) || CLASS_FX[look.cls] || 0x7fc8ff);
+  root.userData.tick = (t, dt) => ticks.slice().forEach((f) => f(t, dt));
   return { root, mixer, action, gltf };
+}
+
+// ── 화려한 효과 ────────────────────────────────────────────────
+// 레벨 단계(tier 0~3)가 오를수록 더 화려하게: 0 마법진 / 1 +반짝이·오라 / 2 +두 겹 마법진 / 3 +빛기둥·금빛 반짝이
+// 배경이 투명한 캔버스라 더하기 섞기 대신 보통 섞기 + 부드러운 그림(알파)으로 빛나 보이게 함
+const CLASS_FX = { knight: 0x5ab4ff, wizard: 0xb07cff, archer: 0x5fe08a, monster: 0xff5a7a };
+const TEX = {};
+function canvasTex(key, size, draw) {
+  if (TEX[key]) return TEX[key];
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; TEX[key] = t; return t;
+}
+// 마법진: 두 원 + 룬 무늬 + 별 모양 (흰색으로 그리고 재질 색으로 물들임)
+const ringTex = () => canvasTex('ring', 512, (g, n) => {
+  const c = n / 2; g.translate(c, c); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 14;
+  const circle = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.stroke(); };
+  circle(c * 0.92, 7); circle(c * 0.8, 3); circle(c * 0.5, 4);
+  g.lineWidth = 3; g.beginPath(); // 별 (6각)
+  for (let i = 0; i <= 6; i++) { const a = (i * 2 * Math.PI) / 6 * 2 - Math.PI / 2; const x = Math.cos(a) * c * 0.8, y = Math.sin(a) * c * 0.8; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.stroke();
+  for (let i = 0; i < 24; i++) { // 룬 (짧은 막대·점)
+    const a = (i / 24) * Math.PI * 2; g.save(); g.rotate(a); g.translate(0, -c * 0.86);
+    if (i % 3 === 0) { g.beginPath(); g.arc(0, 0, 6, 0, Math.PI * 2); g.fill(); } else { g.fillRect(-2, -9, 4, 18); g.fillRect(-7, -2, 14, 4); }
+    g.restore();
+  }
+  const grd = g.createRadialGradient(0, 0, 0, 0, 0, c * 0.5); grd.addColorStop(0, 'rgba(255,255,255,0.35)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.shadowBlur = 0; g.fillStyle = grd; g.beginPath(); g.arc(0, 0, c * 0.5, 0, Math.PI * 2); g.fill();
+});
+// 부드러운 빛 점 (반짝이·오라)
+const dotTex = () => canvasTex('dot', 128, (g, n) => {
+  const c = n / 2; const grd = g.createRadialGradient(c, c, 0, c, c, c);
+  grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.25, 'rgba(255,255,255,0.8)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, n, n);
+});
+// 반짝이 별 (십자 빛)
+const starTex = () => canvasTex('star', 128, (g, n) => {
+  const c = n / 2; g.translate(c, c);
+  const grd = g.createRadialGradient(0, 0, 0, 0, 0, c * 0.5); grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(-c, -c, n, n);
+  g.fillStyle = '#fff'; [0, Math.PI / 2].forEach((a) => { g.save(); g.rotate(a); g.beginPath(); g.moveTo(0, -c * 0.95); g.quadraticCurveTo(c * 0.08, 0, 0, c * 0.95); g.quadraticCurveTo(-c * 0.08, 0, 0, -c * 0.95); g.fill(); g.restore(); });
+});
+// 빛기둥 (아래가 진하고 위로 갈수록 사라짐)
+const beamTex = () => canvasTex('beam', 128, (g, n) => {
+  const grd = g.createLinearGradient(0, n, 0, 0); grd.addColorStop(0, 'rgba(255,255,255,0.9)'); grd.addColorStop(0.35, 'rgba(255,255,255,0.35)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, n, n);
+});
+function fxMat(map, color, opacity, side = THREE.DoubleSide) {
+  return new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity, depthWrite: false, side, toneMapped: false });
+}
+function addFx(root, ticks, H, tier, color) {
+  const col = new THREE.Color(color);
+  const light = col.clone().lerp(new THREE.Color(0xffffff), 0.55);
+  const fx = new THREE.Group(); fx.userData.glow = true; root.add(fx); // glow = 크기 재기(framing)에서 빼기
+  // 마법진
+  const R = H * 0.62;
+  const RO = [0.8, 0.9, 0.95, 1][tier];
+  const ring = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), fxMat(ringTex(), col.clone().multiplyScalar(1.15), RO));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = H * 0.004; ring.renderOrder = 1; fx.add(ring);
+  const ringHi = new THREE.Mesh(new THREE.PlaneGeometry(R * 1.96, R * 1.96), fxMat(ringTex(), new THREE.Color(0xffffff), 0.55));
+  ringHi.rotation.x = -Math.PI / 2; ringHi.position.y = H * 0.006; ringHi.renderOrder = 1; fx.add(ringHi);
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.3, R * 2.3), fxMat(dotTex(), col, 0.35));
+  pool.rotation.x = -Math.PI / 2; pool.position.y = H * 0.002; pool.renderOrder = 0; fx.add(pool);
+  let ring2 = null;
+  if (tier >= 2) {
+    ring2 = new THREE.Mesh(new THREE.PlaneGeometry(R * 1.35, R * 1.35), fxMat(ringTex(), tier >= 3 ? new THREE.Color(0xffe08a) : light, 0.7));
+    ring2.rotation.x = -Math.PI / 2; ring2.position.y = H * 0.008; ring2.renderOrder = 2; fx.add(ring2);
+  }
+  // 발밑 빛 (캐릭터 아래쪽을 물들임)
+  const glowL = new THREE.PointLight(col, [1.2, 2, 2.8, 3.6][tier], H * 1.6); glowL.position.set(0, H * 0.12, H * 0.25); fx.add(glowL);
+  // 오라 (등 뒤 은은한 빛)
+  let aura = null;
+  if (tier >= 1) {
+    aura = new THREE.Mesh(new THREE.PlaneGeometry(H * 1.5, H * 1.75), fxMat(dotTex(), light, 0.22));
+    aura.position.set(0, H * 0.62, -H * 0.3); aura.renderOrder = 0; fx.add(aura);
+  }
+  // 빛기둥
+  let beam = null;
+  if (tier >= 3) {
+    beam = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.78, R * 0.9, H * 1.9, 32, 1, true), fxMat(beamTex(), new THREE.Color(0xffe08a), 0.5, THREE.BackSide)); // 뒤쪽 면만: 캐릭터를 가리지 않게
+    beam.position.y = H * 0.95; beam.renderOrder = 3; fx.add(beam);
+  }
+  // 반짝이: 몸 둘레에서 천천히 떠오름
+  const N = [6, 14, 22, 34][tier];
+  const pos = new Float32Array(N * 3); const seed = [];
+  for (let i = 0; i < N; i++) seed.push({ a: Math.random() * Math.PI * 2, r: R * (0.55 + Math.random() * 0.45), y: Math.random(), v: 0.12 + Math.random() * 0.18 });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pm = new THREE.PointsMaterial({ map: starTex(), color: tier >= 3 ? 0xfff0b0 : light, size: H * [0.12, 0.13, 0.15, 0.17][tier], transparent: true, depthWrite: false, opacity: 0.95, toneMapped: false });
+  const sparks = new THREE.Points(geo, pm); sparks.frustumCulled = false; sparks.renderOrder = 4; fx.add(sparks);
+  const place = (t) => {
+    seed.forEach((p, i) => {
+      const y = (p.y + t * p.v) % 1; const a = p.a + t * 0.4;
+      pos[i * 3] = Math.cos(a) * p.r; pos[i * 3 + 1] = y * H * 1.35; pos[i * 3 + 2] = Math.sin(a) * p.r;
+    });
+    geo.attributes.position.needsUpdate = true;
+  };
+  ticks.push((t) => {
+    ring.rotation.z = ringHi.rotation.z = t * 0.35; if (ring2) ring2.rotation.z = -t * 0.6;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.4);
+    ring.material.opacity = RO * (0.8 + 0.2 * pulse); ringHi.material.opacity = 0.35 + 0.3 * pulse;
+    if (aura) { aura.material.opacity = 0.16 + 0.1 * pulse; aura.lookAt(aura.position.x, aura.position.y, 100); }
+    if (beam) { beam.rotation.y = t * 0.5; beam.material.opacity = 0.4 + 0.15 * pulse; }
+    glowL.intensity = [1.2, 2, 2.8, 3.6][tier] * (0.85 + 0.15 * pulse);
+    place(t);
+  });
+  place(1.3);
+  // 환호할 때 빛 터뜨리기
+  root.userData.burst = () => {
+    const M = 40; const bp = new Float32Array(M * 3); const vel = [];
+    for (let i = 0; i < M; i++) { const a = Math.random() * Math.PI * 2, up = 0.6 + Math.random() * 0.8, sp = 0.5 + Math.random() * 0.7; vel.push([Math.cos(a) * sp, up * 1.4, Math.sin(a) * sp]); bp[i * 3 + 1] = H * 0.6; }
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3));
+    const bm = new THREE.PointsMaterial({ map: starTex(), color: 0xfff3c0, size: H * 0.13, transparent: true, depthWrite: false, toneMapped: false });
+    const b = new THREE.Points(bg, bm); b.frustumCulled = false; b.renderOrder = 5; fx.add(b);
+    const wave = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), fxMat(ringTex(), new THREE.Color(0xfff3c0), 0.9));
+    wave.rotation.x = -Math.PI / 2; wave.position.y = H * 0.01; fx.add(wave);
+    let life = 0;
+    const f = (t, dt) => {
+      life += dt || 0.016; const k = life / 1.4;
+      for (let i = 0; i < M; i++) { bp[i * 3] += vel[i][0] * H * (dt || 0.016); bp[i * 3 + 1] += (vel[i][1] - life * 1.6) * H * (dt || 0.016); bp[i * 3 + 2] += vel[i][2] * H * (dt || 0.016); }
+      bg.attributes.position.needsUpdate = true; bm.opacity = Math.max(0, 1 - k);
+      wave.scale.setScalar(1 + k * 1.2); wave.material.opacity = Math.max(0, 0.9 * (1 - k));
+      if (k >= 1) { fx.remove(b); fx.remove(wave); bg.dispose(); bm.dispose(); wave.geometry.dispose(); wave.material.dispose(); const j = ticks.indexOf(f); if (j >= 0) ticks.splice(j, 1); }
+    };
+    ticks.push(f);
+  };
+}
+// 반사광 환경 (갑옷·무기가 반짝이게) — 렌더러마다 한 번만 만듦
+const ENV = new WeakMap();
+function envFor(r) {
+  if (!ENV.has(r)) { const pm = new THREE.PMREMGenerator(r); ENV.set(r, pm.fromScene(new RoomEnvironment(), 0.04).texture); pm.dispose(); }
+  return ENV.get(r);
 }
 
 function stage(w, h) {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xe6eeff, 0x3a2a40, 1.5));
   const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(2.5, 5, 4); key.castShadow = true;
-  key.shadow.mapSize.set(512, 512); key.shadow.camera.left = key.shadow.camera.bottom = -2; key.shadow.camera.right = key.shadow.camera.top = 2; scene.add(key);
+  key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 4; key.shadow.camera.left = key.shadow.camera.bottom = -2; key.shadow.camera.right = key.shadow.camera.top = 2; scene.add(key);
   const rim = new THREE.DirectionalLight(0x9fc4ff, 2.2); rim.position.set(-3, 3, -4); scene.add(rim);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(1.2, 40), new THREE.ShadowMaterial({ opacity: 0.35 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -530,6 +664,7 @@ export function snapshot(look, { w = 400, h = 480 } = {}) {
     if (!snapR) snapR = mkRenderer(snapCanvas);
     snapR.setPixelRatio(1); snapR.setSize(w, h, false);
     const { scene, cam } = stage(w, h);
+    scene.environment = envFor(snapR); scene.environmentIntensity = 0.55;
     const c = await build(look);
     c.root.rotation.y = look.ry ?? (look.crop ? 0.3 : 0.45);
     scene.add(c.root); frame(cam, c.root, look.crop);
@@ -562,7 +697,7 @@ export async function liveShow(look, w, h) {
     live.key = key;
     const c = await build({ ...look, t: 0 });
     if (key !== live.key) { dispose(c.root); return; }
-    if (!live.scene) { const st = stage(w, h); live.scene = st.scene; live.cam = st.cam; }
+    if (!live.scene) { const st = stage(w, h); live.scene = st.scene; live.cam = st.cam; live.scene.environment = envFor(live.r); live.scene.environmentIntensity = 0.55; }
     if (live.c) { live.scene.remove(live.c.root); dispose(live.c.root); }
     live.c = c; live.scene.add(c.root); frame(live.cam, c.root, false);
     live.cam.aspect = w / h; live.cam.updateProjectionMatrix();
@@ -574,13 +709,14 @@ export function liveCheer() {
   const clip = live.c.gltf.animations.find((a) => a.name === 'Cheer'); if (!clip) return;
   const a = live.c.mixer.clipAction(clip); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = false;
   if (live.c.action) live.c.action.crossFadeTo(a, 0.2, false); a.play();
+  if (live.c.root.userData.burst) live.c.root.userData.burst();
   setTimeout(() => { if (live.c && live.c.action) { live.c.action.reset().play(); a.crossFadeTo(live.c.action, 0.3, false); } }, 2200);
 }
 function loop() {
   live.raf = requestAnimationFrame(loop);
   if (!live.canvas.isConnected || document.visibilityState !== 'visible') { cancelAnimationFrame(live.raf); live.raf = 0; return; }
   const now = performance.now(); const dt = live.last ? Math.min(0.05, (now - live.last) / 1000) : 0; live.last = now;
-  if (live.c) { live.c.mixer.update(dt); live.c.root.rotation.y = live.rot; if (live.c.root.userData.tick) live.c.root.userData.tick(now / 1000); }
+  if (live.c) { live.c.mixer.update(dt); live.c.root.rotation.y = live.rot; if (live.c.root.userData.tick) live.c.root.userData.tick(now / 1000, dt); }
   live.r.render(live.scene, live.cam);
 }
 export function liveWake() { if (live.canvas && live.canvas.isConnected && !live.raf) { live.last = 0; loop(); } }
