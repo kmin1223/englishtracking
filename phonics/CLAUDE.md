@@ -81,7 +81,9 @@ MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
 - `public/images/words/{단어}.jpg` (200px, 흰 배경) — Canva AI로 생성한 플랫 일러스트. 그림이 없는 단어는 `emoji`로 대체(`Exercises.jsx`의 WordPic)
 - 추가: PNG를 한 폴더에 `{단어}.png`로 모은 뒤 `node scripts/import-images.mjs <폴더>` → JPG 변환 + `src/data/images.js` 목록 갱신
 - 프롬프트 스타일: "<대상>, simple flat children's book illustration, thick soft outlines, bright friendly colors, centered, plain pure white background, no text, no letters, no border"
-- Canva AI 생성은 한 번에 약 60장 정도에서 제한이 걸림 → 나눠서 진행
+- 354개 단어 전부 그림 있음: 71장은 Canva AI, 283장은 Gemini 앱에서 만든 3×3 묶음 그림을 잘라 씀
+- Canva AI 생성은 한 번에 약 60장 정도에서 제한이 걸리고 그 뒤엔 몇 분에 1장 → 많이 만들 땐 Gemini 묶음 방식이 빠름
+- Gemini 묶음 방식: 단어 9개씩 "3x3 grid, in this exact order, … no grid lines, no text" 문구로 한 장(2048px) 생성 → 칸(682px)으로 자르고 → 물체 둘레 흰 여백을 잘라(여백 16%) 200px로 → import-images.mjs. 칸 순서가 맞는지 눈으로 확인할 것
 
 ## 단어 데이터 형식 (curriculum.js)
 
