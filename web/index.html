@@ -997,9 +997,9 @@ const MSG_MAX = 20;
 const STATUS_MAX = 30;
 const BAD_WORDS = /(시발|씨발|씨빨|시빨|씨바|시바|ㅅㅂ|ㅆㅂ|ㅅㅃ|병신|븅신|ㅂㅅ|개새|새끼|ㅅㄲ|지랄|ㅈㄹ|존나|졸라|ㅈㄴ|좆|썅|꺼져|닥쳐|엿먹|등신|애미|애비|느금|fuck|shit|bitch|asshole)/;
 const isBadMessage = (t) => BAD_WORDS.test(String(t || '').toLowerCase().replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-z]/g, ''));
-const TAGS = ['소리내어 읽기', '아빠랑 공부', '듀오링고', '그레이프시드', '기타'];
+const TAGS = ['소리내어 읽기', '아빠랑 공부', '영어대화', '듀오링고', '그레이프시드', '기타'];
 // 보너스: 이 종류는 20분마다 10분씩 더해 줌 (타이머 기록·방장 기록만, 서버도 같은 기준으로 계산)
-const BONUS_TAGS = ['소리내어 읽기', '아빠랑 공부'];
+const BONUS_TAGS = ['소리내어 읽기', '아빠랑 공부', '영어대화'];
 const BONUS_EVERY_SEC = 20 * 60;
 const BONUS_SEC = 10 * 60;
 const isBonusTag = (tag) => BONUS_TAGS.includes(tag);
@@ -1007,8 +1007,13 @@ const isBonusTag = (tag) => BONUS_TAGS.includes(tag);
 const READ_TAGS = ['소리내어 읽기', '소리내어 책읽기'];
 const READ_BONUS_FROM = Date.parse('2026-12-17T00:00:00+09:00');
 const readBoost = (tag, start) => READ_TAGS.includes(tag) && (start == null ? Date.now() : start) >= READ_BONUS_FROM;
+// 공부한 시간에 비례하는 보너스 (2026-12-25부터): 아빠랑 공부 100%(1시간 → +1시간), 영어대화 50%(1시간 → +30분). 1분 단위로 쌓여요. 서버 apply_session_bonus와 같음
+const RATE_FROM = Date.parse('2026-12-25T00:00:00+09:00');
+const BONUS_RATE = { '아빠랑 공부': 1, '영어대화': 0.5 };
+const rateBonus = (tag, start) => (tag in BONUS_RATE) && (tag === '영어대화' || (start == null ? Date.now() : start) >= RATE_FROM);
 const bonusFor = (tag, sec, start) => {
   if (!isBonusTag(tag)) return 0;
+  if (rateBonus(tag, start)) return BONUS_RATE[tag] === 1 ? Math.floor(sec / 60) * 60 : Math.floor(sec / 120) * 60;
   if (readBoost(tag, start)) return Math.floor(sec / 1800) * 1800 + (sec % 1800 >= 1200 ? 600 : 0);
   return Math.floor(sec / BONUS_EVERY_SEC) * BONUS_SEC;
 };
@@ -1020,7 +1025,7 @@ const limitMin = (tag) => fmtKo(DAILY_LIMIT[tag] || 0);
 const isLimitTag = (tag) => tag in DAILY_LIMIT;
 const LIMIT_ERR = /read_limit|duo_limit|daily_limit|not_allowed|bad_time/;
 const limitText = (m) => (/duo_limit|daily_limit/.test(String(m)) ? '하루 제한을 넘었어요. 듀오링고는 30분, 그레이프시드는 45분까지 기록할 수 있어요.' : '기록하지 못했어요.');
-const TAG_NOTE = { '소리내어 읽기': '30분 읽으면 보너스 +30분! 30분이 되면 자동으로 끝나요', '아빠랑 공부': '20분마다 보너스 +10분' };
+const TAG_NOTE = { '소리내어 읽기': '30분 읽으면 보너스 +30분! 30분이 되면 자동으로 끝나요', '아빠랑 공부': '한 만큼 보너스 (1시간 → +1시간)', '영어대화': '절반만큼 보너스 (1시간 → +30분)' };
 // 오늘 이 종류를 몇 초 더 할 수 있는지 (진행 중 타이머 제외)
 function dayLeft(tag, dayMs = Date.now()) {
   const t0 = dayStart(new Date(dayMs)).getTime();
@@ -5325,6 +5330,11 @@ function bonusLine() {
     return got ? `📖 지금 보너스 +${fmtKo(got)}! ${mins(left)} 더 읽으면 +30분이 되고 자동으로 끝나요`
       : `📖 30분 읽으면 보너스 +30분! ${mins(left)} 뒤에 축하와 함께 자동으로 끝나요`;
   }
+  if (rateBonus(t.tag, t.start)) {
+    const got = bonusFor(t.tag, sec, t.start); const full = BONUS_RATE[t.tag] === 1;
+    return got ? `🎁 지금까지 보너스 +${fmtKo(got)}! ${full ? '하는 만큼 그대로 더해져요' : '하는 시간의 절반만큼 더해져요'}`
+      : `🎁 ${full ? '공부한 시간만큼 보너스가 더해져요 (1시간 → +1시간)' : '공부한 시간의 절반만큼 보너스가 더해져요 (1시간 → +30분)'}`;
+  }
   if (isBonusTag(t.tag)) {
     const got = bonusFor(t.tag, sec, t.start);
     const next = nextBonusIn(t.tag, sec, t.start); const boost = readBoost(t.tag, t.start);
@@ -5401,7 +5411,7 @@ function barsHTML(items, goalSec, opts = {}) {
 }
 
 const TAG_COLOR = {
-  '소리내어 읽기': 'var(--tag7)', '아빠랑 공부': 'var(--tag2)', '듀오링고': 'var(--tag8)', '그레이프시드': 'var(--tag4)', '기타': 'var(--tag6)',
+  '소리내어 읽기': 'var(--tag7)', '아빠랑 공부': 'var(--tag2)', '영어대화': 'var(--tag5)', '듀오링고': 'var(--tag8)', '그레이프시드': 'var(--tag4)', '기타': 'var(--tag6)',
   // 예전 종류 (지난 기록 표시용)
   '소리내어 책읽기': 'var(--tag7)', '리스닝': 'var(--tag1)', '스피킹': 'var(--tag5)', '리딩': 'var(--tag3)', '단어': 'var(--tag0)', '문법': 'var(--tag0)',
 };
