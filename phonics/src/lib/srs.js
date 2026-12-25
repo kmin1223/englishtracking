@@ -20,12 +20,19 @@ export function isDue(card, today = todayStr()) {
   return !card.nextReview || card.nextReview <= today
 }
 
-export function todayStr() {
-  return new Date().toISOString().split('T')[0]
+// 날짜는 기기 현지 시간 기준 (UTC로 하면 한국 아침 9시 전엔 '어제'가 됨)
+export function localDateStr(d = new Date()) {
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${m}-${day}`
 }
 
-function daysFromNow(n) {
+export function todayStr() {
+  return localDateStr()
+}
+
+export function daysFromNow(n) {
   const d = new Date()
   d.setDate(d.getDate() + n)
-  return d.toISOString().split('T')[0]
+  return localDateStr(d)
 }

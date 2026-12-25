@@ -345,3 +345,10 @@ button { font-family: inherit; cursor: pointer; }
 .pair-word.active { border-color: var(--primary); transform: scale(1.08); }
 .pair-arrow { font-size: 32px; color: #bbb; }
 .magic-e { color: #8E44AD; text-decoration: underline; }
+
+/* 학습 전 몸풀기 복습 표시 */
+.warmup-tag {
+  align-self: center; margin: 0 0 8px; padding: 4px 14px; border-radius: 999px;
+  background: #E3F2FD; color: #1565C0; font-size: 15px; font-weight: bold;
+}
+.warmup-tag.new { background: #FFF3E0; color: var(--primary-dark); }

@@ -5,8 +5,8 @@ import LessonScreen from './components/LessonScreen'
 import ReviewScreen from './components/ReviewScreen'
 import SessionComplete from './components/SessionComplete'
 import { refreshProfile, markStudyDone, updateProfile, getProfile, onDataChange } from './lib/storage'
-import { days, words } from './data/curriculum'
-import { isDue, todayStr } from './lib/srs'
+import { days } from './data/curriculum'
+import { getReviewSet, isFinished } from './lib/review'
 import './App.css'
 
 export default function App() {
@@ -14,6 +14,7 @@ export default function App() {
   const [profileId, setProfileId] = useState(null)
   const [profile, setProfile] = useState(null)
   const [sessionResult, setSessionResult] = useState(null)
+  const [reviewSet, setReviewSet] = useState(null)
 
   useEffect(() => {
     if (!profileId) return
@@ -37,20 +38,14 @@ export default function App() {
     setScreen('home')
   }
 
-  function getDueWords() {
-    if (!profile) return []
-    const today = todayStr()
-    return Object.keys(words).filter(w => {
-      const card = profile.progress[w]
-      return card && isDue(card, today)
-    })
-  }
 
   function handleLessonComplete(result) {
     let updated = markStudyDone(result.profile)
     const day = updated.currentDay || 1
     if (day < days.length) {
       updated = { ...updated, currentDay: day + 1 }
+    } else {
+      updated = { ...updated, finished: true }   // 마지막 날 완료 → 이후엔 매일 복습 모드
     }
     updateProfile(updated)
     setProfile(updated)
@@ -64,6 +59,12 @@ export default function App() {
     setProfile(updated)
     setSessionResult({ count: result.count, type: 'review' })
     setScreen('complete')
+  }
+
+  // 들어갈 때 한 번만 골라 둠 (화면이 다시 그려져도 같은 단어 세트 유지)
+  function startReview() {
+    setReviewSet(getReviewSet(profile))
+    setScreen('review')
   }
 
   function backToHome() {
@@ -90,9 +91,9 @@ export default function App() {
       <>
         <HomeScreen
           profile={profile}
-          dueCount={getDueWords().length}
-          onLesson={() => setScreen('lesson')}
-          onReview={() => setScreen('review')}
+          reviewCount={getReviewSet(profile).wordIds.length}
+          onLesson={() => isFinished(profile) ? startReview() : setScreen('lesson')}
+          onReview={startReview}
           onBack={() => setScreen('profile-select')}
         />
         {versionBadge}
@@ -106,9 +107,8 @@ export default function App() {
   }
 
   if (screen === 'review') {
-    const due = getDueWords()
-    if (due.length === 0) { setScreen('home'); return null }
-    return <ReviewScreen wordIds={due} profile={profile} onComplete={handleReviewComplete} onBack={backToHome} />
+    if (!reviewSet || reviewSet.wordIds.length === 0) { setScreen('home'); return null }
+    return <ReviewScreen wordIds={reviewSet.wordIds} practiceIds={reviewSet.practiceIds} profile={profile} onComplete={handleReviewComplete} onBack={backToHome} />
   }
 
   if (screen === 'complete') {

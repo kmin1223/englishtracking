@@ -118,6 +118,13 @@ scripts/
 
 ## 하루 구성 (data/curriculum.js의 days)
 
+## 자연스러운 복습 (`src/lib/review.js`, 2026-12-25)
+
+- **학습 전 몸풀기**: 매일 학습 앞에 기한 된 지난 단어 최대 5개(Blend→WordQuiz) + 배운 글자 소리 2개(SoundQuiz, 6글자 이상 배운 뒤) + 배운 특별 단어 1개. 화면에 파란 "🔁 지난 것 복습" 표시 → 끝나면 "📖 오늘의 학습 시작!". 몸풀기 단어도 SRS 갱신
+- **복습 버튼**: 기한 된 단어를 오래 밀린 순(→ ease 낮은 순)으로 **최대 10개**씩
+- **완주 후(마지막 날 완료 → `profile.finished = true`)**: 홈의 학습 버튼이 "🏆 오늘의 복습"으로 바뀜. 기한 된 단어 + 부족하면 어려웠던 단어로 8개 이상 채움(`practiceIds`: 맞히면 일정 유지, 틀리면 다시 복습 대상)
+- 날짜(`todayStr`, 연속 학습)는 기기 **현지 시간** 기준 (예전엔 UTC라 한국 아침 9시 전엔 '어제'로 계산됨)
+
 - **lesson**: newLetters마다 [LetterIntro→SoundQuiz] + words마다 [Blend→WordQuiz→Speak] — 이미 배운 단어는 Speak 생략(빠른 복습). `title`이 있으면 홈 버튼에 표시. `pairs`가 있으면 단어 뒤에 MagicEPair 스텝
 - **review** (Day 4/8/12/15/30/37/48/56/64): words마다 [Blend→WordQuiz] (빠른 템포) + sight words
 

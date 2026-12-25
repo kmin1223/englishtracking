@@ -4,7 +4,8 @@ import { sm2 } from '../lib/srs'
 import { updateProfile } from '../lib/storage'
 
 // SRS 복습: 단어마다 블렌딩 → 퀴즈
-export default function ReviewScreen({ wordIds, profile, onComplete, onBack }) {
+// practiceIds: 기한 전 연습 단어 — 맞히면 일정 그대로 두고, 틀렸을 때만 다시 복습 대상으로
+export default function ReviewScreen({ wordIds, practiceIds = [], profile, onComplete, onBack }) {
   const [idx, setIdx] = useState(0)
   const [phase, setPhase] = useState('blend') // 'blend' | 'quiz'
   const [showExit, setShowExit] = useState(false)
@@ -20,9 +21,11 @@ export default function ReviewScreen({ wordIds, profile, onComplete, onBack }) {
   function handleQuizDone(isCorrect) {
     const existing = accRef.current[wordId] || {}
     const quality = wrongWords.current.has(wordId) || !isCorrect ? 0 : 2
-    accRef.current = {
-      ...accRef.current,
-      [wordId]: { ...existing, ...sm2(quality, existing) },
+    if (!(quality > 0 && practiceIds.includes(wordId))) {
+      accRef.current = {
+        ...accRef.current,
+        [wordId]: { ...existing, ...sm2(quality, existing) },
+      }
     }
 
     if (idx + 1 < wordIds.length) {

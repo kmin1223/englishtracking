@@ -4,12 +4,22 @@ import { sm2, todayStr } from '../lib/srs'
 import { updateProfile } from '../lib/storage'
 import { preloadPhonemes, preloadWords } from '../lib/audio'
 import { sightWords, words, letterInfo } from '../data/curriculum'
+import { pickWarmup } from '../lib/review'
 
 // dayData → 스텝 목록 생성
 // lesson: 이미 배운 단어(진도에 기록 있음)는 빠른 복습(블렌딩+퀴즈), 처음 보는 단어는 따라 읽기까지
 //         → 단어 가족 날(Day 16-23)처럼 배운 단어와 새 단어가 섞인 날을 교재 순서 그대로 진행
-function buildSteps(dayData, progress = {}) {
+// warmup: 시작 전 몸풀기 복습 (지난 단어 · 글자 소리 · 특별 단어) — lib/review.js pickWarmup
+function buildSteps(dayData, progress = {}, warmup = null) {
   const steps = []
+  if (warmup) {
+    for (const l of warmup.letters) steps.push({ kind: 'soundQuiz', letter: l, warmup: true })
+    for (const w of warmup.words) {
+      steps.push({ kind: 'blend', word: w, warmup: true })
+      steps.push({ kind: 'wordQuiz', word: w, warmup: true, candidates: warmup.words })
+    }
+    for (const s of warmup.sight) steps.push({ kind: 'sightWord', word: s, warmup: true })
+  }
   if (dayData.type === 'lesson') {
     for (const l of dayData.newLetters || []) {
       steps.push({ kind: 'letterIntro', letter: l })
@@ -41,19 +51,22 @@ export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
   const [stepIdx, setStepIdx] = useState(0)
   const [showExit, setShowExit] = useState(false)
   const wrongWords = useRef(new Set())
-  const steps = useRef(buildSteps(dayData, profile.progress)).current
+  const warmup = useRef(pickWarmup(profile, dayData)).current
+  const steps = useRef(buildSteps(dayData, profile.progress, warmup)).current
   const step = steps[stepIdx]
 
   useEffect(() => {
     const sounds = new Set()
-    for (const l of dayData.newLetters || []) sounds.add(letterInfo[l]?.sound || l)
-    for (const w of dayData.words || []) {
+    for (const l of [...(dayData.newLetters || []), ...warmup.letters]) sounds.add(letterInfo[l]?.sound || l)
+    for (const w of [...(dayData.words || []), ...warmup.words]) {
       for (const gr of words[w].graphemes) {
         if (gr.s) sounds.add(gr.s)
       }
     }
     preloadPhonemes([...sounds])
     preloadWords([
+      ...warmup.words,
+      ...warmup.sight,
       ...(dayData.words || []),
       ...(dayData.sight || []),
       ...(dayData.pairs || []).flat(),
@@ -84,6 +97,12 @@ export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
         ...sm2(quality, existing),
         firstLearned: existing.firstLearned || todayStr(),
       }
+    }
+    // 몸풀기로 다시 본 지난 단어도 SRS 갱신
+    for (const w of warmup.words) {
+      if ((dayData.words || []).includes(w)) continue
+      const existing = newProgress[w] || {}
+      newProgress[w] = { ...existing, ...sm2(wrongWords.current.has(w) ? 0 : 2, existing) }
     }
 
     const newProfile = { ...profile, letters: newLetters, progress: newProgress }
@@ -133,6 +152,8 @@ export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
         <div className="step-count">{stepIdx + 1}/{steps.length}</div>
       </div>
 
+      {step.warmup && <div className="warmup-tag">🔁 지난 것 복습</div>}
+      {!step.warmup && steps[stepIdx - 1]?.warmup && <div className="warmup-tag new">📖 오늘의 학습 시작!</div>}
       {step.kind === 'letterIntro' && (
         <LetterIntro key={stepIdx} letter={step.letter} onDone={handleStepDone} />
       )}
@@ -140,7 +161,7 @@ export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
         <SoundQuiz
           key={stepIdx}
           letter={step.letter}
-          allLetters={Object.keys(profile.letters || {}).length >= 3
+          allLetters={step.warmup ? warmup.letterPool : Object.keys(profile.letters || {}).length >= 3
             ? [...Object.keys(profile.letters || {}), ...allDayLetters]
             : 'satpin'.split('')}
           onDone={handleStepDone}
@@ -153,7 +174,7 @@ export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
         <WordQuiz
           key={stepIdx}
           wordId={step.word}
-          candidates={dayData.words || []}
+          candidates={step.candidates || dayData.words || []}
           onDone={handleStepDone}
           onWrong={() => wrongWords.current.add(step.word)}
         />

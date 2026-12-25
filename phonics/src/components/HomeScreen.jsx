@@ -3,7 +3,8 @@ import { unlockSpeech } from '../lib/speech'
 
 const ALL_LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
-export default function HomeScreen({ profile, dueCount, onLesson, onReview, onBack }) {
+export default function HomeScreen({ profile, reviewCount, onLesson, onReview, onBack }) {
+  const finished = !!profile.finished
   const day = profile.currentDay || 1
   const dayData = days[day - 1]
   const learnedLetters = profile.letters || {}
@@ -53,6 +54,14 @@ export default function HomeScreen({ profile, dueCount, onLesson, onReview, onBa
         </div>
       )}
 
+      {finished ? (
+        // 마지막 날까지 마친 뒤: 매일 조금씩 복습 (기한 된 단어 + 어려웠던 단어)
+        <button className="big-action lesson" onClick={() => { unlockSpeech(); onLesson() }}>
+          <span className="action-emoji">🏆</span>
+          <span className="action-title">오늘의 복습</span>
+          <span className="action-sub">{TOTAL_DAYS}일 완주! 매일 {reviewCount}개 단어로 실력을 지켜요</span>
+        </button>
+      ) : (<>
       <button className="big-action lesson" onClick={() => { unlockSpeech(); onLesson() }}>
         <span className="action-emoji">{dayData?.type === 'review' ? '⭐' : '📖'}</span>
         <span className="action-title">
@@ -70,13 +79,14 @@ export default function HomeScreen({ profile, dueCount, onLesson, onReview, onBa
         </span>
       </button>
 
-      <button className="big-action review" onClick={() => { unlockSpeech(); onReview() }} disabled={dueCount === 0}>
+      <button className="big-action review" onClick={() => { unlockSpeech(); onReview() }} disabled={reviewCount === 0}>
         <span className="action-emoji">🔁</span>
         <span className="action-title">복습하기</span>
         <span className="action-sub">
-          {dueCount > 0 ? `${dueCount}개 단어가 기다려요` : '오늘 복습할 단어가 없어요'}
+          {reviewCount > 0 ? `${reviewCount}개 단어가 기다려요` : '오늘 복습할 단어가 없어요 — 학습 전에 몸풀기로도 복습해요'}
         </span>
       </button>
+      </>)}
     </div>
   )
 }

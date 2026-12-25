@@ -3,6 +3,8 @@
 // 로그인 시: sync.js가 Supabase(phonics_progress 테이블)와 동기화
 //   - 프로필마다 updatedAt(ms)을 기록해 기기 간 병합 시 최신 쪽을 채택
 //   - 삭제한 프로필 id는 deleted에 남겨 다른 기기에서 되살아나지 않게 함
+import { todayStr, daysFromNow } from './srs'
+
 const KEY = 'phonics_app_v1'
 
 const listeners = new Set()
@@ -35,7 +37,7 @@ export function createProfile(name, avatar) {
   const data = load()
   const profile = {
     id: Date.now().toString(), name, avatar,
-    createdAt: new Date().toISOString().split('T')[0],
+    createdAt: todayStr(),
     progress: {},        // wordId(or 'letter:s') → SRS 카드
     letters: {},         // 배운 글자: { s: true, a: true }
     streak: { current: 0, lastStudyDate: null },
@@ -71,8 +73,8 @@ export function deleteProfile(id) {
 export function refreshProfile(id) {
   const p = getProfile(id)
   if (!p) return null
-  const today = new Date().toISOString().split('T')[0]
-  const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().split('T')[0] })()
+  const today = todayStr()
+  const yesterday = daysFromNow(-1)
   let updated = { ...p }
   let changed = false
   if (updated.todayDate !== today) { updated = { ...updated, todayDate: today }; changed = true }
@@ -87,8 +89,8 @@ export function refreshProfile(id) {
 }
 
 export function markStudyDone(profile) {
-  const today = new Date().toISOString().split('T')[0]
-  const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().split('T')[0] })()
+  const today = todayStr()
+  const yesterday = daysFromNow(-1)
   let streak = profile.streak.current
   if (profile.streak.lastStudyDate === yesterday) streak += 1
   else if (profile.streak.lastStudyDate !== today) streak = 1
