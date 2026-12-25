@@ -1,7 +1,9 @@
+import Avatar from './Avatar'
+
 export default function SessionComplete({ result, onHome }) {
   return (
     <div className="screen complete-screen">
-      <div className="complete-emoji">🎉</div>
+      <div className="complete-emoji"><Avatar emoji="🎉" size="lg" cheer /></div>
       <h1>참 잘했어요!</h1>
       <p className="complete-detail">
         {result?.type === 'review'

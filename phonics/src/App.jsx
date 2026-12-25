@@ -7,6 +7,8 @@ import SessionComplete from './components/SessionComplete'
 import { refreshProfile, markStudyDone, updateProfile, getProfile, onDataChange } from './lib/storage'
 import { days } from './data/curriculum'
 import { getReviewSet, isFinished } from './lib/review'
+import { onSyncState } from './lib/sync'
+import { refreshFamilyAvatar, clearFamilyAvatar } from './lib/familyAvatar'
 import './App.css'
 
 export default function App() {
@@ -15,6 +17,18 @@ export default function App() {
   const [profile, setProfile] = useState(null)
   const [sessionResult, setSessionResult] = useState(null)
   const [reviewSet, setReviewSet] = useState(null)
+
+  // 가족앱 아바타: 로그인하면 받아 오고(앱이 다시 보일 때도), 로그아웃하면 지움
+  useEffect(() => {
+    let signedIn = false
+    const off = onSyncState(s => {
+      if (s.email && !signedIn) { signedIn = true; refreshFamilyAvatar() }
+      else if (s.status === 'off' && signedIn) { signedIn = false; clearFamilyAvatar() }
+    })
+    const vis = () => { if (document.visibilityState === 'visible' && signedIn) refreshFamilyAvatar() }
+    document.addEventListener('visibilitychange', vis)
+    return () => { off(); document.removeEventListener('visibilitychange', vis) }
+  }, [])
 
   useEffect(() => {
     if (!profileId) return

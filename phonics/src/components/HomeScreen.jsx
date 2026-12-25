@@ -1,5 +1,6 @@
 import { days, TOTAL_DAYS, stageNames, letterInfo } from '../data/curriculum'
 import { unlockSpeech } from '../lib/speech'
+import Avatar from './Avatar'
 
 const ALL_LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
@@ -14,7 +15,7 @@ export default function HomeScreen({ profile, reviewCount, onLesson, onReview, o
   return (
     <div className="screen home-screen">
       <div className="home-header">
-        <button className="back-btn" onClick={onBack}>{profile.avatar}</button>
+        <button className="back-btn avatar-btn" onClick={onBack}><Avatar emoji={profile.avatar} size="md" showLevel /></button>
         <div className="home-greeting">
           <div className="greeting-name">{profile.name}</div>
           {profile.streak.current > 0 && (

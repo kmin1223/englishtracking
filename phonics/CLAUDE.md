@@ -69,6 +69,13 @@ MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
   - oo = oo-boot-new (moon), book = oo-book-bush (book의 짧은 oo)
   - ar/or/er/oi/ou/aw = 해당 R-통제·이중모음 파일. ir/ur→er, oy→oi, ow→ou 재사용
 
+## 가족앱 아바타 연동 (2026-12-25, `src/lib/familyAvatar.js`, `components/Avatar.jsx`)
+
+- 로그인하면 `profiles`의 avatar_class / avatar_equip / avatar_level_max 를 읽어(가족앱 `avatar_state`는 레벨업 소식을 보내는 부작용이 있어 쓰지 않음) 가족앱의 `../avatar3d/av3d.js`로 사진 2장(얼굴·전신)을 찍어 localStorage에 보관
+- three.js는 `index.html`의 importmap으로 가족앱 `../vendor/three` 를 공유 → 가족앱 주소 아래에서만 동작. 실패하면(오래된 기기·오프라인 첫 실행·캐릭터 미선택) 프로필 이모지
+- 표시: 프로필 카드(얼굴), 홈 머리(얼굴 + Lv), 완료 화면(전신, 들썩이는 애니메이션). 배경색은 가족앱 배경(bg_*) 바탕색
+- 장비·레벨이 바뀌면 앱이 다시 보일 때 새로 찍음 (바뀐 게 없으면 그대로)
+
 ## 단어 그림 (2026-12-25)
 
 - `public/images/words/{단어}.jpg` (200px, 흰 배경) — Canva AI로 생성한 플랫 일러스트. 그림이 없는 단어는 `emoji`로 대체(`Exercises.jsx`의 WordPic)

@@ -362,3 +362,31 @@ button { font-family: inherit; cursor: pointer; }
 .emoji-option { display: flex; align-items: center; justify-content: center; padding: 6px; overflow: hidden; width: 112px; height: 112px; }
 .emoji-options { gap: 12px; }
 .keyword-emoji .word-pic { display: inline-block; vertical-align: middle; }
+
+/* 가족앱 아바타 (3D 캐릭터 사진) */
+.family-avatar {
+  position: relative; display: inline-flex; align-items: flex-end; justify-content: center; flex-shrink: 0;
+  border-radius: 50%; overflow: visible;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--av-bg) 55%, #fff) 0%, var(--av-bg) 72%);
+  background-color: var(--av-bg);
+  box-shadow: 0 3px 0 rgba(0,0,0,.12), inset 0 -6px 12px rgba(0,0,0,.18);
+  border: 3px solid #FFD54F;
+}
+.family-avatar img { pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.family-avatar img.face { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.family-avatar img.full { position: absolute; bottom: 2%; left: 50%; transform: translateX(-50%); height: 125%; width: auto; }
+.family-avatar.avatar-sm { width: 58px; height: 58px; }
+.family-avatar.avatar-md { width: 76px; height: 76px; }
+.family-avatar.avatar-lg { width: 170px; height: 170px; border-width: 5px; }
+.family-avatar .avatar-level {
+  position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  background: #FF9800; color: #fff; font-size: 12px; font-weight: bold; padding: 1px 8px; border-radius: 999px; border: 2px solid #fff;
+}
+.family-avatar.avatar-lg .avatar-level { font-size: 16px; bottom: -12px; padding: 2px 12px; }
+.family-avatar.cheer img { animation: av-cheer 1.1s ease-in-out infinite; }
+@keyframes av-cheer { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-10%); } }
+.avatar-emoji.avatar-lg { font-size: 90px; }
+.avatar-emoji.avatar-md { font-size: 40px; }
+.home-header .back-btn.avatar-btn { width: auto; height: auto; background: none; border: none; padding: 0 0 8px; font-size: inherit; }
+.home-header .back-btn.avatar-btn .avatar-emoji { display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; background: var(--card); border: 3px solid #FFE0B2; border-radius: 16px; font-size: 34px; }
+.complete-emoji .family-avatar { margin: 10px 0 14px; }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getProfiles, createProfile, deleteProfile, onDataChange } from '../lib/storage'
 import { onSyncState, signIn, signOut } from '../lib/sync'
+import Avatar from './Avatar'
 
 const SYNC_TEXT = {
   syncing: '☁️ 저장하는 중…',
@@ -69,7 +70,7 @@ export default function ProfileScreen({ onSelect }) {
         <div className="profile-list">
           {profiles.map(p => (
             <button key={p.id} className="profile-card" onClick={() => onSelect(p.id)}>
-              <span className="profile-avatar">{p.avatar}</span>
+              <span className="profile-avatar"><Avatar emoji={p.avatar} /></span>
               <span className="profile-name">{p.name}</span>
               <span className="profile-delete" onClick={e => handleDelete(p.id, e)}>✕</span>
             </button>
