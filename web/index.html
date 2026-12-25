@@ -3384,6 +3384,7 @@ function gmAnswer(ok) {
     setTimeout(() => { if (S.game === g) gmNext(); }, big ? 1700 : 1450);
   } else {
     g.combo = 0; g.lives--; g.def = true; g.fxN = (g.fxN || 0) + 1;
+    if (gmUseFighter(g.monster) && AV3) setTimeout(() => { if (S.game === g) AV3.fighterPlay('attack'); }, 0); // 몬스터 반격 동작 (다시 그린 뒤에)
     setTimeout(() => { if (S.game === g) gmBurst(0.25, 0.55, '#ff5a5a', 1); }, 380);
     try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
     setTimeout(() => { if (S.game === g) { g.def = false; const st = document.querySelector('.gm-stage'); if (st) { st.classList.remove('def'); const h = st.querySelector('.gm-sprite.hero'); const k = JSON.stringify(gmHeroLook()); if (h && av3Cache.get(k)) { h.src = av3Cache.get(k); h.dataset.av3 = k; } const en = st.querySelector('img.gm-sprite.enemy'); const k2 = JSON.stringify(dexLook(g.monster)); if (en && av3Cache.get(k2)) { en.src = av3Cache.get(k2); en.dataset.av3 = k2; } } } }, 1100);

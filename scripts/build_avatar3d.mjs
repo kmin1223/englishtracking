@@ -1,3 +1,5 @@
+// 참고(2026-12): 지금 앱의 주인공 4종(knight·wizard·archer·monster.glb)은 blender/heroes_lp.blend에서, 몬스터(minion_lp·rogue_lp·mage_lp.glb)는
+//   blender/monsters_lp.blend에서 내보낸 뒤 scripts/slim_glb.mjs로 줄인 것. 이 스크립트를 다시 돌리면 옛 KayKit 모양으로 덮어씀.
 // 준비: git clone KayKit-Character-Pack-Adventures-1.0, KayKit-Character-Pack-Skeletons-1.0 후
 //   npm i @gltf-transform/core@4 @gltf-transform/functions@4 @gltf-transform/extensions@4
 //   ADV=<adventures 폴더> SKEL=<skeletons 폴더> OUT=web/avatar3d/ node scripts/build_avatar3d.mjs

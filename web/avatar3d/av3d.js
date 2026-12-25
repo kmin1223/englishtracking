@@ -665,9 +665,10 @@ export function snapshot(look, { w = 400, h = 480 } = {}) {
     snapR.setPixelRatio(1); snapR.setSize(w, h, false);
     const { scene, cam } = stage(w, h);
     scene.environment = envFor(snapR); scene.environmentIntensity = 0.55;
-    const c = await build(look);
+    const fighter = look.cls in FIGHTERS;
+    const c = fighter ? await fighterPose(look) : await build(look);
     c.root.rotation.y = look.ry ?? (look.crop ? 0.3 : 0.45);
-    scene.add(c.root); frame(cam, c.root, look.crop);
+    scene.add(c.root); if (fighter) frameFighter(cam, c.root); else frame(cam, c.root, look.crop);
     snapR.render(scene, cam);
     const url = snapCanvas.toDataURL('image/png');
     scene.remove(c.root); dispose(c.root);
@@ -769,13 +770,29 @@ async function buildFighter(look) {
   const mixer = new THREE.AnimationMixer(root);
   const clip = (n) => gltf.animations.find((a) => a.name === n);
   const acts = {};
-  ['Idle', 'Hit', 'Death'].forEach((n) => { const c = clip(n); if (c) acts[n] = mixer.clipAction(c); });
-  if (acts.Hit) { acts.Hit.setLoop(THREE.LoopOnce, 1); acts.Hit.clampWhenFinished = true; }
+  ['Idle', 'Hit', 'Death', 'Attack'].forEach((n) => { const c = clip(n); if (c) acts[n] = mixer.clipAction(c); });
+  [acts.Hit, acts.Attack].forEach((a) => { if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } });
   if (acts.Death) { acts.Death.setLoop(THREE.LoopOnce, 1); acts.Death.clampWhenFinished = true; }
   if (acts.Idle) { acts.Idle.play(); mixer.update(0); }
-  mixer.addEventListener('finished', (e) => { if (e.action === acts.Hit && fg.state === 'hit') fighterPlay('idle'); });
+  mixer.addEventListener('finished', (e) => { if (fg.c && fg.c.mixer === mixer && ((e.action === acts.Hit && fg.state === 'hit') || (e.action === acts.Attack && fg.state === 'attack'))) fighterPlay('idle', true); });
   root.rotation.y = look.ry ?? -0.55;
   return { root, mixer, acts };
+}
+// frame()과 같지만 1.2배 뒤에서 찍음: 주인공 사진(큰 무기까지 넣어 찍음)과 크기를 맞춤
+function frameFighter(cam, root) {
+  const box = visibleBox(root); const hh = box.max.y - box.min.y; const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+  const d = hh * 2.55 * 1.2; const ty = box.min.y + 0.78 * d * tanV; cam.position.set(0, ty + hh * 0.1, d); cam.lookAt(0, ty, 0);
+}
+// 사진 한 장용 자세: 예전 KayKit 동작 이름을 새 동작으로 (Idle_Combat→Idle, Hit_A→Hit, Death_A→Death, 그 밖의 공격→Attack)
+const FIGHT_ANIM = { Idle_Combat: 'Idle', Idle: 'Idle', Hit_A: 'Hit', Death_A: 'Death' };
+async function fighterPose(look) {
+  const c = await buildFighter(look);
+  const name = FIGHT_ANIM[look.anim] || (look.anim ? 'Attack' : 'Idle');
+  const a = c.acts[name] || c.acts.Idle;
+  Object.values(c.acts).forEach((x) => x.stop());
+  if (a) { a.reset(); a.play(); c.mixer.update(name === 'Attack' ? 0.42 : name === 'Death' ? 1.8 : look.t ?? 0.3); }
+  c.root.updateMatrixWorld(true);
+  return c;
 }
 // look = { cls, variant, ry }. 같은 모습이면 캔버스와 모델을 그대로 씀
 export async function fighterShow(look, w, h) {
@@ -791,20 +808,19 @@ export async function fighterShow(look, w, h) {
     if (!fg.scene) { const st = stage(w, h); fg.scene = st.scene; fg.cam = st.cam; fg.scene.environment = envFor(fg.r); fg.scene.environmentIntensity = 0.55; }
     if (fg.c) { fg.scene.remove(fg.c.root); dispose(fg.c.root); }
     fg.c = c; fg.state = 'idle'; fg.scene.add(c.root);
-    fg.cam.aspect = w / h; fg.cam.updateProjectionMatrix();
-    // frame()과 같지만 1.2배 뒤에서 찍음: 다른 몬스터 사진(큰 무기까지 넣어 찍음)과 크기를 맞춤
-    const box = visibleBox(c.root); const hh = box.max.y - box.min.y; const tanV = Math.tan(THREE.MathUtils.degToRad(fg.cam.fov / 2));
-    const d = hh * 2.55 * 1.2; const ty = box.min.y + 0.78 * d * tanV; fg.cam.position.set(0, ty + hh * 0.1, d); fg.cam.lookAt(0, ty, 0);
+    fg.cam.aspect = w / h; fg.cam.updateProjectionMatrix(); frameFighter(fg.cam, c.root);
   }
   if (!fg.raf) { fg.last = 0; fgLoop(); }
 }
-// 'idle'은 맞는 동작을 끊지 않음(끝나면 저절로 가만히로) · 'hit'은 매번 처음부터 · 'death'는 무엇보다 먼저
-export function fighterPlay(state) {
+// 'idle'은 맞기·반격 동작을 끊지 않음(끝나면 저절로 가만히로) · 'hit'·'attack'은 매번 처음부터 · 'death'는 무엇보다 먼저
+export function fighterPlay(state, force) {
   const c = fg.c; if (!c) return;
-  const A = c.acts; const to = { idle: A.Idle, hit: A.Hit, death: A.Death }[state]; if (!to) return;
-  if (state === 'idle' && fg.state === 'hit') return;
-  if (state === fg.state && state !== 'hit') return;
-  const from = { idle: A.Idle, hit: A.Hit, death: A.Death }[fg.state];
+  const A = c.acts; const pick = (st) => ({ idle: A.Idle, hit: A.Hit, death: A.Death, attack: A.Attack }[st]);
+  const to = pick(state); if (!to) return;
+  if (state === 'idle' && !force && (fg.state === 'hit' || fg.state === 'attack')) return;
+  if (fg.state === 'death' && state === 'attack') return;
+  if (state === fg.state && state !== 'hit' && state !== 'attack') return;
+  const from = pick(fg.state);
   fg.state = state;
   to.reset(); to.play();
   if (from && from !== to) from.crossFadeTo(to, state === 'death' ? 0.08 : 0.12, false);
