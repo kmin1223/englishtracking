@@ -1,6 +1,21 @@
 import { useState, useEffect, useRef } from 'react'
 import { playPhoneme, playWord } from '../lib/audio'
 import { letterInfo, words } from '../data/curriculum'
+import { wordImages } from '../data/images'
+
+// 그림: AI 일러스트(public/images/words/{단어}.jpg)가 있으면 그림, 없으면 이모지
+const IMG_BASE = `${import.meta.env.BASE_URL}images/words/`
+function hasPicture(w) {
+  return wordImages.has(w.toLowerCase()) || !!words[w]?.emoji
+}
+export function WordPic({ word, emoji, className = '' }) {
+  const key = word?.toLowerCase()
+  if (key && wordImages.has(key)) {
+    return <img className={`word-pic ${className}`} src={`${IMG_BASE}${key}.jpg`} alt="" draggable="false" />
+  }
+  const e = emoji ?? words[word]?.emoji
+  return e ? <span className={`word-pic-emoji ${className}`}>{e}</span> : null
+}
 
 function shuffle(arr) {
   return [...arr].sort(() => Math.random() - 0.5)
@@ -72,7 +87,7 @@ export function LetterIntro({ letter, onDone }) {
       <div className="exercise-type-label">새 글자</div>
       <button className={`big-letter ${display.length > 1 ? 'long' : ''}`} onClick={replay}>{display}</button>
       <div className="letter-keyword">
-        <span className="keyword-emoji">{info.emoji}</span>
+        <span className="keyword-emoji"><WordPic word={info.keyword} emoji={info.emoji} className="pic-md" /></span>
         <span className="keyword-word">{info.keyword}</span>
       </div>
       {phase === 'listen' && <div className="hint-text">🔊 잘 들어보세요</div>}
@@ -216,7 +231,7 @@ export function BlendStep({ wordId, onDone }) {
           </span>
         ))}
       </div>
-      {word.emoji && phase !== 'blend' && <div className="blend-emoji">{word.emoji}</div>}
+      {hasPicture(wordId) && phase !== 'blend' && <div className="blend-emoji"><WordPic word={wordId} className="pic-lg" /></div>}
       {phase === 'blend' && <div className="hint-text">소리를 이어 보세요...</div>}
       {phase === 'word' && <div className="hint-text">🔊 {word.ko}</div>}
       {phase === 'countdown' && (
@@ -233,15 +248,17 @@ export function BlendStep({ wordId, onDone }) {
 
 export function WordQuiz({ wordId, candidates, onDone, onWrong }) {
   const word = words[wordId]
-  const usePicture = !!word.emoji
+  const usePicture = hasPicture(wordId)
   const [selected, setSelected] = useState(null)
   const [revealed, setRevealed] = useState(false)
 
   const options = useRef((() => {
     if (usePicture) {
-      const others = candidates.filter(w => w !== wordId && words[w]?.emoji && words[w].emoji !== word.emoji)
+      // 그림이 똑같아 보이는 단어(같은 이모지)는 함께 내지 않음
+      const looksSame = w => !wordImages.has(w.toLowerCase()) && !wordImages.has(wordId.toLowerCase()) && words[w].emoji === word.emoji
+      const others = candidates.filter(w => w !== wordId && words[w] && hasPicture(w) && !looksSame(w))
       const pool = others.length >= 2 ? others
-        : Object.keys(words).filter(w => w !== wordId && words[w].emoji && words[w].emoji !== word.emoji)
+        : Object.keys(words).filter(w => w !== wordId && hasPicture(w) && !looksSame(w))
       return shuffle([wordId, ...shuffle(pool).slice(0, 2)])
     }
     const others = candidates.filter(w => w !== wordId)
@@ -286,12 +303,12 @@ export function WordQuiz({ wordId, candidates, onDone, onWrong }) {
               onClick={() => handleSelect(opt)}
               disabled={revealed}
             >
-              {words[opt].emoji}
+              <WordPic word={opt} className="pic-opt" />
             </button>
           ))}
         </div>
         {revealed && selected === wordId && <div className="feedback correct">잘했어요! {word.ko}</div>}
-        {revealed && selected !== wordId && <div className="feedback wrong">정답: {word.emoji} {word.ko}</div>}
+        {revealed && selected !== wordId && <div className="feedback wrong">정답: {word.ko}</div>}
       </div>
     )
   }
@@ -365,7 +382,7 @@ export function SpeakWord({ wordId, onDone }) {
     <div className="exercise-card speak-card">
       <div className="exercise-type-label">소리내어 읽기 {round}/{SPEAK_ROUNDS}</div>
       <div className="speak-word">{wordId}</div>
-      {word.emoji && <div className="speak-emoji">{word.emoji}</div>}
+      {hasPicture(wordId) && <div className="speak-emoji"><WordPic word={wordId} className="pic-lg" /></div>}
       <div className="speak-ko">{word.ko}</div>
       {phase === 'tts' && <div className="hint-text">🔊 듣는 중...</div>}
       {phase === 'countdown' && (

@@ -1,0 +1,2 @@
+// 그림이 있는 단어 목록 — scripts/import-images.mjs 가 자동 생성 (public/images/words/{단어}.jpg)
+export const wordImages = new Set(["bag","bat","bed","big","box","bus","can","cap","cat","cup","dad","dog","fan","fog","fox","fun","hat","hen","hit","hot","jam","jet","jog","kit","leg","lip","mad","man","map","men","mix","nap","net","pan","pat","pen","pig","pin","pot","ran","rat","run","sad","sat","sip","sit","six","sun","tan","tap","ten","tin","tip","top","up","van","vet","wet","wig","win","yes","zip"])

@@ -69,6 +69,13 @@ MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
   - oo = oo-boot-new (moon), book = oo-book-bush (book의 짧은 oo)
   - ar/or/er/oi/ou/aw = 해당 R-통제·이중모음 파일. ir/ur→er, oy→oi, ow→ou 재사용
 
+## 단어 그림 (2026-12-25)
+
+- `public/images/words/{단어}.jpg` (200px, 흰 배경) — Canva AI로 생성한 플랫 일러스트. 그림이 없는 단어는 `emoji`로 대체(`Exercises.jsx`의 WordPic)
+- 추가: PNG를 한 폴더에 `{단어}.png`로 모은 뒤 `node scripts/import-images.mjs <폴더>` → JPG 변환 + `src/data/images.js` 목록 갱신
+- 프롬프트 스타일: "<대상>, simple flat children's book illustration, thick soft outlines, bright friendly colors, centered, plain pure white background, no text, no letters, no border"
+- Canva AI 생성은 한 번에 약 60장 정도에서 제한이 걸림 → 나눠서 진행
+
 ## 단어 데이터 형식 (curriculum.js)
 
 `rawWords`의 `p` 필드: 그래프팀 분해 문자열. 공백 구분, `표기:소리` 형식.

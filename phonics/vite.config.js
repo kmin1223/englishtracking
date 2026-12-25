@@ -35,7 +35,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,mp3}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,mp3}'],
       },
       manifest: {
         name: 'Phonics Play',
