@@ -682,9 +682,14 @@ const live = { canvas: null, r: null, scene: null, cam: null, c: null, key: '', 
 export function liveCanvas() {
   if (live.canvas) return live.canvas;
   const cv = document.createElement('canvas'); cv.className = 'av3-live';
-  cv.addEventListener('pointerdown', (e) => { live.drag = { x: e.clientX, r: live.rot }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointerdown', (e) => { live.drag = { x: e.clientX, y: e.clientY, r: live.rot, at: performance.now() }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', (e) => { if (live.drag) live.rot = live.drag.r + (e.clientX - live.drag.x) * 0.012; });
-  const end = () => { live.drag = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  // 짧게 톡 누르면(거의 안 움직이고 0.35초 안에 뗌) 'av3tap' 알림 → 화면 쪽에서 보여 줄 동작을 고름
+  cv.addEventListener('pointerup', (e) => {
+    const d = live.drag; live.drag = null;
+    if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10 && performance.now() - d.at < 350) cv.dispatchEvent(new CustomEvent('av3tap'));
+  });
+  cv.addEventListener('pointercancel', () => { live.drag = null; });
   live.canvas = cv; return cv;
 }
 export async function liveShow(look, w, h) {
@@ -704,14 +709,25 @@ export async function liveShow(look, w, h) {
   }
   if (!live.raf) loop();
 }
-export function liveCheer() {
-  if (!live.c) return;
-  const clip = live.c.gltf.animations.find((a) => a.name === 'Cheer'); if (!clip) return;
-  const a = live.c.mixer.clipAction(clip); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = false;
-  if (live.c.action) live.c.action.crossFadeTo(a, 0.2, false); a.play();
-  if (live.c.root.userData.burst) live.c.root.userData.burst();
-  setTimeout(() => { if (live.c && live.c.action) { live.c.action.reset().play(); a.crossFadeTo(live.c.action, 0.3, false); } }, 2200);
+// 동작 한 번 보여 주고 가만히로 돌아감 (누를 때마다 처음부터). 그 동작이 없으면 false
+export function liveAction(name, { burst = true } = {}) {
+  const c = live.c; if (!c) return false;
+  const clip = c.gltf.animations.find((a) => a.name === name); if (!clip) return false;
+  const a = c.mixer.clipAction(clip); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true;
+  const cur = c.cur || c.action;
+  a.reset(); a.setEffectiveWeight(1); a.play();
+  if (cur && cur !== a) cur.crossFadeTo(a, 0.15, false);
+  c.cur = a;
+  if (burst && c.root.userData.burst) c.root.userData.burst();
+  clearTimeout(c.back);
+  c.back = setTimeout(() => {
+    if (live.c !== c || c.cur !== a || !c.action) return;
+    c.action.reset().play(); a.crossFadeTo(c.action, 0.3, false); c.cur = c.action;
+  }, Math.max(300, clip.duration * 1000 - 250));
+  if (!live.raf && live.canvas && live.canvas.isConnected) { live.last = 0; loop(); }
+  return true;
 }
+export function liveCheer() { liveAction('Cheer'); }
 function loop() {
   live.raf = requestAnimationFrame(loop);
   if (!live.canvas.isConnected || document.visibilityState !== 'visible') { cancelAnimationFrame(live.raf); live.raf = 0; return; }
@@ -722,8 +738,9 @@ function loop() {
 export function liveWake() { if (live.canvas && live.canvas.isConnected && !live.raf) { live.last = 0; loop(); } }
 
 // ── 움직이는 적 (Blender로 만든 로우폴리 모델): 가만히(반복) · 맞기(한 번 뒤 가만히) · 잡히기(한 번, 쓰러진 채) ──
-// 원본: blender/minion_lp.blend → minion_lp.glb (동작 이름 Idle / Hit / Death)
-const FIGHTERS = { enemy_minion: 'minion_lp' };
+// 원본: blender/monsters_lp.blend (씬 MinionLP·RogueLP·MageLP, 같은 뼈대와 동작 Idle / Hit / Death)
+// top·s = 변종 머리 장식(왕관·불꽃 등)을 붙일 높이와 크기
+const FIGHTERS = { enemy_minion: { f: 'minion_lp', top: 1.41, s: 0.6 }, enemy_rogue: { f: 'rogue_lp', top: 1.5, s: 0.62 }, enemy_mage: { f: 'mage_lp', top: 1.92, s: 0.42 } };
 export function hasFighter(cls) { return cls in FIGHTERS; }
 const fg = { canvas: null, r: null, scene: null, cam: null, c: null, key: '', state: '', raf: 0, last: 0 };
 export function fighterCanvas() {
@@ -731,7 +748,7 @@ export function fighterCanvas() {
   return fg.canvas;
 }
 async function buildFighter(look) {
-  const gltf = await load(FIGHTERS[look.cls]);
+  const F = FIGHTERS[look.cls]; const gltf = await load(F.f);
   const root = SkeletonUtils.clone(gltf.scene);
   const byName = {};
   root.traverse((o) => {
@@ -746,8 +763,8 @@ async function buildFighter(look) {
     }); });
     if (VAR.light) { const L = new THREE.PointLight(VAR.light, 2.5, 4); L.position.set(0, 1.5, 1); root.add(L); }
     const head = byName.head;
-    const ex = VAR.head && head && headExtras(VAR.head, 0.6);
-    if (ex) { ex.position.set(0, 1.41, 0); root.add(ex); root.updateMatrixWorld(true); head.attach(ex); ex.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
+    const ex = VAR.head && head && headExtras(VAR.head, F.s);
+    if (ex) { ex.position.set(0, F.top, 0); root.add(ex); root.updateMatrixWorld(true); head.attach(ex); ex.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
   }
   const mixer = new THREE.AnimationMixer(root);
   const clip = (n) => gltf.animations.find((a) => a.name === n);

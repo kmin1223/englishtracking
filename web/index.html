@@ -828,6 +828,9 @@ span.gg-dan { color: var(--muted); cursor: default; }
 .av-titlechip.big { font-size: 14px; padding: 3px 10px; align-self: flex-start; }
 .av-hero { align-items: center; gap: 14px; }
 .av-hero-pic svg { border-radius: 18px; max-width: 100%; height: auto; }
+.av-hero-pic { position: relative; } .av-hero-pic canvas { cursor: pointer; }
+.av-tapname { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: rgba(15,37,71,.82); color: #fff; font-weight: 700; font-size: 14px; white-space: nowrap; pointer-events: none; animation: avtapname 1.4s ease-out forwards; }
+@keyframes avtapname { 0% { opacity: 0; transform: translate(-50%, 6px); } 15% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px); } }
 .av-xp { height: 10px; border-radius: 6px; background: var(--track); overflow: hidden; }
 .av-xp > div { height: 100%; background: linear-gradient(90deg, #7F77DD, #534AB7); border-radius: 6px; }
 .av-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -2579,7 +2582,20 @@ async function av3MountLive() {
   const wrap = host.parentElement; const look = JSON.parse(wrap.dataset.live);
   const m = await av3(); if (!m || !host.isConnected) return;
   const cv = m.liveCanvas(); if (cv.parentElement !== host) host.appendChild(cv);
+  if (!cv.__tap) { cv.__tap = true; cv.addEventListener('av3tap', avLiveTap); }
   try { await m.liveShow(look, wrap.clientWidth, wrap.clientHeight); } catch (e) {}
+}
+// 내 캐릭터를 톡 누르면: 배운 기술을 차례로 보여 주고, 한 바퀴 돌면 만세(Cheer)
+let avTapN = 0;
+function avLiveTap() {
+  if (!AV3 || !S.avatar) return;
+  const list = [...skillList(S.avatar).filter((x) => x.on).map((x) => ({ anim: x.anim, label: `${x.icon} ${x.ko}` })), { anim: 'Cheer', label: '🙌 만세!' }];
+  const it = list[avTapN++ % list.length];
+  if (!AV3.liveAction(it.anim)) return;
+  const pic = document.querySelector('.av-hero-pic'); if (!pic) return;
+  pic.querySelectorAll('.av-tapname').forEach((x) => x.remove());
+  pic.insertAdjacentHTML('beforeend', `<span class="av-tapname" aria-live="polite">${esc(it.label)}</span>`);
+  const tag = pic.querySelector('.av-tapname'); setTimeout(() => tag && tag.remove(), 1400);
 }
 document.addEventListener('visibilitychange', () => { if (AV3 && document.visibilityState === 'visible') AV3.liveWake(); });
 
@@ -2975,7 +2991,7 @@ function viewHero() {
   else if (tab === 'badge') body = `${viewBadges(A)}${gallery}`;
   else body = `<div class="card av-hero">
       <div class="av-hero-pic">${avatarHTML(A, { width: 240, live: true, label: `${name} ${c.ko} 레벨 ${A.level}` })}</div>
-      <div class="eyebrow" style="font-size:12px;margin-top:-6px">손가락으로 밀면 캐릭터가 돌아가요</div>
+      <div class="eyebrow" style="font-size:12px;margin-top:-6px">손가락으로 밀면 돌아가고, 톡 누르면 기술을 보여 줘요</div>
       <div style="width:100%;display:flex;flex-direction:column;gap:6px">
         ${t ? `<div class="av-titlechip big" lang="en">${esc(t.en)}</div>` : ''}
         <div class="between"><span style="font-weight:700;font-size:18px">Lv. ${A.level} ${esc(c.ko)}</span><span class="eyebrow">${esc(avWeaponName(A))}</span></div>
@@ -3419,9 +3435,10 @@ function gmSprite(look, cls) {
   const key = gmSpriteKey(look); const url = av3Cache.get(key);
   return `<img class="gm-sprite ${cls}${url ? ' ready' : ''}" data-av3="${esc(key)}" src="${url || AV3_BLANK}" alt="">`;
 }
-// 움직이는 적: Blender로 만든 로우폴리 모델(지금은 해골 졸병만, avatar3d/minion_lp.glb). 못 불러오면 예전처럼 사진으로
+// 움직이는 적: Blender로 만든 로우폴리 모델(해골 졸병·도적·마법사, avatar3d/*_lp.glb). 못 불러오면 예전처럼 사진으로
 let GM_FIGHT_FAIL = false;
-const gmUseFighter = (monster) => !AV3_FAIL && !GM_FIGHT_FAIL && dexInfo(monster).cls === 'enemy_minion';
+const GM_FIGHTERS = ['enemy_minion', 'enemy_rogue', 'enemy_mage'];
+const gmUseFighter = (monster) => !AV3_FAIL && !GM_FIGHT_FAIL && GM_FIGHTERS.includes(dexInfo(monster).cls);
 const gmEnemyState = (g) => (g.phase === 'done' && g.won ? 'death' : 'idle');
 function gmEnemy(g, look) { return gmUseFighter(g.monster) ? '<div class="gm-sprite enemy gm-live" id="gmLive"></div>' : gmSprite(look, 'enemy'); }
 async function gmMountFighter() {
