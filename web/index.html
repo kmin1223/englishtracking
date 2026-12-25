@@ -1032,14 +1032,22 @@ const readBoost = (tag, start) => READ_TAGS.includes(tag) && (start == null ? Da
 const RATE_FROM = Date.parse('2026-12-25T00:00:00+09:00');
 const BONUS_RATE = { '아빠랑 공부': 1, '영어대화': 0.5 };
 const rateBonus = (tag, start) => (tag in BONUS_RATE) && (tag === '영어대화' || (start == null ? Date.now() : start) >= RATE_FROM);
+// 파닉스 보너스는 하루 합계로 (서버 20261226000100_phonics_bonus_sum.sql 과 같은 규칙):
+// 오늘 이미 기록된 파닉스(타이머·자동 기록·방장이 고친 기록) 시간을 더해 20분마다 +10분 → 끊어서 해도 이어서 해도 같음
+const phonicsDoneToday = () => {
+  const from = dayStart(new Date()).getTime();
+  return (S.sessions || []).filter((x) => x.tag === '파닉스' && x.start >= from && (x.source === 'timer' || x.edited))
+    .reduce((a, x) => a + (x.sec - (x.bonus || 0)), 0);
+};
 const bonusFor = (tag, sec, start) => {
   if (!isBonusTag(tag)) return 0;
+  if (tag === '파닉스') { const p = phonicsDoneToday(); return Math.floor((p + sec) / BONUS_EVERY_SEC) * BONUS_SEC - Math.floor(p / BONUS_EVERY_SEC) * BONUS_SEC; }
   if (rateBonus(tag, start)) return BONUS_RATE[tag] === 1 ? Math.floor(sec / 60) * 60 : Math.floor(sec / 120) * 60;
   if (readBoost(tag, start)) return Math.floor(sec / 1800) * 1800 + (sec % 1800 >= 1200 ? 600 : 0);
   return Math.floor(sec / BONUS_EVERY_SEC) * BONUS_SEC;
 };
 // 다음 보너스까지 남은 초
-const nextBonusIn = (tag, sec, start) => { if (readBoost(tag, start)) { const r = sec % 1800; return r < 1200 ? 1200 - r : 1800 - r; } return BONUS_EVERY_SEC - (sec % BONUS_EVERY_SEC); };
+const nextBonusIn = (tag, sec, start) => { if (tag === '파닉스') return BONUS_EVERY_SEC - ((phonicsDoneToday() + sec) % BONUS_EVERY_SEC); if (readBoost(tag, start)) { const r = sec % 1800; return r < 1200 ? 1200 - r : 1800 - r; } return BONUS_EVERY_SEC - (sec % BONUS_EVERY_SEC); };
 // 하루 제한 (한국 시간 기준, 서버도 같은 규칙 확인): 듀오링고 30분, 그레이프시드 45분, 파닉스 1시간
 const DAILY_LIMIT = { '듀오링고': 30 * 60, '그레이프시드': 45 * 60, '파닉스': 60 * 60 };
 const limitMin = (tag) => fmtKo(DAILY_LIMIT[tag] || 0);

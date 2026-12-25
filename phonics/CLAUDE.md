@@ -84,6 +84,7 @@ MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
 - 저장은 서버 함수 `phonics_auto_record`(`supabase/migrations/20261226000000_phonics_auto_record.sql`): 같은 id 재전송 무시, 기존 기록과 겹치는 부분 빼기, 다른 기기 수동 타이머(`profiles.studying_since`) 고려, 하루 1시간
 - 보낼 기록은 `phonics_auto_pending`, 진행 중 기록은 `phonics_auto_cur`(5초마다)에 보관 → 강제 종료돼도 다음 실행 때 저장. rpc 요청은 keepalive(sync.js의 global.fetch)
 - 시험할 때 시간 줄이기: 주소에 `?autoTimerIdle=10000&autoTimerWait=5000` (밀리초)
+- **파닉스 보너스는 하루 합계** (`20261226000100_phonics_bonus_sum.sql`): 같은 날(한국 날짜) 타이머·자동 기록·방장이 고친 파닉스 시간을 합쳐 20분마다 +10분. 기록마다 새로 넘은 칸만큼만 bonus_sec에 두고, 추가·수정·삭제 때 그날 기록을 다시 계산. 가족앱 `bonusFor`/`nextBonusIn`도 같은 규칙
 
 ## 단어 그림 (2026-12-25)
 
