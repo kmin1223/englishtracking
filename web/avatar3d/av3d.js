@@ -720,6 +720,87 @@ function loop() {
   live.r.render(live.scene, live.cam);
 }
 export function liveWake() { if (live.canvas && live.canvas.isConnected && !live.raf) { live.last = 0; loop(); } }
+
+// ── 움직이는 적 (Blender로 만든 로우폴리 모델): 가만히(반복) · 맞기(한 번 뒤 가만히) · 잡히기(한 번, 쓰러진 채) ──
+// 원본: blender/minion_lp.blend → minion_lp.glb (동작 이름 Idle / Hit / Death)
+const FIGHTERS = { enemy_minion: 'minion_lp' };
+export function hasFighter(cls) { return cls in FIGHTERS; }
+const fg = { canvas: null, r: null, scene: null, cam: null, c: null, key: '', state: '', raf: 0, last: 0 };
+export function fighterCanvas() {
+  if (!fg.canvas) { fg.canvas = document.createElement('canvas'); fg.canvas.className = 'gm-fighter'; }
+  return fg.canvas;
+}
+async function buildFighter(look) {
+  const gltf = await load(FIGHTERS[look.cls]);
+  const root = SkeletonUtils.clone(gltf.scene);
+  const byName = {};
+  root.traverse((o) => {
+    if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = mat(o).map((m) => m.clone()); if (o.material.length === 1) o.material = o.material[0]; }
+    if (o.name) byName[o.name] = o;
+  });
+  const VAR = VARIANT[look.variant];
+  if (VAR) {
+    root.traverse((o) => { if (o.isMesh) mat(o).forEach((m) => {
+      if (m.name === 'LP_Eye') { m.emissive = new THREE.Color(VAR.c); return; } // 눈은 변종 색으로 계속 빛나게
+      m.color.multiply(new THREE.Color(VAR.c)); m.emissive = new THREE.Color(VAR.e); m.emissiveIntensity = VAR.ei;
+    }); });
+    if (VAR.light) { const L = new THREE.PointLight(VAR.light, 2.5, 4); L.position.set(0, 1.5, 1); root.add(L); }
+    const head = byName.head;
+    const ex = VAR.head && head && headExtras(VAR.head, 0.6);
+    if (ex) { ex.position.set(0, 1.41, 0); root.add(ex); root.updateMatrixWorld(true); head.attach(ex); ex.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
+  }
+  const mixer = new THREE.AnimationMixer(root);
+  const clip = (n) => gltf.animations.find((a) => a.name === n);
+  const acts = {};
+  ['Idle', 'Hit', 'Death'].forEach((n) => { const c = clip(n); if (c) acts[n] = mixer.clipAction(c); });
+  if (acts.Hit) { acts.Hit.setLoop(THREE.LoopOnce, 1); acts.Hit.clampWhenFinished = true; }
+  if (acts.Death) { acts.Death.setLoop(THREE.LoopOnce, 1); acts.Death.clampWhenFinished = true; }
+  if (acts.Idle) { acts.Idle.play(); mixer.update(0); }
+  mixer.addEventListener('finished', (e) => { if (e.action === acts.Hit && fg.state === 'hit') fighterPlay('idle'); });
+  root.rotation.y = look.ry ?? -0.55;
+  return { root, mixer, acts };
+}
+// look = { cls, variant, ry }. 같은 모습이면 캔버스와 모델을 그대로 씀
+export async function fighterShow(look, w, h) {
+  const cv = fighterCanvas();
+  if (!fg.r) fg.r = mkRenderer(cv);
+  fg.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); fg.r.setSize(w, h, false);
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  const key = JSON.stringify(look);
+  if (key !== fg.key) {
+    fg.key = key;
+    const c = await buildFighter(look);
+    if (key !== fg.key) { dispose(c.root); return; }
+    if (!fg.scene) { const st = stage(w, h); fg.scene = st.scene; fg.cam = st.cam; fg.scene.environment = envFor(fg.r); fg.scene.environmentIntensity = 0.55; }
+    if (fg.c) { fg.scene.remove(fg.c.root); dispose(fg.c.root); }
+    fg.c = c; fg.state = 'idle'; fg.scene.add(c.root);
+    fg.cam.aspect = w / h; fg.cam.updateProjectionMatrix();
+    // frame()과 같지만 1.2배 뒤에서 찍음: 다른 몬스터 사진(큰 무기까지 넣어 찍음)과 크기를 맞춤
+    const box = visibleBox(c.root); const hh = box.max.y - box.min.y; const tanV = Math.tan(THREE.MathUtils.degToRad(fg.cam.fov / 2));
+    const d = hh * 2.55 * 1.2; const ty = box.min.y + 0.78 * d * tanV; fg.cam.position.set(0, ty + hh * 0.1, d); fg.cam.lookAt(0, ty, 0);
+  }
+  if (!fg.raf) { fg.last = 0; fgLoop(); }
+}
+// 'idle'은 맞는 동작을 끊지 않음(끝나면 저절로 가만히로) · 'hit'은 매번 처음부터 · 'death'는 무엇보다 먼저
+export function fighterPlay(state) {
+  const c = fg.c; if (!c) return;
+  const A = c.acts; const to = { idle: A.Idle, hit: A.Hit, death: A.Death }[state]; if (!to) return;
+  if (state === 'idle' && fg.state === 'hit') return;
+  if (state === fg.state && state !== 'hit') return;
+  const from = { idle: A.Idle, hit: A.Hit, death: A.Death }[fg.state];
+  fg.state = state;
+  to.reset(); to.play();
+  if (from && from !== to) from.crossFadeTo(to, state === 'death' ? 0.08 : 0.12, false);
+  else if (from === to) to.setEffectiveWeight(1);
+  if (!fg.raf && fg.canvas && fg.canvas.isConnected) { fg.last = 0; fgLoop(); }
+}
+function fgLoop() {
+  fg.raf = requestAnimationFrame(fgLoop);
+  if (!fg.canvas.isConnected || document.visibilityState !== 'visible') { cancelAnimationFrame(fg.raf); fg.raf = 0; return; }
+  const now = performance.now(); const dt = fg.last ? Math.min(0.05, (now - fg.last) / 1000) : 0; fg.last = now;
+  if (fg.c) fg.c.mixer.update(dt);
+  fg.r.render(fg.scene, fg.cam);
+}
 export function supported() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
 }

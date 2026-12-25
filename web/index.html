@@ -552,6 +552,7 @@ div.cbubble { cursor: pointer; }
 .gm-side { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .gm-sprite { height: 180px; width: auto; display: block; } img.gm-sprite:not(.ready) { opacity: 0; }
 .gm-sprite.fallback { font-size: 90px; line-height: 180px; }
+.gm-sprite.gm-live { width: 150px; height: 180px; } .gm-fighter { display: block; touch-action: none; }
 .gm-stage.hit .gm-sprite.hero { animation: gmlunge .45s ease-out; }
 .gm-stage.hit .gm-sprite.enemy { animation: gmshake .45s ease-out; filter: drop-shadow(0 0 10px #E24B4A); }
 @keyframes gmlunge { 40% { transform: translateX(26px) scale(1.05); } }
@@ -3238,10 +3239,10 @@ async function gmStart(mode) {
     S.game = { id: r.id, level, queue, review: queue.filter((q) => q.review).map((q) => q.w.en), idx: 0, hp: GM_HP, lives: GM_LIVES, def: false, firstTry: 0, asked: 0, tried: new Set(), missed: [], phase: 'q', hit: false, combo: 0, best: 0, atk: null,
       monster, enemy: [D.cls, D.ko, D.en], isNew: !(dex[monster] && dex[monster].won) };
     // 몬스터와 내 기술 자세 사진 미리 찍어 두기
-    [['Idle_Combat', 0.3], ['Hit_A', 0.22], ['Death_A', 1.6]].forEach(([anim, t]) => gmSpriteKey(dexLook(monster, anim, t)));
+    if (!gmUseFighter(monster)) [['Idle_Combat', 0.3], ['Hit_A', 0.22], ['Death_A', 1.6]].forEach(([anim, t]) => gmSpriteKey(dexLook(monster, anim, t)));
     gmSpriteKey(gmHeroLook()); gmSpriteKey(gmHeroLook({ anim: 'Cheer', t: 0.8, ry: 0.4 }));
     skillList(S.avatar).filter((x) => x.on).forEach((x) => gmSpriteKey(gmHeroLook({ anim: x.anim, t: x.t })));
-    const EA = GM_EATK[monster.split(':')[0]]; gmSpriteKey(dexLook(monster, EA[0], EA[1])); gmSpriteKey(gmHeroLook({ anim: 'Hit_A', t: 0.22 }));
+    const EA = GM_EATK[monster.split(':')[0]]; if (!gmUseFighter(monster)) gmSpriteKey(dexLook(monster, EA[0], EA[1])); gmSpriteKey(gmHeroLook({ anim: 'Hit_A', t: 0.22 }));
     gmShow();
   } catch (err) {
     const m = String(err && err.message);
@@ -3261,10 +3262,10 @@ async function gmStartGugu() {
     const monster = r.monster || 'minion:normal'; const D = dexInfo(monster); const dex = (S.avatar && S.avatar.dex) || {};
     S.game = { mode: 'gugu', id: r.id, level: 'easy', queue, review: [], results: [], idx: 0, hp: GM_HP, lives: GM_LIVES, def: false, firstTry: 0, asked: 0, tried: new Set(), missed: [], phase: 'q', hit: false, combo: 0, best: 0, atk: null,
       monster, enemy: [D.cls, D.ko, D.en], isNew: !(dex[monster] && dex[monster].won) };
-    [['Idle_Combat', 0.3], ['Hit_A', 0.22], ['Death_A', 1.6]].forEach(([anim, t]) => gmSpriteKey(dexLook(monster, anim, t)));
+    if (!gmUseFighter(monster)) [['Idle_Combat', 0.3], ['Hit_A', 0.22], ['Death_A', 1.6]].forEach(([anim, t]) => gmSpriteKey(dexLook(monster, anim, t)));
     gmSpriteKey(gmHeroLook()); gmSpriteKey(gmHeroLook({ anim: 'Cheer', t: 0.8, ry: 0.4 }));
     skillList(S.avatar).filter((x) => x.on).forEach((x) => gmSpriteKey(gmHeroLook({ anim: x.anim, t: x.t })));
-    const EA = GM_EATK[monster.split(':')[0]]; gmSpriteKey(dexLook(monster, EA[0], EA[1])); gmSpriteKey(gmHeroLook({ anim: 'Hit_A', t: 0.22 }));
+    const EA = GM_EATK[monster.split(':')[0]]; if (!gmUseFighter(monster)) gmSpriteKey(dexLook(monster, EA[0], EA[1])); gmSpriteKey(gmHeroLook({ anim: 'Hit_A', t: 0.22 }));
   } catch (err) {
     toast(/gugu_daily_limit/.test(String(err && err.message)) ? '구구단 몬스터 사냥은 오늘 5판을 다 했어요. 내일 또 만나요!' : '게임을 시작하지 못했어요. 잠시 후 다시 해 주세요.');
   }
@@ -3284,8 +3285,9 @@ function gmHitDom(g) {
   const st = document.querySelector('.gm-stage'); if (!st) return render();
   st.classList.add('hit'); if (g.atk && g.atk.k >= 2) st.classList.add('crit');
   const sk = g.atk || {}; gmBurst(0.75, 0.55, GM_FXCOL[sk.fx] || '#ffd76a', sk.k >= 3 ? 3 : sk.k >= 2 ? 2 : 1);
-  const img = st.querySelector('.gm-sprite.enemy'); const key = JSON.stringify(dexLook(g.monster, 'Hit_A', 0.22)); const url = av3Cache.get(key);
-  if (img && url) { img.src = url; img.dataset.av3 = key; }
+  if (gmUseFighter(g.monster)) { if (AV3) AV3.fighterPlay('hit'); }
+  else { const img = st.querySelector('.gm-sprite.enemy'); const key = JSON.stringify(dexLook(g.monster, 'Hit_A', 0.22)); const url = av3Cache.get(key);
+    if (img && url) { img.src = url; img.dataset.av3 = key; } }
   const side = st.querySelector('.gm-side.enemy'); if (side && !side.querySelector('.gm-dmg')) side.insertAdjacentHTML('beforeend', sk.k >= 2 ? '<span class="gm-dmg crit">-1<small lang="en">CRITICAL!</small></span>' : '<span class="gm-dmg">-1</span>');
 }
 // ── 전투 파티클: 화면을 다시 그려도 끊기지 않게 body에 붙인 캔버스 한 장 (무대 위치를 따라감) ──
@@ -3368,7 +3370,7 @@ function gmAnswer(ok) {
     g.combo = 0; g.lives--; g.def = true; g.fxN = (g.fxN || 0) + 1;
     setTimeout(() => { if (S.game === g) gmBurst(0.25, 0.55, '#ff5a5a', 1); }, 380);
     try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
-    setTimeout(() => { if (S.game === g) { g.def = false; const st = document.querySelector('.gm-stage'); if (st) { st.classList.remove('def'); const h = st.querySelector('.gm-sprite.hero'); const k = JSON.stringify(gmHeroLook()); if (h && av3Cache.get(k)) { h.src = av3Cache.get(k); h.dataset.av3 = k; } const en = st.querySelector('.gm-sprite.enemy'); const k2 = JSON.stringify(dexLook(g.monster)); if (en && av3Cache.get(k2)) { en.src = av3Cache.get(k2); en.dataset.av3 = k2; } } } }, 1100);
+    setTimeout(() => { if (S.game === g) { g.def = false; const st = document.querySelector('.gm-stage'); if (st) { st.classList.remove('def'); const h = st.querySelector('.gm-sprite.hero'); const k = JSON.stringify(gmHeroLook()); if (h && av3Cache.get(k)) { h.src = av3Cache.get(k); h.dataset.av3 = k; } const en = st.querySelector('img.gm-sprite.enemy'); const k2 = JSON.stringify(dexLook(g.monster)); if (en && av3Cache.get(k2)) { en.src = av3Cache.get(k2); en.dataset.av3 = k2; } } } }, 1100);
     if (g.lives <= 0) setTimeout(() => { if (S.game === g) gmFinish(false); }, 1500);
     g.phase = 'wrong'; beep('wrong'); speak();
     if (!g.missed.some((w) => w.en === q.w.en)) g.missed.push(q.w);
@@ -3416,6 +3418,20 @@ function gmSprite(look, cls) {
   if (AV3_FAIL) return `<div class="gm-sprite ${cls} fallback">${look.cls && look.cls.startsWith('enemy') ? '💀' : avatarSVG(S.avatar, { width: 110 })}</div>`;
   const key = gmSpriteKey(look); const url = av3Cache.get(key);
   return `<img class="gm-sprite ${cls}${url ? ' ready' : ''}" data-av3="${esc(key)}" src="${url || AV3_BLANK}" alt="">`;
+}
+// 움직이는 적: Blender로 만든 로우폴리 모델(지금은 해골 졸병만, avatar3d/minion_lp.glb). 못 불러오면 예전처럼 사진으로
+let GM_FIGHT_FAIL = false;
+const gmUseFighter = (monster) => !AV3_FAIL && !GM_FIGHT_FAIL && dexInfo(monster).cls === 'enemy_minion';
+const gmEnemyState = (g) => (g.phase === 'done' && g.won ? 'death' : 'idle');
+function gmEnemy(g, look) { return gmUseFighter(g.monster) ? '<div class="gm-sprite enemy gm-live" id="gmLive"></div>' : gmSprite(look, 'enemy'); }
+async function gmMountFighter() {
+  const host = document.getElementById('gmLive'); const g = S.game; if (!host || !g) return;
+  const m = await av3(); if (!host.isConnected || S.game !== g) return;
+  if (!m || !m.hasFighter) { GM_FIGHT_FAIL = true; render(); return; }
+  const cv = m.fighterCanvas(); if (cv.parentElement !== host) host.appendChild(cv);
+  const d = dexInfo(g.monster);
+  try { await m.fighterShow({ cls: d.cls, variant: d.variant, ry: -0.55 }, 150, 180); } catch (e) { GM_FIGHT_FAIL = true; if (S.game === g) render(); return; }
+  if (S.game === g) m.fighterPlay(gmEnemyState(g));
 }
 
 // ===================== 구구단 (별 없음) =====================
@@ -3857,7 +3873,7 @@ function viewGame() {
   const D = dexInfo(g.monster);
   const stage = `<div class="gm-stage${g.hit ? ' hit' : ''}${g.atk ? ' atk k' + g.atk.k : ''}${g.def ? ' def' : ''}">
       <div class="gm-side">${gmSprite(heroLook, 'hero')}</div>
-      <div class="gm-side enemy">${gmSprite(enemyLook, 'enemy')}${g.hit ? `<span class="gm-dmg">-1</span>` : ''}</div>
+      <div class="gm-side enemy">${gmEnemy(g, enemyLook)}${g.hit ? `<span class="gm-dmg">-1</span>` : ''}</div>
       ${g.atk ? gmFx(g.atk, g.fxN) : ''}
       ${g.def ? `<div class="gm-fx fx-${EA[2]}" data-n="${g.fxN}" aria-hidden="true">${EA[2] === 'claw' ? '<span class="fx-claw"></span><span class="fx-claw c2"></span><span class="fx-claw c3"></span>' : EA[2] === 'bolt-in' ? '<span class="fx-bolt-in"></span>' : '<span class="fx-dark"></span><span class="fx-burst dark"></span>'}</div><span class="gm-dmg me">-1</span>` : ''}
       ${g.combo >= 2 && g.phase !== 'done' ? `<span class="gm-combo" aria-label="${g.combo}연속">${g.combo} <small lang="en">COMBO</small></span>` : ''}
@@ -4044,6 +4060,7 @@ function render() {
   if (calTop) { const nb = document.querySelector('.cal-sheet-body'); if (nb) nb.scrollTop = calTop; }
   if (chatAudio && chatAudio.id) chatAudioPaint();
   if (document.getElementById('avLive')) av3MountLive();
+  if (document.getElementById('gmLive')) gmMountFighter();
   if (S.tab === 'cal' && S.screen === 'app') calCompactCheck();
   document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.fileView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu || (S.calEdit && S.tab === 'cal') || (S.calDaySheet && S.tab === 'cal') || S.qt ? 'hidden' : '';
 }
