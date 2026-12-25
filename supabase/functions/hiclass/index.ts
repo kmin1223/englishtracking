@@ -153,20 +153,29 @@ async function copyFiles(d: any, idToken: string, gid: string, noticeId: string,
     const name = String(f.fileName || f.fileOriginName || `첨부 ${i + 1}`).replace(/^.*[\\/]/, '').slice(0, 120);
     const size = Number(f.fileSize) || 0;
     const url = String(f.fileOriginalPath || f.fileTranscodePath || f.fileConvertPath || '');
-    if (!/^https:\/\//.test(url) || size > 15 * 1024 * 1024) { out.push({ name, size, err: 'skip' }); continue; }
-    let r: Response | null = null;
+    const isVid = /\.(mp4|mov|m4v|webm)$/i.test(name) || /^video\//.test(String(f.fileContentType || ''));
+    if (!/^https:\/\//.test(url) || (size > 15 * 1024 * 1024 && !isVid)) { out.push({ name, size, err: 'skip' }); continue; }
+    let r: Response | null = null; let open = false;
     for (const auth of [false, true]) {
       try {
-        const res = await fetch(url, { headers: { 'User-Agent': UA, ...(auth ? { Authorization: `Bearer ${idToken}` } : {}) } });
-        if (res.ok && !/text\/html|application\/json/.test(res.headers.get('content-type') || '')) { r = res; break; }
+        // 동영상은 앞부분만 받아 봐요(로그인 없이 열리는지 확인용)
+        const res = await fetch(url, { headers: { 'User-Agent': UA, ...(isVid ? { Range: 'bytes=0-1' } : {}), ...(auth ? { Authorization: `Bearer ${idToken}` } : {}) } });
+        if (res.ok && !/text\/html|application\/json/.test(res.headers.get('content-type') || '')) { r = res; open = !auth; break; }
         await res.body?.cancel();
       } catch (_) { /* 다음 방법 */ }
     }
     if (!r) { out.push({ name, size, err: 'fetch' }); continue; }
     const type = String(f.fileContentType || r.headers.get('content-type') || 'application/octet-stream').split(';')[0];
-    // 동영상이나 큰 파일은 받지 않아요(서버 함수 메모리 한도). 하이클래스에서 열면 돼요.
+    // 동영상은 저장하지 않고, 로그인 없이 열리는 주소면 그 주소를 남겨서 앱에서 바로 재생해요(다운로드 없이)
+    if (isVid || /^video\//.test(type)) {
+      await r.body?.cancel();
+      const total = Number((r.headers.get('content-range') || '').split('/')[1]) || Number(r.headers.get('content-length')) || size;
+      out.push(open ? { name, size: total, err: 'big', video: true, src: url, vtype: /^video\//.test(type) ? type : 'video/mp4' } : { name, size: total, err: 'big', video: true });
+      continue;
+    }
+    // 큰 파일은 받지 않아요(서버 함수 메모리 한도). 하이클래스에서 열면 돼요.
     const clen = Number(r.headers.get('content-length')) || 0;
-    if (/^video\//.test(type) || /\.(mp4|mov|m4v|avi|wmv|mkv|webm)$/i.test(name) || clen > 15 * 1024 * 1024 || (!clen && !size)) {
+    if (clen > 15 * 1024 * 1024 || (!clen && !size)) {
       await r.body?.cancel(); out.push({ name, size: clen || size, err: 'big' }); continue;
     }
     let buf: Uint8Array | null = new Uint8Array(await r.arrayBuffer());

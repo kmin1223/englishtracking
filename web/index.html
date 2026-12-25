@@ -895,6 +895,10 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
 .sch-file { display: block; padding: 10px 12px; border-radius: 12px; background: rgba(79,124,255,.08); color: inherit; text-decoration: none; font-weight: 600; font-size: 14.5px; overflow-wrap: anywhere; }
 a.sch-file:active { opacity: .7; }
 .sch-file.off { background: rgba(0,0,0,.04); font-weight: 500; }
+.sch-vids { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; }
+.sch-vid { display: flex; flex-direction: column; gap: 4px; }
+.sch-video { width: 100%; max-height: 60vh; border-radius: 12px; background: #000; }
+.sch-vid-cap { font-size: 12px; }
 .sch-imgs { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .sch-img { display: block; border-radius: 12px; overflow: hidden; background: rgba(0,0,0,.04); }
 .sch-img img { display: block; width: 100%; height: auto; }
@@ -4498,15 +4502,25 @@ function viewSchoolImages(n) {
       : `<div class="sch-img wait eyebrow">${S.schoolUrlErr ? '사진을 열 수 없어요' : '사진 불러오는 중…'}</div>`;
   }).join('')}</div>`;
 }
+const schoolIsVid = (f) => !!f.video || /\.(mp4|mov|m4v|webm)$/i.test(String(f.name || ''));
+// 학교 알림 영상: 하이클래스 주소로 다운로드 없이 바로 재생해요. 재생이 안 되면 하이클래스 앱(또는 웹)으로 여는 줄을 보여 줘요
+function viewSchoolVideo(n, f, i) {
+  const open = schoolOs() ? `<a class="sch-file" href="${esc(schoolAppUrl(n))}">🎬 ${esc(f.name)}${f.size ? ` <span class="eyebrow">(${schoolSize(f.size)})</span>` : ''} <span class="eyebrow">· 하이클래스 앱에서 보기</span></a>`
+    : `<a class="sch-file" href="${HICLASS_NEWS}" target="_blank" rel="noopener">🎬 ${esc(f.name)}${f.size ? ` <span class="eyebrow">(${schoolSize(f.size)})</span>` : ''} <span class="eyebrow">· 하이클래스에서 보기</span></a>`;
+  if (!f.src || !/^https:\/\//.test(f.src) || (S.schoolVidErr && S.schoolVidErr[f.src])) return open;
+  return `<div class="sch-vid"><video class="sch-video" controls playsinline preload="metadata" data-src="${esc(f.src)}" aria-label="영상 ${i + 1}"><source src="${esc(f.src)}#t=0.1" type="${esc(/^video\/[a-z0-9.+-]+$/i.test(f.vtype || '') ? f.vtype : 'video/mp4')}"></video>
+    <div class="eyebrow sch-vid-cap">🎬 영상 ${i + 1}${f.size ? ` · ${schoolSize(f.size)}` : ''}</div></div>`;
+}
 function viewSchoolFiles(n) {
-  const fs = (n.files || []).filter((f) => f && f.name && !(f.path && schoolIsImg(f))); if (!fs.length) return '';
-  return `<div class="sch-files">${fs.map((f) => {
+  const all = (n.files || []).filter((f) => f && f.name && !(f.path && schoolIsImg(f))); if (!all.length) return '';
+  const vids = all.filter((f) => schoolIsVid(f) && !f.path); const fs = all.filter((f) => !(schoolIsVid(f) && !f.path));
+  return `${vids.length ? `<div class="sch-vids">${vids.map((f, i) => viewSchoolVideo(n, f, i)).join('')}</div>` : ''}${fs.length ? `<div class="sch-files">${fs.map((f) => {
     const label = `📎 ${esc(f.name)}${f.size ? ` <span class="eyebrow">(${schoolSize(f.size)})</span>` : ''}`;
     const u = f.path && S.schoolUrls && S.schoolUrls[f.path];
     if (u) return `<a class="sch-file" href="${esc(u)}" target="_blank" rel="noopener">${label}</a>`;
     if (f.path) return `<span class="sch-file off">${label} <span class="eyebrow">${S.schoolUrlErr ? '· 열 수 없어요' : '· 준비 중…'}</span></span>`;
     return `<span class="sch-file off">${label} <span class="eyebrow">· 하이클래스에서 열어요</span></span>`;
-  }).join('')}</div>`;
+  }).join('')}</div>` : ''}`;
 }
 function schoolSeen() { return LS.get('schoolSeen', 0); }
 // 학교 알림 이름표: 반 이름(예: 5학년 샘물반)을 아이에게 이어요. 가정통신문에 오는 '받는 아이' 이름이 아이 목록이고,
@@ -4576,7 +4590,7 @@ function viewSchoolSheet() {
     body = `${chips.length > 2 ? `<div class="pz-chips sch-filter" role="tablist" aria-label="누구 알림만 볼지">${chips.map(([k, l]) => `<button class="chip" role="tab" data-action="schoolFilter" data-k="${esc(k)}" aria-pressed="${k === flt}">${esc(l)} <span class="eyebrow" style="font-size:11px">${k === 'all' ? list.length : tagged.filter((r) => r.t.key === k).length}</span></button>`).join('')}</div>` : ''}
     <ul class="sch-list">${shown.map(({ x, t }) => `<li><button type="button" class="sch-row" data-action="schoolOpen" data-id="${esc(x.id)}">
       <span class="sch-kind${x.kind === '가정통신문' ? ' letter' : ''}">${esc(x.kind)}</span>
-      <span class="sch-t">${esc(x.title || x.kind)}<span class="eyebrow" style="display:block">${schoolChip(t)} ${esc(x.source)}${(x.files || []).some((f) => f.path) ? ' · 📎' : ''}</span></span>
+      <span class="sch-t">${esc(x.title || x.kind)}<span class="eyebrow" style="display:block">${schoolChip(t)} ${esc(x.source)}${(x.files || []).some((f) => f.path) ? ' · 📎' : ''}${(x.files || []).some((f) => f && schoolIsVid(f) && !f.path) ? ' · 🎬' : ''}</span></span>
       <span class="eyebrow sch-d">${esc(schoolDate(x.posted))}</span></button></li>`).join('')}</ul>
       <p class="eyebrow" style="margin-top:10px">아침 7시부터 밤 10시 반까지 30분마다 하이클래스 '내 소식'에서 새 글을 가져와요. 최근 90일치만 남겨요.</p>`;
   }
@@ -7260,6 +7274,12 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'cheerMsg') { const el = document.getElementById('cheerCount'); if (el) el.textContent = `${[...e.target.value].length}/${MSG_MAX}`; }
 });
 
+// 학교 알림 영상이 재생되지 않으면(주소가 막혔거나 기간이 지났으면) 하이클래스로 여는 줄로 바꿔요
+document.addEventListener('error', (e) => {
+  const v = e.target && e.target.closest ? e.target.closest('video.sch-video') : null; if (!v) return;
+  const src = v.dataset.src; if (!src) return;
+  S.schoolVidErr = { ...(S.schoolVidErr || {}), [src]: true }; render();
+}, true);
 document.addEventListener('change', async (e) => {
   if ((e.target.id === 'calTitle' || e.target.id === 'calStart') && S.calEdit) { const E = S.calEdit; const was = !!calTimeOff(E.title, E.allDay, E.startTime); calReadForm(); if (was !== !!calTimeOff(E.title, E.allDay, E.startTime)) render(); return; }
   if (e.target.id === 'calAllDay') { calReadForm(); if (S.calEdit) { S.calEdit.allDay = e.target.checked; render(); } return; }
