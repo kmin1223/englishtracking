@@ -7491,13 +7491,14 @@ document.addEventListener('submit', async (e) => {
     if (overlap) { S.addError = '이미 기록된 시간과 겹쳐요. 시각을 확인해 주세요.'; render(); return; }
     const base = Math.round((end - start) / 1000);
     if (isLimitTag(tag) && base > dayLeft(tag, start)) { S.addError = `${tag}는 하루 ${limitMin(tag)}까지예요. 이 날은 ${fmtKo(dayLeft(tag, start))} 더 기록할 수 있어요.`; render(); return; }
-    const s = { id: uuid(), start, end, sec: base + bonusFor(tag, base, start), bonus: bonusFor(tag, base, start), tag, source: 'manual' };
+    // 직접 입력한 기록에는 보너스가 없음 (서버 규칙과 같음: 보너스는 타이머 기록·방장이 고친 기록만)
+    const s = { id: uuid(), start, end, sec: base, bonus: 0, tag, source: 'manual' };
     S.sessions.push(s); S.adding = false; S.addError = ''; S.dayCursor = date;
     if (checkMilestones()) toast(S.celebrate.text);
     render();
     const err = await S.store.addSession(s);
     if (err) { S.sessions = S.sessions.filter((x) => x.id !== s.id); render(); toast(limitText(err)); return; }
-    toast(s.bonus ? `${fmtKo(base)} 기록을 추가했어요. 보너스 +${fmtKo(s.bonus)}!` : `${fmtKo(s.sec)} 기록을 추가했어요.`);
+    toast(`${fmtKo(s.sec)} 기록을 추가했어요.`);
   }
   if (e.target.id === 'calForm') { calSubmit(); return; }
   if (e.target.id === 'calGcalForm') { calGcalSave(); return; }
