@@ -4,6 +4,7 @@ import HomeScreen from './components/HomeScreen'
 import LessonScreen from './components/LessonScreen'
 import ReviewScreen from './components/ReviewScreen'
 import SessionComplete from './components/SessionComplete'
+import AutoTimerBar from './components/AutoTimerBar'
 import { refreshProfile, markStudyDone, updateProfile, getProfile, onDataChange } from './lib/storage'
 import { days } from './data/curriculum'
 import { getReviewSet, isFinished } from './lib/review'
@@ -11,7 +12,12 @@ import { onSyncState } from './lib/sync'
 import { refreshFamilyAvatar, clearFamilyAvatar } from './lib/familyAvatar'
 import './App.css'
 
+// 맨 위 자동 공부 기록 띠는 모든 화면에 (수업 중에도)
 export default function App() {
+  return <><AutoTimerBar /><Screens /></>
+}
+
+function Screens() {
   const [screen, setScreen] = useState('profile-select')
   const [profileId, setProfileId] = useState(null)
   const [profile, setProfile] = useState(null)

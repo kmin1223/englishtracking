@@ -76,6 +76,15 @@ MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
 - 표시: 프로필 카드(얼굴), 홈 머리(얼굴 + Lv), 완료 화면(전신, 들썩이는 애니메이션). 배경색은 가족앱 배경(bg_*) 바탕색
 - 장비·레벨이 바뀌면 앱이 다시 보일 때 새로 찍음 (바뀐 게 없으면 그대로)
 
+## 자동 공부 기록 (2026-12-26, `src/lib/autoTimer.js`, `components/AutoTimerBar.jsx`)
+
+- 로그인돼 있으면 파닉스에 들어오는 순간 가족앱 공부 시간(태그 `파닉스`, source `timer`)을 자동으로 잼. 맨 위 "⏱ 자동 기록 중 · 분:초" 띠를 누르면 "이번 기록 빼기"
+- 30초 미만은 저장 안 함 / 3분 터치 없으면 멈추고 "아직 공부 중이야?" → "응"이면 질문 전 3분까지 이어 셈, "아니"나 2분 무응답이면 마지막 터치까지만 / 다른 앱·화면 꺼짐(visibilitychange)은 바로 멈추고 저장, 돌아오면 새 기록
+- 가족앱 수동 타이머(localStorage `eh_timer`, 같은 주소라 보임)가 있으면 자동 기록은 쉼. 다른 창에서 켜지면(storage 이벤트) 그때까지로 끝냄
+- 저장은 서버 함수 `phonics_auto_record`(`supabase/migrations/20261226000000_phonics_auto_record.sql`): 같은 id 재전송 무시, 기존 기록과 겹치는 부분 빼기, 다른 기기 수동 타이머(`profiles.studying_since`) 고려, 하루 1시간
+- 보낼 기록은 `phonics_auto_pending`, 진행 중 기록은 `phonics_auto_cur`(5초마다)에 보관 → 강제 종료돼도 다음 실행 때 저장. rpc 요청은 keepalive(sync.js의 global.fetch)
+- 시험할 때 시간 줄이기: 주소에 `?autoTimerIdle=10000&autoTimerWait=5000` (밀리초)
+
 ## 단어 그림 (2026-12-25)
 
 - `public/images/words/{단어}.jpg` (200px, 흰 배경) — Canva AI로 생성한 플랫 일러스트. 그림이 없는 단어는 `emoji`로 대체(`Exercises.jsx`의 WordPic)
@@ -111,6 +120,7 @@ src/
     LessonScreen.jsx       # dayData → 스텝 생성/진행
     Exercises.jsx          # 모든 연습 컴포넌트 (아래 참고)
     ReviewScreen.jsx       # SRS 복습 (블렌딩+퀴즈)
+    AutoTimerBar.jsx       # 맨 위 자동 공부 기록 띠 + "아직 공부 중이야?"
     SessionComplete.jsx
 public/
   sounds/phonemes/*.mp3    # 트리밍된 음소 45개 (~450KB)

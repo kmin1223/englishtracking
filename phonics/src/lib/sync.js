@@ -13,6 +13,10 @@ const TABLE = 'phonics_progress'
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   // 가족앱(supabase-js 기본값)과 같은 방식 — 로그인 후 어느 화면으로 돌아오든 두 앱이 같은 로그인 정보를 읽을 수 있게
   auth: { flowType: 'implicit', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  // 자동 공부 기록은 화면을 떠나는 순간 보내므로, 페이지가 닫혀도 요청이 끝까지 가게 keepalive
+  global: {
+    fetch: (input, init) => fetch(input, String(input.url || input).includes('/rpc/phonics_auto_record') ? { ...init, keepalive: true } : init),
+  },
 })
 
 // ── 상태 (UI 표시용) ──────────────────────────────────────────────

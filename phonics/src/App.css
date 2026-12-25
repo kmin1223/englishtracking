@@ -390,3 +390,26 @@ button { font-family: inherit; cursor: pointer; }
 .home-header .back-btn.avatar-btn { width: auto; height: auto; background: none; border: none; padding: 0 0 8px; font-size: inherit; }
 .home-header .back-btn.avatar-btn .avatar-emoji { display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; background: var(--card); border: 3px solid #FFE0B2; border-radius: 16px; font-size: 34px; }
 .complete-emoji .family-avatar { margin: 10px 0 14px; }
+
+/* 자동 공부 기록 (맨 위 띠) */
+.auto-bar {
+  max-width: 520px; margin: 0 auto; padding: calc(8px + env(safe-area-inset-top)) 12px 0;
+  display: flex; align-items: center; min-height: 40px;
+}
+.has-auto-bar .screen { min-height: calc(100vh - 44px); padding-top: 10px; }
+.has-auto-bar .family-link { top: calc(56px + env(safe-area-inset-top)); }
+.auto-pill {
+  display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 110px);
+  padding: 6px 12px; border-radius: 999px; border: 1px solid #f0dcc4; background: #fff;
+  color: var(--text-light); font-size: 14px; font-weight: bold; line-height: 1.2; text-align: left;
+}
+.auto-pill.on { color: #2E7D32; border-color: #C8E6C9; background: #F1F8E9; font-variant-numeric: tabular-nums; }
+.auto-dot { width: 8px; height: 8px; border-radius: 50%; background: #43A047; flex-shrink: 0; animation: auto-blink 1.6s ease-in-out infinite; }
+@keyframes auto-blink { 50% { opacity: 0.25; } }
+.auto-toast {
+  position: fixed; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 20; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 14px;
+  background: rgba(62, 39, 35, 0.92); color: #fff; font-size: 15px; font-weight: bold; text-align: center;
+}
+.exit-dialog small { font-size: 13px; opacity: 0.85; }
+.auto-btns button { white-space: nowrap; font-size: 16px; padding: 13px 8px; }
