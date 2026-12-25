@@ -8,7 +8,8 @@
 
 **대상**: 초등학교 1학년 (Grape Seed 유닛 9 수준 — 소리·뜻은 알지만 글자를 보고 읽지 못함)
 **목적**: 파닉스 디코딩 — 글자-소리 연결부터 CVC 단어 읽기까지 (Ehri의 partial→full alphabetic 단계 이행)
-**분량**: 48일 × 6단계, 하루 약 20분 / 그래프팀 49개 + 단어 248개(사용 228개) + 사이트 워드 19개
+**분량**: 52일 × 6단계, 하루 약 20분 / 그래프팀 51개 + 단어 327개 + 사이트 워드 19개
+**교재 연동**: 2·3단계는 아이 교재 Unit 1~8(블렌드 → ng·nk → sh·ch → th·wh) 순서·단어를 따름 (2026-12-25 반영). 교재 단어 중 매직 e·모음 팀·R-통제 단어(plane, smile, sweet, blue, whisper…)는 해당 단계로 보냄
 **배포**: 가족앱 저장소(`kmin1223/englishtracking`)의 `phonics/` 폴더. `main`에 push → GitHub Pages 워크플로(`.github/workflows/pages-deploy.yml`)가 `PHONICS_BASE=/englishtracking/phonics/`로 빌드해 `web/phonics/`에 넣어 배포 → https://kmin1223.github.io/englishtracking/phonics/ (가족앱 홈의 🔤 파닉스 타일에서 열림)
 
 ## 6단계 커리큘럼 구성 (days의 stage 필드)
@@ -16,11 +17,11 @@
 | 단계 | 내용 | Days | 새 그래프팀 |
 |---|---|---|---|
 | 1 | 기초 음가 + CVC (SATPIN 순서) | 1-15 | a-z, q |
-| 2 | 자음 이중글자 | 16-20 | sh, ch, th, ng, ck |
-| 3 | 자음 블렌드 CCVC/CVCC (새 소리 없음) | 21-26 | — |
-| 4 | 매직 e | 27-32 | a_e, i_e, o_e, u_e |
-| 5 | 모음 팀 | 33-40 | ee, ea, ai, ay, oa, oo, oo2(book) |
-| 6 | R-통제 모음·이중모음 | 41-48 | ar, or, er, oi, ou, ow, aw |
+| 2 | 자음 블렌드 (교재 Unit 1-5) + 끝소리 블렌드 | 16-22 | ck |
+| 3 | 이중글자 (교재 Unit 6-8) | 23-29 | ng, nk, sh, ch, th, wh |
+| 4 | 매직 e | 30-36 | a_e, i_e, o_e, u_e |
+| 5 | 모음 팀 | 37-44 | ee, ea, ai, ay, oa, oo, oo2(book) |
+| 6 | R-통제 모음·이중모음 | 45-52 | ar, or, er, oi, ou, ow, aw |
 
 ## 연구 기반 설계 원칙 (변경 시 유지할 것)
 
@@ -41,8 +42,8 @@
 - **주소 이전** (`src/lib/migrate.js`): 예전 Netlify 주소 빌드(`VITE_MOVED_TO`)는 기기 진도를 gzip+base64로 `#import=`에 실어 새 주소로 이동, 새 주소는 받아서 병합
 - SRS: SM-2 (`src/lib/srs.js`)
 - **오디오 전체 번들 구조** (핵심 — 기기 TTS 의존 없음):
-  - **음소**: `public/sounds/phonemes/{id}.mp3` (44개) — Read Naturally 트리밍
-  - **단어/키워드/사이트워드**: `public/sounds/words/{단어}.mp3` (284개) — Edge 신경망 TTS로 사전 생성
+  - **음소**: `public/sounds/phonemes/{id}.mp3` (45개) — Read Naturally 트리밍 (nk.mp3만 ng+k를 ffmpeg로 이어 붙여 만듦)
+  - **단어/키워드/사이트워드**: `public/sounds/words/{단어}.mp3` (362개) — Edge 신경망 TTS로 사전 생성 (msedge-tts 2.1.1 — 구버전은 403 에러)
   - Web Speech API(`src/lib/speech.js`)는 **MP3 재생 실패 시 폴백**으로만 사용
   - 단어 추가 시: curriculum.js에 추가 → `node scripts/generate-word-audio.mjs` 실행 (기존 파일은 건너뜀)
   - 이렇게 바꾼 이유: iOS에서 TTS가 무음 모드·오디오 세션 문제로 침묵 / Android는 TTS 팩 설치 필요 / VSCode 브라우저 TTS 없음 → 전부 원천 차단
@@ -61,7 +62,7 @@ MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
   (트리밍 방법: silence_start > 0.15 인 첫 지점 + 0.08s 까지 잘라냄, -35dB/0.15s 기준)
 - 재작업 필요 시 다시 다운로드: `https://www.readnaturally.com/userfiles/ckfiles/files/Audio/{b-bat,a-apple,...}.mp3`
 - 라이선스: 교육 참고용 공개 자료 — 가족용 개인 앱은 문제없으나 **공개 배포 시 재확인 필요**
-- 총 44개 음소 파일. 매핑 주요 사항:
+- 총 45개 음소 파일 (nk 포함). 매핑 주요 사항:
   - q.mp3 = qu-quest (/kw/), ck→k 재사용, thv.mp3 = th-the (유성음 ð)
   - longa/longe/longi/longo/longu = a-cake/e-team/i-kite/o-rope/u-use-cue (장모음)
   - oo = oo-boot-new (moon), book = oo-book-bush (book의 짧은 oo)
@@ -72,7 +73,8 @@ MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
 `rawWords`의 `p` 필드: 그래프팀 분해 문자열. 공백 구분, `표기:소리` 형식.
 - 소리 생략 = 표기와 동일: `'c a t'`
 - `표기:` (콜론 뒤 비움) = 묵음: cake = `'c a:longa k e:'`
-- 이중글자: ship = `'sh i p'`, duck = `'d u ck:k'`
+- 이중글자: ship = `'sh i p'`, duck = `'d u ck:k'`, whip = `'wh:w i p'`, pink = `'p i nk'`
+- 겹자음·특수: cliff = `'c l i ff:f'`, catch = `'c a t: ch'`, slice = `'s l i:longi c:s e:'`, front = `'f r o:u n t'`, blue = `'b l ue:oo'`
 - parseGraphemes()가 `graphemes: [{g, s}]` 배열로 변환 (s=null이면 묵음, BlendStep에서 점선 타일+건너뜀)
 
 ## 파일 구조
@@ -81,7 +83,7 @@ MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
 src/
   App.jsx                  # 라우팅: profile-select → home → lesson/review → complete
   App.css                  # 주황 테마, 초1용 큰 버튼
-  data/curriculum.js       # letterInfo(키워드+이모지+sound/display), words(248개), sightWords(19개), days(48일), stageNames
+  data/curriculum.js       # letterInfo(키워드+이모지+sound/display), words(327개), sightWords(19개), days(52일), stageNames
   lib/
     audio.js               # 음소 MP3 재생 (playPhoneme, preloadPhonemes)
     speech.js              # 단어 TTS (waitForVoices + localService 영어 음성 우선)
@@ -94,8 +96,8 @@ src/
     ReviewScreen.jsx       # SRS 복습 (블렌딩+퀴즈)
     SessionComplete.jsx
 public/
-  sounds/phonemes/*.mp3    # 트리밍된 음소 44개 (~440KB)
-  sounds/words/*.mp3       # 단어 발음 284개 (~3.2MB, Edge TTS 사전 생성)
+  sounds/phonemes/*.mp3    # 트리밍된 음소 45개 (~450KB)
+  sounds/words/*.mp3       # 단어 발음 362개 (~4MB, Edge TTS 사전 생성)
   voice-test.html          # TTS 진단 페이지 (/voice-test.html)
 scripts/
   generate-word-audio.mjs  # 단어 MP3 일괄 생성 (msedge-tts, en-US-JennyNeural, rate -25%)
@@ -115,7 +117,7 @@ scripts/
 ## 하루 구성 (data/curriculum.js의 days)
 
 - **lesson**: newLetters마다 [LetterIntro→SoundQuiz] + words마다 [Blend→WordQuiz→Speak]
-- **review** (Day 4/8/12/15/20/26/32/40/48): words마다 [Blend→WordQuiz] (빠른 템포) + sight words
+- **review** (Day 4/8/12/15/22/29/36/44/52): words마다 [Blend→WordQuiz] (빠른 템포) + sight words
 
 ## 주의사항 / 트러블슈팅
 
