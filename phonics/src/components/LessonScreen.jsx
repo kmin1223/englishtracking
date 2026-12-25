@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { LetterIntro, SoundQuiz, BlendStep, WordQuiz, SpeakWord, SightWordStep } from './Exercises'
+import { LetterIntro, SoundQuiz, BlendStep, WordQuiz, SpeakWord, SightWordStep, MagicEPair } from './Exercises'
 import { sm2, todayStr } from '../lib/srs'
 import { updateProfile } from '../lib/storage'
 import { preloadPhonemes, preloadWords } from '../lib/audio'
@@ -19,6 +19,10 @@ function buildSteps(dayData, progress = {}) {
       steps.push({ kind: 'blend', word: w })
       steps.push({ kind: 'wordQuiz', word: w })
       if (!progress[w]) steps.push({ kind: 'speak', word: w })
+    }
+    // 교재 Long Vowel 편: 단모음 ↔ 장모음 짝 비교 (cap → cape)
+    for (const [short, long] of dayData.pairs || []) {
+      steps.push({ kind: 'pair', short, long })
     }
   } else {
     // review day: 블렌딩 + 퀴즈만 (빠른 템포)
@@ -52,6 +56,7 @@ export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
     preloadWords([
       ...(dayData.words || []),
       ...(dayData.sight || []),
+      ...(dayData.pairs || []).flat(),
       ...(dayData.newLetters || []).map(l => letterInfo[l]?.keyword).filter(Boolean),
     ])
   }, [dayData])
@@ -155,6 +160,15 @@ export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
       )}
       {step.kind === 'speak' && (
         <SpeakWord key={stepIdx} wordId={step.word} onDone={handleStepDone} />
+      )}
+      {step.kind === 'pair' && (
+        <MagicEPair
+          key={stepIdx}
+          short={step.short}
+          long={step.long}
+          onDone={handleStepDone}
+          onWrong={w => wrongWords.current.add(w)}
+        />
       )}
       {step.kind === 'sightWord' && (
         <SightWordStep key={stepIdx} word={step.word} ko={sightWords[step.word]?.ko || ''} onDone={handleStepDone} />

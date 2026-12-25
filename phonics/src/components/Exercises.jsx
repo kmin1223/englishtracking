@@ -409,3 +409,96 @@ export function SightWordStep({ word, ko, onDone }) {
     </div>
   )
 }
+
+// ── 짝 비교: 단모음 ↔ 장모음 (매직 e) ─────────────────────────────────────────
+// 교재처럼 cap → cape 를 나란히 보여 주고 둘 다 들려준 뒤, 들은 단어를 고르게 함
+
+function PairWord({ word, active, highlightE }) {
+  // 매직 e 단어는 끝 e를 강조 (words 데이터의 마지막 그래프팀이 묵음 e일 때)
+  const gs = words[word]?.graphemes || []
+  const last = gs[gs.length - 1]
+  const showE = highlightE && last && last.g === 'e' && last.s === null
+  return (
+    <div className={`pair-word ${active ? 'active' : ''}`}>
+      {showE ? <>{word.slice(0, -1)}<span className="magic-e">e</span></> : word}
+    </div>
+  )
+}
+
+export function MagicEPair({ short, long, onDone, onWrong }) {
+  const [phase, setPhase] = useState('listen') // listen → quiz
+  const [active, setActive] = useState(null)
+  const [selected, setSelected] = useState(null)
+  const target = useRef(Math.random() < 0.5 ? short : long).current
+  const options = useRef(shuffle([short, long])).current
+  const cancelled = useRef(false)
+
+  useEffect(() => {
+    cancelled.current = false
+    ;(async () => {
+      await delay(400)
+      for (let round = 0; round < 2; round++) {
+        for (const w of [short, long]) {
+          if (cancelled.current) return
+          setActive(w)
+          await playWord(w)
+          await delay(round === 0 ? 600 : 350)
+        }
+      }
+      if (cancelled.current) return
+      setActive(null)
+      setPhase('quiz')
+      await delay(500)
+      if (!cancelled.current) playWord(target)
+    })()
+    return () => { cancelled.current = true }
+  }, [])
+
+  useEffect(() => {
+    if (selected === null) return
+    const t = setTimeout(() => onDone(selected === target), 1400)
+    return () => clearTimeout(t)
+  }, [selected])
+
+  function handleSelect(opt) {
+    if (phase !== 'quiz' || selected !== null) return
+    setSelected(opt)
+    if (opt !== target) onWrong?.(target)
+    else playWord(target)
+  }
+
+  return (
+    <div className="exercise-card">
+      <div className="exercise-type-label">짝꿍 단어 — 끝에 e가 붙으면?</div>
+      <div className="pair-row">
+        <PairWord word={short} active={active === short} />
+        <div className="pair-arrow">→</div>
+        <PairWord word={long} active={active === long} highlightE />
+      </div>
+      {phase === 'listen' && <div className="hint-text">e가 붙으면 모음이 제 이름 소리를 내요</div>}
+      {phase === 'quiz' && (
+        <>
+          <button className="sound-play-btn small" onClick={() => playWord(target)}>🔊</button>
+          <div className="hint-text">들은 단어를 골라요</div>
+          <div className="word-options">
+            {options.map(opt => (
+              <button
+                key={opt}
+                className={`word-option ${selected !== null
+                  ? opt === target ? 'correct' : opt === selected ? 'wrong' : 'dim'
+                  : ''}`}
+                onClick={() => handleSelect(opt)}
+                disabled={selected !== null}
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {selected !== null && <div className={`feedback ${selected === target ? 'correct' : 'wrong'}`}>
+        {selected === target ? `잘했어요! ${words[target]?.ko || ''}` : `정답: ${target}`}
+      </div>}
+    </div>
+  )
+}

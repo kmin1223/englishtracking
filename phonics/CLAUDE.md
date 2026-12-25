@@ -8,8 +8,9 @@
 
 **대상**: 초등학교 1학년 (Grape Seed 유닛 9 수준 — 소리·뜻은 알지만 글자를 보고 읽지 못함)
 **목적**: 파닉스 디코딩 — 글자-소리 연결부터 CVC 단어 읽기까지 (Ehri의 partial→full alphabetic 단계 이행)
-**분량**: 60일 × 6단계, 하루 약 20분 / 그래프팀 51개 + 단어 349개 + 사이트 워드 19개
+**분량**: 64일 × 6단계, 하루 약 20분 / 그래프팀 51개 + 단어 385개 + 사이트 워드 19개
 **교재 연동**: 1단계 끝(Day 16-23)은 교재 Short Vowel 편 Unit 1~8 단어 가족(-am, -ap…)을 하루 한 단원씩. 2·3단계는 아이 교재 Unit 1~8(블렌드 → ng·nk → sh·ch → th·wh) 순서·단어를 따름 (2026-12-25 반영). 교재 단어 중 매직 e·모음 팀·R-통제 단어(plane, smile, sweet, blue, whisper…)는 해당 단계로 보냄
+**교재 Long Vowel 편**: 4단계(Day 38-48)를 교재 Unit 1~7 단어 가족(-ake -ape -ave, -ame -ate…, -ube -ute -une -ule) 순서로. 단원 날에는 `pairs`(교재의 단모음/장모음 짝: cap→cape, pin→pine…)로 MagicEPair 짝 비교 스텝이 붙음. 블렌드+매직 e 단어(plane, bride, stone…)는 모음별 별도 날
 **배포**: 가족앱 저장소(`kmin1223/englishtracking`)의 `phonics/` 폴더. `main`에 push → GitHub Pages 워크플로(`.github/workflows/pages-deploy.yml`)가 `PHONICS_BASE=/englishtracking/phonics/`로 빌드해 `web/phonics/`에 넣어 배포 → https://kmin1223.github.io/englishtracking/phonics/ (가족앱 홈의 🔤 파닉스 타일에서 열림)
 
 ## 6단계 커리큘럼 구성 (days의 stage 필드)
@@ -19,9 +20,9 @@
 | 1 | 기초 음가 + CVC (SATPIN 순서) → 단어 가족 (교재 Short Vowel Unit 1-8) | 1-15, 16-23 | a-z, q |
 | 2 | 자음 블렌드 (교재 Unit 1-5) + 끝소리 블렌드 | 24-30 | ck |
 | 3 | 이중글자 (교재 Unit 6-8) | 31-37 | ng, nk, sh, ch, th, wh |
-| 4 | 매직 e | 38-44 | a_e, i_e, o_e, u_e |
-| 5 | 모음 팀 | 45-52 | ee, ea, ai, ay, oa, oo, oo2(book) |
-| 6 | R-통제 모음·이중모음 | 53-60 | ar, or, er, oi, ou, ow, aw |
+| 4 | 매직 e (교재 Long Vowel Unit 1-7) | 38-48 | a_e, i_e, o_e, u_e |
+| 5 | 모음 팀 | 49-56 | ee, ea, ai, ay, oa, oo, oo2(book) |
+| 6 | R-통제 모음·이중모음 | 57-64 | ar, or, er, oi, ou, ow, aw |
 
 ## 연구 기반 설계 원칙 (변경 시 유지할 것)
 
@@ -83,7 +84,7 @@ MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
 src/
   App.jsx                  # 라우팅: profile-select → home → lesson/review → complete
   App.css                  # 주황 테마, 초1용 큰 버튼
-  data/curriculum.js       # letterInfo(키워드+이모지+sound/display), words(349개), sightWords(19개), days(60일), stageNames
+  data/curriculum.js       # letterInfo(키워드+이모지+sound/display), words(385개), sightWords(19개), days(64일), stageNames
   lib/
     audio.js               # 음소 MP3 재생 (playPhoneme, preloadPhonemes)
     speech.js              # 단어 TTS (waitForVoices + localService 영어 음성 우선)
@@ -113,11 +114,12 @@ scripts/
 | WordQuiz | 이모지 있으면 그림 매칭, 없으면 듣고 단어 고르기 | 정답 후 1.4초 |
 | SpeakWord | 단어 TTS → 따라 읽기 3초 ×2라운드 | 자동 |
 | SightWordStep | 통단어 플래시카드 (TTS ×2 → 따라 읽기) | 3초 카운트다운 |
+| MagicEPair | 단모음↔장모음 짝(cap → cap**e**, e 보라색) 번갈아 ×2 → 들은 단어 2지선다 | 정답 후 1.4초 |
 
 ## 하루 구성 (data/curriculum.js의 days)
 
-- **lesson**: newLetters마다 [LetterIntro→SoundQuiz] + words마다 [Blend→WordQuiz→Speak] — 이미 배운 단어는 Speak 생략(빠른 복습). `title`이 있으면 홈 버튼에 표시
-- **review** (Day 4/8/12/15/30/37/44/52/60): words마다 [Blend→WordQuiz] (빠른 템포) + sight words
+- **lesson**: newLetters마다 [LetterIntro→SoundQuiz] + words마다 [Blend→WordQuiz→Speak] — 이미 배운 단어는 Speak 생략(빠른 복습). `title`이 있으면 홈 버튼에 표시. `pairs`가 있으면 단어 뒤에 MagicEPair 스텝
+- **review** (Day 4/8/12/15/30/37/48/56/64): words마다 [Blend→WordQuiz] (빠른 템포) + sight words
 
 ## 주의사항 / 트러블슈팅
 
