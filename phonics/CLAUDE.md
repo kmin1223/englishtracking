@@ -80,7 +80,9 @@ MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
 
 - 로그인돼 있으면 파닉스에 들어오는 순간 가족앱 공부 시간(태그 `파닉스`, source `timer`)을 자동으로 잼. 맨 위 "⏱ 자동 기록 중 · 분:초" 띠를 누르면 "이번 기록 빼기"
 - 30초 미만은 저장 안 함 / 3분 터치 없으면 멈추고 "아직 공부 중이야?" → "응"이면 질문 전 3분까지 이어 셈, "아니"나 2분 무응답이면 마지막 터치까지만 / 다른 앱·화면 꺼짐(visibilitychange)은 바로 멈추고 저장, 돌아오면 새 기록
-- 가족앱 수동 타이머(localStorage `eh_timer`, 같은 주소라 보임)가 있으면 자동 기록은 쉼. 다른 창에서 켜지면(storage 이벤트) 그때까지로 끝냄
+- 가족앱 수동 타이머(localStorage `eh_timer`, 같은 주소라 보임)가 **돌고 있으면**(segStart 있음) 자동 기록은 쉼. 일시정지 중이면 그 시간은 수동 타이머에 안 들어가므로 자동 기록함. 다른 창에서 켜지면(storage 이벤트) 그때까지로 끝냄
+- 다른 기기에서 가족앱 타이머가 돌면(`profiles.studying_since`, 12시간 이내) 쉬고 1분마다 다시 확인
+- 보낼 때 기기 시각(`p_sent`)을 같이 보내 서버가 시계 차이만큼 옮겨 기록. 보내는 중 새 기록은 이어서 보냄. 서버 규칙 오류는 버리고, 연결 문제·서버 함수 없음(PGRST…)은 대기열에 남김(이틀 지나면 버림). 자정이 지나면 하루 한도를 새로 계산
 - 저장은 서버 함수 `phonics_auto_record`(`supabase/migrations/20261226000000_phonics_auto_record.sql`): 같은 id 재전송 무시, 기존 기록과 겹치는 부분 빼기, 다른 기기 수동 타이머(`profiles.studying_since`) 고려, 하루 1시간
 - 보낼 기록은 `phonics_auto_pending`, 진행 중 기록은 `phonics_auto_cur`(5초마다)에 보관 → 강제 종료돼도 다음 실행 때 저장. rpc 요청은 keepalive(sync.js의 global.fetch)
 - 시험할 때 시간 줄이기: 주소에 `?autoTimerIdle=10000&autoTimerWait=5000` (밀리초)

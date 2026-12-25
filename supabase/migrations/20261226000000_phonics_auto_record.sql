@@ -5,8 +5,10 @@
 --   - 다른 기기에서 가족앱 타이머가 돌고 있으면(profiles.studying_since, 12시간 이내) 그 시각부터는 쓰인 시간으로 봄
 --   - 파닉스 하루 1시간(한국 날짜) 안에서만: 남은 만큼으로 줄임
 --   - 30초 미만은 기록하지 않음
+--   - 기기 시계가 틀려도 맞게: 보낸 순간의 기기 시각(p_sent)과 서버 시각 차이만큼 옮겨서 기록
+--   - 같은 사람의 저장은 한 번에 하나씩 (여러 기기에서 동시에 보내도 겹치지 않게)
 --   보너스(20분마다 +10분)·하루 제한 검사는 기존 트리거(apply_session_bonus)가 그대로 적용
-create or replace function public.phonics_auto_record(p_id uuid, p_start timestamptz, p_end timestamptz, p_sec int)
+create or replace function public.phonics_auto_record(p_id uuid, p_start timestamptz, p_end timestamptz, p_sec int, p_sent timestamptz default null)
 returns jsonb
 language plpgsql
 security invoker
@@ -14,8 +16,10 @@ set search_path = public
 as $$
 declare
   uid uuid := auth.uid();
-  s timestamptz := p_start;
-  e timestamptz := least(p_end, now());
+  shift interval := case when p_sent is null then interval '0' else now() - p_sent end;
+  s timestamptz := p_start + shift;
+  e timestamptz := least(p_end + shift, now());
+  e0 timestamptz;
   busy_from timestamptz;
   cur timestamptz;
   best_s timestamptz;
@@ -26,6 +30,8 @@ declare
   row_bonus int;
 begin
   if uid is null then raise exception 'not_signed_in'; end if;
+  perform pg_advisory_xact_lock(hashtext('phonics_auto:' || uid::text));
+  e0 := e;
 
   select duration_sec, bonus_sec into r from public.study_sessions where id = p_id and user_id = uid;
   if found then
@@ -88,9 +94,9 @@ begin
   end;
 
   return jsonb_build_object('status', 'saved', 'sec', sec, 'bonus', coalesce(row_bonus, 0),
-    'trimmed', best_s <> p_start or best_e <> least(p_end, now()));
+    'trimmed', best_s <> p_start + shift or best_e <> e0);
 end;
 $$;
 
-revoke execute on function public.phonics_auto_record(uuid, timestamptz, timestamptz, int) from public, anon;
-grant execute on function public.phonics_auto_record(uuid, timestamptz, timestamptz, int) to authenticated;
+revoke execute on function public.phonics_auto_record(uuid, timestamptz, timestamptz, int, timestamptz) from public, anon;
+grant execute on function public.phonics_auto_record(uuid, timestamptz, timestamptz, int, timestamptz) to authenticated;

@@ -40,6 +40,7 @@ let uid = null
 let mode = 'off'
 let cur = null          // { id, uid, tab, start, segStart, accMs, lastTouch, lastSeen, askAt, askAcc, touchAcc }
 let todayUsed = 0       // 오늘 이미 기록된 파닉스(초), 시작할 때 서버에서 받음
+let todayKey = new Date().toDateString()   // 자정이 지나면 todayUsed를 새로
 let notice = null       // { text, at } — 저장 결과 한 줄 알림
 const subs = new Set()
 
@@ -56,7 +57,13 @@ function liveSec(now = Date.now()) {
   return Math.floor((cur.accMs + (cur.segStart ? now - cur.segStart : 0)) / 1000)
 }
 function persist() { save(CUR_KEY, cur) }
-function familyTimerOn() { return load(FAMILY_TIMER_KEY, null) != null }
+// 가족앱 수동 타이머가 '돌고' 있는지 (일시정지 중이면 그 시간은 수동 타이머에 안 들어가니 자동 기록해도 겹치지 않음)
+function familyTimerOn(raw) {
+  const t = raw === undefined ? load(FAMILY_TIMER_KEY, null) : (() => { try { return JSON.parse(raw) } catch { return null } })()
+  return !!(t && t.segStart)
+}
+let lastRemoteCheck = 0
+let otherDeviceSince = 0   // 다른 기기에서 가족앱 타이머가 돌고 있으면 그 시작 시각 (profiles.studying_since)
 function say(text) { notice = { text, at: Date.now() }; emit() }
 
 // ── 시작 / 끝 ─────────────────────────────────────────
@@ -66,7 +73,7 @@ function canRun() {
 
 function begin() {
   if (!canRun() || cur) return
-  if (familyTimerOn()) { mode = 'manual'; emit(); return }
+  if (familyTimerOn() || otherDeviceSince) { mode = 'manual'; emit(); return }
   // 다른 창(탭)에서 이미 재고 있으면 이 창은 쉼
   const other = load(CUR_KEY, null)
   if (other && other.tab !== TAB && Date.now() - other.lastSeen < BEAT_MS * 3) { mode = 'idle'; emit(); return }
@@ -118,18 +125,35 @@ function closeStale(c) {
 
 // ── 대기열 보내기 ─────────────────────────────────────
 let flushing = false
+let flushAgain = false
+// 다시 보내도 소용없는 오류(서버 규칙에 걸림 등)인지. 연결 문제·로그인 만료·서버 함수가 아직 없음(PGRST…)은 나중에 다시 보냄
+function permanent(error) {
+  const code = String(error?.code || '')
+  return !!code && !code.startsWith('PGRST') && !/not_signed_in|JWT/i.test(String(error.message))
+}
 async function flush(reason) {
-  if (flushing || !uid) return
+  if (!uid) return
+  if (flushing) { flushAgain = true; return }   // 보내는 중에 새 기록이 들어오면 끝난 뒤 이어서 보냄
   flushing = true
   try {
-    for (const r of load(PEND_KEY, [])) {
-      if (r.uid !== uid) continue          // 다른 계정 기록은 그 계정으로 로그인했을 때
+    const tried = new Set()
+    for (;;) {
+      flushAgain = false
+      const cut = Date.now() - 2 * 86400000   // 이틀 넘게 못 보낸 기록은 버림 (서버도 받지 않음)
+      save(PEND_KEY, load(PEND_KEY, []).filter(r => r.end > cut))
+      const r = load(PEND_KEY, []).find(x => x.uid === uid && !tried.has(x.id))   // 다른 계정 기록은 그 계정으로 로그인했을 때
+      if (!r) { if (flushAgain) continue; break }
+      tried.add(r.id)
       const { data, error } = await supabase.rpc('phonics_auto_record', {
         p_id: r.id, p_start: new Date(r.start).toISOString(), p_end: new Date(r.end).toISOString(), p_sec: r.sec,
+        p_sent: new Date().toISOString(),
       })
-      if (error) { console.warn('[auto timer]', error); break }   // 연결 문제 → 다음에 다시
+      if (error) {
+        console.warn('[auto timer]', error)
+        if (!permanent(error)) break      // 연결 문제 → 다음에 다시 (순서대로)
+      }
       save(PEND_KEY, load(PEND_KEY, []).filter(x => x.id !== r.id))
-      if (reason !== 'stale' && reason !== 'hidden') report(data)
+      if (!error && reason !== 'stale' && reason !== 'hidden') report(data)
     }
   } finally {
     flushing = false
@@ -152,9 +176,17 @@ async function loadTodayUsed() {
   const { data, error } = await supabase.from('study_sessions').select('duration_sec')
     .eq('tag', '파닉스').gte('started_at', from.toISOString())
   if (error) return
+  todayKey = d.toDateString()
   todayUsed = (data || []).reduce((a, r) => a + (r.duration_sec || 0), 0)
     + load(PEND_KEY, []).filter(r => r.uid === uid && r.start >= from.getTime()).reduce((a, r) => a + r.sec, 0)
   if (mode === 'running' && liveSec() >= DAY_LIMIT_SEC - todayUsed) limitHit()
+  // 다른 기기에서 가족앱 타이머가 돌고 있으면(12시간 이내) 자동 기록은 쉼 — 서버도 그 시간은 빼고 저장
+  const { data: me } = await supabase.from('profiles').select('studying_since').eq('id', uid).maybeSingle()
+  const since = me?.studying_since ? Date.parse(me.studying_since) : 0
+  otherDeviceSince = since && Date.now() - since < 12 * 3600000 && !familyTimerOn() ? since : 0
+  if (otherDeviceSince && cur) { finish(cur.askAt ? 'touch' : 'now', 'manual'); mode = 'manual' }
+  else if (otherDeviceSince && mode !== 'off') mode = 'manual'
+  else if (!otherDeviceSince && mode === 'manual' && !familyTimerOn()) { mode = 'idle'; begin() }
   emit()
 }
 function limitHit() { finish('now', 'limit'); mode = 'limit'; emit() }
@@ -194,6 +226,14 @@ function touch() {
 function tick() {
   if (document.visibilityState !== 'visible') return
   const now = Date.now()
+  if (new Date(now).toDateString() !== todayKey) {
+    // 자정이 지남: 오늘 한도를 새로 (지금 재는 기록은 서버에서 시작한 날 쪽에 들어감)
+    todayKey = new Date(now).toDateString(); todayUsed = 0
+    if (mode === 'limit') { mode = 'idle'; begin() }
+    if (uid) loadTodayUsed()
+  }
+  // 다른 기기 타이머 때문에 쉬는 중이면 1분마다 끝났는지 확인
+  if (otherDeviceSince && uid && now - lastRemoteCheck > 60000) { lastRemoteCheck = now; loadTodayUsed() }
   if (cur && !cur.askAt) {
     if (now - cur.lastTouch >= T.idle) {
       // 3분 동안 터치 없음 → 멈추고 묻기
@@ -229,11 +269,12 @@ function onVisibility() {
 
 function onStorage(e) {
   if (e.key !== FAMILY_TIMER_KEY) return
-  if (e.newValue != null) {
-    // 가족앱 수동 타이머가 켜짐 → 자동 기록은 지금까지로 끝
+  if (familyTimerOn(e.newValue)) {
+    // 가족앱 수동 타이머가 돌기 시작함 → 자동 기록은 지금까지로 끝
     if (cur) finish(cur.askAt ? 'touch' : 'now', 'manual')
     mode = 'manual'; emit()
-  } else if (mode === 'manual') {
+  } else if (mode === 'manual' && !otherDeviceSince) {
+    // 수동 타이머가 꺼지거나 일시정지됨 → 자동 기록 다시
     mode = 'idle'; begin(); emit()
   }
 }
@@ -245,7 +286,12 @@ export function startAutoTimer() {
   ;['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(ev =>
     window.addEventListener(ev, touch, { capture: true, passive: true }))
   document.addEventListener('visibilitychange', onVisibility)
-  window.addEventListener('pagehide', () => { if (cur) finish(cur.askAt ? 'touch' : 'now', 'hidden') })
+  window.addEventListener('pagehide', () => {
+    if (cur) finish(cur.askAt ? 'touch' : 'now', 'hidden')
+    if (mode !== 'off' && mode !== 'manual') mode = 'idle'
+  })
+  // 뒤로 가기로 되살아난 페이지(bfcache)는 visibilitychange가 안 올 수 있어 다시 시작
+  window.addEventListener('pageshow', (e) => { if (e.persisted && document.visibilityState === 'visible') onVisibility() })
   window.addEventListener('storage', onStorage)
   window.addEventListener('online', () => flush())
   setInterval(tick, 1000)
