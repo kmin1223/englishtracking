@@ -1,11 +1,13 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { BlendStep, WordQuiz } from './Exercises'
 import { sm2 } from '../lib/srs'
 import { updateProfile } from '../lib/storage'
+import { stopAudio } from '../lib/audio'
 
 // SRS 복습: 단어마다 블렌딩 → 퀴즈
 // practiceIds: 기한 전 연습 단어 — 맞히면 일정 그대로 두고, 틀렸을 때만 다시 복습 대상으로
 export default function ReviewScreen({ wordIds, practiceIds = [], profile, onComplete, onBack }) {
+  useEffect(() => () => stopAudio(), [])   // 화면을 떠나면 나오던 소리 멈춤
   const [idx, setIdx] = useState(0)
   const [phase, setPhase] = useState('blend') // 'blend' | 'quiz'
   const [showExit, setShowExit] = useState(false)
@@ -39,6 +41,7 @@ export default function ReviewScreen({ wordIds, practiceIds = [], profile, onCom
   }
 
   function confirmExit() {
+    stopAudio()
     window.speechSynthesis?.cancel()
     updateProfile({ ...profile, progress: accRef.current })
     onBack()

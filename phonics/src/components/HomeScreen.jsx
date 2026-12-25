@@ -48,7 +48,7 @@ export default function HomeScreen({ profile, reviewCount, onLesson, onReview, o
         <div className="grapheme-map">
           {Object.keys(learnedLetters).filter(l => l.length > 1).map(l => (
             <span key={l} className="letter-cell learned grapheme">
-              {letterInfo[l]?.display || l}
+              {letterInfo[l]?.display || l}{l === 'oo2' && <small className="grapheme-hint">📖</small>}
             </span>
           ))}
         </div>

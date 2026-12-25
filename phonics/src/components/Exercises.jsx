@@ -6,6 +6,13 @@ function shuffle(arr) {
   return [...arr].sort(() => Math.random() - 0.5)
 }
 
+// 소리가 같은 글자 묶음: 음소 파일은 달라도 아이에겐 같은 소리 (c·k·ck = /k/)
+const SAME_SOUND = { c: 'k', ck: 'k' }
+function soundKey(l) {
+  const s = letterInfo[l]?.sound || l
+  return SAME_SOUND[s] || s
+}
+
 function delay(ms) {
   return new Promise(r => setTimeout(r, ms))
 }
@@ -56,6 +63,7 @@ export function LetterIntro({ letter, onDone }) {
   }, [phase, timeLeft])
 
   function replay() {
+    if (phase === 'listen') return   // 자동 재생 중
     playIntro()
   }
 
@@ -86,10 +94,18 @@ export function SoundQuiz({ letter, allLetters, onDone, onWrong }) {
   const [selected, setSelected] = useState(null)
   const [revealed, setRevealed] = useState(false)
   const options = useRef((() => {
-    // 같은 소리를 내는 다른 그래프팀은 보기에서 제외 (ai/ay/a_e 등)
-    const pool = allLetters.filter(l =>
-      l !== letter && (letterInfo[l]?.sound || l) !== sound)
-    return shuffle([letter, ...shuffle(pool).slice(0, 2)])
+    // 같은 소리를 내는 다른 그래프팀(ai/ay/a_e, c/k/ck)과 화면에 똑같이 보이는 것(oo/oo2)은 보기에서 제외
+    const display = letterInfo[letter]?.display || letter
+    const key = soundKey(letter)
+    const seen = new Set([display])
+    const pool = []
+    for (const l of shuffle([...new Set(allLetters)])) {
+      const d = letterInfo[l]?.display || l
+      if (l === letter || soundKey(l) === key || seen.has(d)) continue
+      seen.add(d)
+      pool.push(l)
+    }
+    return shuffle([letter, ...pool.slice(0, 2)])
   })())
 
   useEffect(() => {
@@ -397,7 +413,7 @@ export function SightWordStep({ word, ko, onDone }) {
   return (
     <div className="exercise-card sight-card">
       <div className="exercise-type-label">✨ 특별 단어 (통째로 외워요)</div>
-      <button className="speak-word sight" onClick={() => playWord(word)}>{word}</button>
+      <button className="speak-word sight" onClick={() => phase !== 'show' && playWord(word)}>{word}</button>
       <div className="speak-ko">{ko}</div>
       {phase === 'show' && <div className="hint-text">🔊 잘 들어보세요</div>}
       {phase === 'countdown' && (

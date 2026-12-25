@@ -1,12 +1,12 @@
-// 파닉스 커리큘럼 — 연구 기반 설계 (전체 6단계, 64일, 하루 약 20분)
+// 파닉스 커리큘럼 — 연구 기반 설계 (전체 6단계, 65일, 하루 약 20분)
 // 2·3단계는 아이 교재(Unit 1~8) 순서를 따름: 블렌드 먼저, 그다음 이중글자(ng·nk → sh·ch → th·wh)
 // 1단계: 기초 음가 + CVC (SATPIN 순서)        Day 1-15
 //        + 단어 가족 (교재 Short Vowel Unit 1-8)  Day 16-23
-// 2단계: 자음 블렌드 (교재 Unit 1-5) + ck      Day 24-30
-// 3단계: 이중글자 ng·nk·sh·ch·th·wh (Unit 6-8) Day 31-37
-// 4단계: 매직 e — 교재 Long Vowel Unit 1-7     Day 38-48
-// 5단계: 모음 팀 ee/ea/ai/ay/oa/oo            Day 49-56
-// 6단계: R-통제 모음·이중모음 ar/or/er/oi/ou/ow/aw  Day 57-64
+// 2단계: ck + 자음 블렌드 (교재 Unit 1-5)      Day 24-31
+// 3단계: 이중글자 ng·nk·sh·ch·th·wh (Unit 6-8) Day 32-38
+// 4단계: 매직 e — 교재 Long Vowel Unit 1-7     Day 39-49
+// 5단계: 모음 팀 ee/ea/ai/ay/oa/oo            Day 50-57
+// 6단계: R-통제 모음·이중모음 ar/or/er/oi/ou/ow/aw  Day 58-65
 
 // ── 그래프팀(글자·글자조합) 정보 ─────────────────────────────────────────────
 // sound: 음소 파일 id (생략하면 그래프팀 id와 동일) → /sounds/phonemes/{sound}.mp3
@@ -530,9 +530,9 @@ export const days = [
   { day: 3,  stage: 1, type: 'lesson', newLetters: ['n'], words: ['in', 'an', 'pin', 'nap', 'pan', 'tan', 'tin'] },
   { day: 4,  stage: 1, type: 'review', words: ['at', 'sat', 'tap', 'sit', 'pin', 'nap', 'pan', 'tip', 'tin', 'an'], sight: ['the', 'I'] },
   { day: 5,  stage: 1, type: 'lesson', newLetters: ['c', 'k', 'e'], words: ['cat', 'can', 'cap', 'kit', 'pen', 'ten', 'net'] },
-  { day: 6,  stage: 1, type: 'lesson', newLetters: ['h', 'r'], words: ['hat', 'hit', 'hen', 'rat', 'ran', 'red'] },
+  { day: 6,  stage: 1, type: 'lesson', newLetters: ['h', 'r'], words: ['hat', 'hit', 'hen', 'rat', 'ran', 'rip'] },
   { day: 7,  stage: 1, type: 'lesson', newLetters: ['m', 'd'], words: ['man', 'map', 'men', 'dad', 'mad', 'sad'] },
-  { day: 8,  stage: 1, type: 'review', words: ['cat', 'pen', 'ten', 'hat', 'hen', 'rat', 'red', 'map', 'dad', 'sad', 'can', 'man'], sight: ['a', 'is'] },
+  { day: 8,  stage: 1, type: 'review', words: ['cat', 'pen', 'ten', 'hat', 'hen', 'rat', 'rip', 'map', 'dad', 'sad', 'can', 'man'], sight: ['a', 'is'] },
   { day: 9,  stage: 1, type: 'lesson', newLetters: ['g', 'o'], words: ['got', 'dog', 'hot', 'top', 'pot', 'on', 'pig'] },
   { day: 10, stage: 1, type: 'lesson', newLetters: ['u', 'l'], words: ['up', 'sun', 'run', 'cup', 'leg', 'lip', 'lot'] },
   { day: 11, stage: 1, type: 'lesson', newLetters: ['f', 'b'], words: ['fan', 'fun', 'fog', 'bat', 'bed', 'big', 'bus', 'bag'] },
@@ -550,52 +550,53 @@ export const days = [
   { day: 21, stage: 1, type: 'lesson', title: '단어 가족 o: -ot -ox -op -og', newLetters: [], words: ['hot', 'pot', 'box', 'fox', 'cop', 'hop', 'dog', 'log'] },
   { day: 22, stage: 1, type: 'lesson', title: '단어 가족 u: -ug -ub -up', newLetters: [], words: ['bug', 'hug', 'mug', 'rug', 'rub', 'tub', 'cup', 'pup'] },
   { day: 23, stage: 1, type: 'lesson', title: '단어 가족 u: -un -ud -ut', newLetters: [], words: ['bun', 'gun', 'run', 'sun', 'bud', 'mud', 'cut', 'nut'] },
-  // 2단계: 자음 블렌드 — 교재 Unit 1~5 (Day 24-30)
-  { day: 24, stage: 2, type: 'lesson', newLetters: ['ck'], words: ['black', 'blimp', 'clock', 'clam', 'clap', 'cliff', 'flag', 'flap'] },      // Unit 1 bl·cl·fl
-  { day: 25, stage: 2, type: 'lesson', newLetters: [], words: ['brick', 'crab', 'crib', 'cross', 'frog', 'frost', 'front'] },                // Unit 2 br·cr·fr
-  { day: 26, stage: 2, type: 'lesson', newLetters: [], words: ['glass', 'glove', 'plant', 'plan', 'plum', 'sled', 'slim'] },                 // Unit 3 gl·pl·sl
-  { day: 27, stage: 2, type: 'lesson', newLetters: [], words: ['drum', 'dragon', 'dress', 'press', 'print', 'truck', 'track', 'trumpet'] }, // Unit 4 dr·pr·tr
-  { day: 28, stage: 2, type: 'lesson', newLetters: [], words: ['smell', 'snack', 'snap', 'stop', 'step', 'spot', 'swim', 'twin'] },         // Unit 5 sm·sn·st·sw
-  { day: 29, stage: 2, type: 'lesson', newLetters: [], words: ['hand', 'tent', 'jump', 'camp', 'nest', 'milk', 'gift', 'help'] },           // 끝소리 블렌드
-  { day: 30, stage: 2, type: 'review', words: ['black', 'clock', 'flag', 'crab', 'frog', 'frost', 'plant', 'plum', 'sled', 'drum', 'dress', 'truck', 'snack', 'swim', 'jump', 'milk'], sight: ['me', 'be'] },
-  // 3단계: 이중글자 — 교재 Unit 6~8 (Day 31-37)
-  { day: 31, stage: 3, type: 'lesson', newLetters: ['ng'], words: ['bang', 'fang', 'king', 'ring', 'gong', 'song', 'swing'] },              // Unit 6 ng
-  { day: 32, stage: 3, type: 'lesson', newLetters: ['nk'], words: ['bank', 'tank', 'pink', 'wink', 'dunk', 'junk'] },                       // Unit 6 nk
-  { day: 33, stage: 3, type: 'lesson', newLetters: ['sh'], words: ['ship', 'shop', 'fish', 'dish', 'wish', 'brush', 'flash'] },             // Unit 7 sh
-  { day: 34, stage: 3, type: 'lesson', newLetters: ['ch'], words: ['chick', 'chin', 'chip', 'chop', 'cherry', 'bench', 'branch', 'catch'] }, // Unit 7 ch
-  { day: 35, stage: 3, type: 'lesson', newLetters: ['th'], words: ['thumb', 'thick', 'thin', 'bath', 'math', 'this', 'that', 'with'] },     // Unit 8 th
-  { day: 36, stage: 3, type: 'lesson', newLetters: ['wh'], words: ['whip', 'whisk', 'when', 'which'] },                                     // Unit 8 wh
-  { day: 37, stage: 3, type: 'review', words: ['ring', 'song', 'swing', 'bank', 'pink', 'junk', 'ship', 'fish', 'brush', 'chick', 'chin', 'bench', 'catch', 'thumb', 'thin', 'bath', 'whip', 'whisk'], sight: ['he', 'she'] },
-  // 4단계: 매직 e — 교재 Long Vowel 편 Unit 1~7 (Day 38-48). 단원마다 단모음/장모음 짝 비교(pairs)
-  { day: 38, stage: 4, type: 'lesson', title: 'Unit 1 장모음 a: -ake -ape -ave', newLetters: ['a_e'], words: ['bake', 'cake', 'lake', 'rake', 'cape', 'tape', 'cave', 'wave'], pairs: [['bat', 'bake'], ['cap', 'cape']] },
-  { day: 39, stage: 4, type: 'lesson', title: 'Unit 2 장모음 a: -ame -ate -ane -ase', newLetters: [], words: ['game', 'name', 'date', 'gate', 'cane', 'mane', 'case', 'vase'], pairs: [['dam', 'date'], ['can', 'cane']] },
-  { day: 40, stage: 4, type: 'lesson', title: '장모음 a + 소리 뭉치', newLetters: [], words: ['plane', 'plate', 'snake', 'shape', 'crane', 'brave', 'whale', 'frame'] },
-  { day: 41, stage: 4, type: 'lesson', title: 'Unit 3 장모음 i: -ine -ike -ime', newLetters: ['i_e'], words: ['line', 'nine', 'pine', 'vine', 'bike', 'hike', 'lime', 'time'], pairs: [['pin', 'pine'], ['hit', 'hike']] },
-  { day: 42, stage: 4, type: 'lesson', title: 'Unit 4 장모음 i: -ide -ipe -ite -ive', newLetters: [], words: ['hide', 'ride', 'pipe', 'wipe', 'bite', 'kite', 'dive', 'five'], pairs: [['rib', 'ride'], ['fin', 'five']] },
-  { day: 43, stage: 4, type: 'lesson', title: '장모음 i + 소리 뭉치', newLetters: [], words: ['bride', 'slide', 'smile', 'drive', 'prize', 'white', 'slice', 'price'] },
-  { day: 44, stage: 4, type: 'lesson', title: 'Unit 5 장모음 o: -ose -ope -ote', newLetters: ['o_e'], words: ['hose', 'nose', 'pose', 'rose', 'hope', 'rope', 'note', 'vote'], pairs: [['pot', 'pose'], ['hop', 'hope']] },
-  { day: 45, stage: 4, type: 'lesson', title: 'Unit 6 장모음 o: -ole -ome -one', newLetters: [], words: ['hole', 'mole', 'pole', 'sole', 'dome', 'home', 'bone', 'cone'], pairs: [['hot', 'hole'], ['cop', 'cone']] },
-  { day: 46, stage: 4, type: 'lesson', title: 'Unit 7 장모음 u: -ube -ute -une -ule', newLetters: ['u_e'], words: ['cube', 'tube', 'cute', 'mute', 'dune', 'June', 'tune', 'mule'], pairs: [['cut', 'cute'], ['mud', 'mule']] },
-  { day: 47, stage: 4, type: 'lesson', title: '장모음 o·u·a + 소리 뭉치', newLetters: [], words: ['globe', 'smoke', 'stone', 'stove', 'flute', 'blade', 'brake', 'trace'] },
-  { day: 48, stage: 4, type: 'review', words: ['cake', 'wave', 'vase', 'plane', 'snake', 'kite', 'pine', 'five', 'smile', 'white', 'nose', 'rope', 'home', 'cone', 'stone', 'cute', 'June'], sight: ['like', 'have'] },
-  // 5단계: 모음 팀 (Day 49-56) — 교재의 sweet, wheel, teeth, blue, glue 포함
-  { day: 49, stage: 5, type: 'lesson', newLetters: ['ee'], words: ['tree', 'bee', 'feet', 'seed', 'green', 'sweet', 'wheel', 'teeth'] },
-  { day: 50, stage: 5, type: 'lesson', newLetters: ['ea'], words: ['eat', 'sea', 'read', 'team', 'beach'] },
-  { day: 51, stage: 5, type: 'lesson', newLetters: ['ai'], words: ['rain', 'tail', 'wait', 'mail', 'train'] },
-  { day: 52, stage: 5, type: 'lesson', newLetters: ['ay'], words: ['day', 'play', 'say', 'way', 'stay'] },
-  { day: 53, stage: 5, type: 'lesson', newLetters: ['oa'], words: ['boat', 'coat', 'road', 'soap', 'goat'] },
-  { day: 54, stage: 5, type: 'lesson', newLetters: ['oo'], words: ['moon', 'food', 'zoo', 'cool', 'room', 'blue', 'glue'] },
-  { day: 55, stage: 5, type: 'lesson', newLetters: ['oo2'], words: ['book', 'look', 'good', 'foot', 'wood'] },
-  { day: 56, stage: 5, type: 'review', words: ['tree', 'green', 'sweet', 'wheel', 'eat', 'read', 'rain', 'train', 'play', 'boat', 'goat', 'moon', 'zoo', 'blue', 'book'], sight: ['you', 'they'] },
-  // 6단계: R-통제 모음·이중모음 (Day 57-64) — 교재의 snore, whisper 포함
-  { day: 57, stage: 6, type: 'lesson', newLetters: ['ar'], words: ['car', 'far', 'park', 'farm', 'star', 'arm'] },
-  { day: 58, stage: 6, type: 'lesson', newLetters: ['or'], words: ['for', 'fork', 'corn', 'born', 'storm', 'short', 'snore'] },
-  { day: 59, stage: 6, type: 'lesson', newLetters: ['er'], words: ['her', 'bird', 'girl', 'turn', 'hurt', 'first', 'whisper'] },
-  { day: 60, stage: 6, type: 'lesson', newLetters: ['oi'], words: ['oil', 'coin', 'join', 'boy', 'toy', 'joy'] },
-  { day: 61, stage: 6, type: 'lesson', newLetters: ['ou'], words: ['out', 'house', 'mouse', 'loud', 'found', 'count'] },
-  { day: 62, stage: 6, type: 'lesson', newLetters: ['ow'], words: ['cow', 'how', 'now', 'down', 'town', 'owl'] },
-  { day: 63, stage: 6, type: 'lesson', newLetters: ['aw'], words: ['saw', 'paw', 'draw', 'law', 'yawn', 'hawk'] },
-  { day: 64, stage: 6, type: 'review', words: ['car', 'star', 'fork', 'corn', 'bird', 'girl', 'coin', 'toy', 'house', 'mouse', 'cow', 'down', 'saw', 'draw'], sight: ['said', 'was'] },
+  // 2단계: ck(Day 24) → 자음 블렌드 — 교재 Unit 1~5 (Day 25-31)
+  { day: 24, stage: 2, type: 'lesson', title: 'ck: 끝소리 /k/', newLetters: ['ck'], words: ['duck', 'kick', 'back', 'neck', 'rock', 'sock'] },          // ck 기본 단어 먼저
+  { day: 25, stage: 2, type: 'lesson', newLetters: [], words: ['black', 'blimp', 'clock', 'clam', 'clap', 'cliff', 'flag', 'flap'] },      // Unit 1 bl·cl·fl
+  { day: 26, stage: 2, type: 'lesson', newLetters: [], words: ['brick', 'crab', 'crib', 'cross', 'frog', 'frost', 'front'] },                // Unit 2 br·cr·fr
+  { day: 27, stage: 2, type: 'lesson', newLetters: [], words: ['glass', 'glove', 'plant', 'plan', 'plum', 'sled', 'slim'] },                 // Unit 3 gl·pl·sl
+  { day: 28, stage: 2, type: 'lesson', newLetters: [], words: ['drum', 'dragon', 'dress', 'press', 'print', 'truck', 'track', 'trumpet'] }, // Unit 4 dr·pr·tr
+  { day: 29, stage: 2, type: 'lesson', newLetters: [], words: ['smell', 'snack', 'snap', 'stop', 'step', 'spot', 'swim', 'twin'] },         // Unit 5 sm·sn·st·sw
+  { day: 30, stage: 2, type: 'lesson', newLetters: [], words: ['hand', 'tent', 'jump', 'camp', 'nest', 'milk', 'gift', 'help'] },           // 끝소리 블렌드
+  { day: 31, stage: 2, type: 'review', words: ['black', 'clock', 'flag', 'crab', 'frog', 'frost', 'plant', 'plum', 'sled', 'drum', 'dress', 'truck', 'snack', 'swim', 'jump', 'milk'], sight: ['me', 'be'] },
+  // 3단계: 이중글자 — 교재 Unit 6~8 (Day 32-38)
+  { day: 32, stage: 3, type: 'lesson', newLetters: ['ng'], words: ['bang', 'fang', 'king', 'ring', 'gong', 'song', 'swing'] },              // Unit 6 ng
+  { day: 33, stage: 3, type: 'lesson', newLetters: ['nk'], words: ['bank', 'tank', 'pink', 'wink', 'dunk', 'junk'] },                       // Unit 6 nk
+  { day: 34, stage: 3, type: 'lesson', newLetters: ['sh'], words: ['ship', 'shop', 'fish', 'dish', 'wish', 'brush', 'flash'] },             // Unit 7 sh
+  { day: 35, stage: 3, type: 'lesson', newLetters: ['ch'], words: ['chick', 'chin', 'chip', 'chop', 'chat', 'bench', 'branch', 'catch'] }, // Unit 7 ch
+  { day: 36, stage: 3, type: 'lesson', newLetters: ['th'], words: ['thumb', 'thick', 'thin', 'bath', 'math', 'this', 'that', 'with'] },     // Unit 8 th
+  { day: 37, stage: 3, type: 'lesson', newLetters: ['wh'], words: ['whip', 'whisk', 'when', 'which'] },                                     // Unit 8 wh
+  { day: 38, stage: 3, type: 'review', words: ['ring', 'song', 'swing', 'bank', 'pink', 'junk', 'ship', 'fish', 'brush', 'chick', 'chin', 'bench', 'catch', 'thumb', 'thin', 'bath', 'whip', 'whisk'], sight: ['he', 'she'] },
+  // 4단계: 매직 e — 교재 Long Vowel 편 Unit 1~7 (Day 39-49). 단원마다 단모음/장모음 짝 비교(pairs)
+  { day: 39, stage: 4, type: 'lesson', title: 'Unit 1 장모음 a: -ake -ape -ave', newLetters: ['a_e'], words: ['bake', 'cake', 'lake', 'rake', 'cape', 'tape', 'cave', 'wave'], pairs: [['bat', 'bake'], ['cap', 'cape']] },
+  { day: 40, stage: 4, type: 'lesson', title: 'Unit 2 장모음 a: -ame -ate -ane -ase', newLetters: [], words: ['game', 'name', 'date', 'gate', 'cane', 'mane', 'case', 'vase'], pairs: [['dam', 'date'], ['can', 'cane']] },
+  { day: 41, stage: 4, type: 'lesson', title: '장모음 a + 소리 뭉치', newLetters: [], words: ['plane', 'plate', 'snake', 'shape', 'crane', 'brave', 'whale', 'frame'] },
+  { day: 42, stage: 4, type: 'lesson', title: 'Unit 3 장모음 i: -ine -ike -ime', newLetters: ['i_e'], words: ['line', 'nine', 'pine', 'vine', 'bike', 'hike', 'lime', 'time'], pairs: [['pin', 'pine'], ['hit', 'hike']] },
+  { day: 43, stage: 4, type: 'lesson', title: 'Unit 4 장모음 i: -ide -ipe -ite -ive', newLetters: [], words: ['hide', 'ride', 'pipe', 'wipe', 'bite', 'kite', 'dive', 'five'], pairs: [['rib', 'ride'], ['fin', 'five']] },
+  { day: 44, stage: 4, type: 'lesson', title: '장모음 i + 소리 뭉치', newLetters: [], words: ['bride', 'slide', 'smile', 'drive', 'prize', 'white', 'slice', 'price'] },
+  { day: 45, stage: 4, type: 'lesson', title: 'Unit 5 장모음 o: -ose -ope -ote', newLetters: ['o_e'], words: ['hose', 'nose', 'pose', 'rose', 'hope', 'rope', 'note', 'vote'], pairs: [['pot', 'pose'], ['hop', 'hope']] },
+  { day: 46, stage: 4, type: 'lesson', title: 'Unit 6 장모음 o: -ole -ome -one', newLetters: [], words: ['hole', 'mole', 'pole', 'sole', 'dome', 'home', 'bone', 'cone'], pairs: [['hot', 'hole'], ['cop', 'cone']] },
+  { day: 47, stage: 4, type: 'lesson', title: 'Unit 7 장모음 u: -ube -ute -une -ule', newLetters: ['u_e'], words: ['cube', 'tube', 'cute', 'mute', 'dune', 'June', 'tune', 'mule'], pairs: [['cut', 'cute'], ['mud', 'mule']] },
+  { day: 48, stage: 4, type: 'lesson', title: '장모음 o·u·a + 소리 뭉치', newLetters: [], words: ['globe', 'smoke', 'stone', 'stove', 'flute', 'blade', 'brake', 'trace'] },
+  { day: 49, stage: 4, type: 'review', words: ['cake', 'wave', 'vase', 'plane', 'snake', 'kite', 'pine', 'five', 'smile', 'white', 'nose', 'rope', 'home', 'cone', 'stone', 'cute', 'June'], sight: ['like', 'have'] },
+  // 5단계: 모음 팀 (Day 50-57) — 교재의 sweet, wheel, teeth, blue, glue 포함
+  { day: 50, stage: 5, type: 'lesson', newLetters: ['ee'], words: ['tree', 'bee', 'feet', 'seed', 'green', 'sweet', 'wheel', 'teeth'] },
+  { day: 51, stage: 5, type: 'lesson', newLetters: ['ea'], words: ['eat', 'sea', 'read', 'team', 'beach'] },
+  { day: 52, stage: 5, type: 'lesson', newLetters: ['ai'], words: ['rain', 'tail', 'wait', 'mail', 'train'] },
+  { day: 53, stage: 5, type: 'lesson', newLetters: ['ay'], words: ['day', 'play', 'say', 'way', 'stay'] },
+  { day: 54, stage: 5, type: 'lesson', newLetters: ['oa'], words: ['boat', 'coat', 'road', 'soap', 'goat'] },
+  { day: 55, stage: 5, type: 'lesson', newLetters: ['oo'], words: ['moon', 'food', 'zoo', 'cool', 'room', 'blue', 'glue'] },
+  { day: 56, stage: 5, type: 'lesson', newLetters: ['oo2'], words: ['book', 'look', 'good', 'foot', 'wood'] },
+  { day: 57, stage: 5, type: 'review', words: ['tree', 'green', 'sweet', 'wheel', 'eat', 'read', 'rain', 'train', 'play', 'boat', 'goat', 'moon', 'zoo', 'blue', 'book'], sight: ['you', 'they'] },
+  // 6단계: R-통제 모음·이중모음 (Day 58-65) — 교재의 snore, whisper 포함
+  { day: 58, stage: 6, type: 'lesson', newLetters: ['ar'], words: ['car', 'far', 'park', 'farm', 'star', 'arm'] },
+  { day: 59, stage: 6, type: 'lesson', newLetters: ['or'], words: ['for', 'fork', 'corn', 'born', 'storm', 'short', 'snore'] },
+  { day: 60, stage: 6, type: 'lesson', newLetters: ['er'], words: ['her', 'bird', 'girl', 'turn', 'hurt', 'first', 'whisper'] },
+  { day: 61, stage: 6, type: 'lesson', newLetters: ['oi'], words: ['oil', 'coin', 'join', 'boy', 'toy', 'joy'] },
+  { day: 62, stage: 6, type: 'lesson', newLetters: ['ou'], words: ['out', 'house', 'mouse', 'loud', 'found', 'count'] },
+  { day: 63, stage: 6, type: 'lesson', newLetters: ['ow'], words: ['cow', 'how', 'now', 'down', 'town', 'owl'] },
+  { day: 64, stage: 6, type: 'lesson', newLetters: ['aw'], words: ['saw', 'paw', 'draw', 'law', 'yawn', 'hawk'] },
+  { day: 65, stage: 6, type: 'review', words: ['car', 'star', 'fork', 'corn', 'bird', 'girl', 'coin', 'toy', 'house', 'mouse', 'cow', 'down', 'saw', 'draw'], sight: ['said', 'was'] },
 ]
 
 export const TOTAL_DAYS = days.length

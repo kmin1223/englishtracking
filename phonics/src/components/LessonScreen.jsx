@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { LetterIntro, SoundQuiz, BlendStep, WordQuiz, SpeakWord, SightWordStep, MagicEPair } from './Exercises'
 import { sm2, todayStr } from '../lib/srs'
 import { updateProfile } from '../lib/storage'
-import { preloadPhonemes, preloadWords } from '../lib/audio'
+import { preloadPhonemes, preloadWords, stopAudio } from '../lib/audio'
 import { sightWords, words, letterInfo } from '../data/curriculum'
 import { pickWarmup } from '../lib/review'
 
@@ -48,6 +48,7 @@ function buildSteps(dayData, progress = {}, warmup = null) {
 }
 
 export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
+  useEffect(() => () => stopAudio(), [])   // 화면을 떠나면 나오던 소리 멈춤
   const [stepIdx, setStepIdx] = useState(0)
   const [showExit, setShowExit] = useState(false)
   const wrongWords = useRef(new Set())
@@ -116,6 +117,7 @@ export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
   }
 
   function confirmExit() {
+    stopAudio()
     window.speechSynthesis?.cancel()
     onBack()
   }

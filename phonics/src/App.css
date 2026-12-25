@@ -352,3 +352,4 @@ button { font-family: inherit; cursor: pointer; }
   background: #E3F2FD; color: #1565C0; font-size: 15px; font-weight: bold;
 }
 .warmup-tag.new { background: #FFF3E0; color: var(--primary-dark); }
+.grapheme-hint { font-size: 12px; margin-left: 2px; }

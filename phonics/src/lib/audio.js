@@ -23,30 +23,45 @@ export function playPhoneme(letter) {
 // (iOS는 TTS가 무음 모드·오디오 세션 문제로 자주 침묵 → MP3가 기본)
 export function playWord(text) {
   return playFile(`${BASE}sounds/words/${text.toLowerCase()}.mp3`).then(ok => {
-    if (!ok) return speak(text)
+    if (ok === false) return speak(text)
   })
 }
 
-// resolve(true) = 정상 재생 완료, resolve(false) = 재생 실패
+// 지금 나오고 있는 소리 (한 번에 하나만 — 🔊를 여러 번 눌러도 겹치지 않게)
+let current = null
+
+/** 나오던 소리를 멈춤 (학습에서 나갈 때 등). 기다리던 쪽은 바로 다음으로 넘어감 */
+export function stopAudio() {
+  if (!current) return
+  const c = current
+  current = null
+  c.audio.pause()
+  c.finish('stopped')
+}
+
+// resolve(true) = 정상 재생 완료, resolve(false) = 재생 실패(→ TTS 폴백), resolve('stopped') = 다른 소리/나가기로 중단
 function playFile(src) {
+  stopAudio()
   return new Promise(resolve => {
     const a = getAudio(src)
     a.currentTime = 0
     let done = false
-    const finish = ok => () => {
+    const finish = ok => {
       if (done) return
       done = true
       clearTimeout(fb)
       a.removeEventListener('ended', onEnd)
       a.removeEventListener('error', onErr)
+      if (current?.audio === a) current = null
       resolve(ok)
     }
-    const onEnd = finish(true)
-    const onErr = finish(false)
+    const onEnd = () => finish(true)
+    const onErr = () => finish(false)
     // 재생 실패 대비 타임아웃
     const fb = setTimeout(onEnd, 5000)
     a.addEventListener('ended', onEnd)
     a.addEventListener('error', onErr)
+    current = { audio: a, finish }
     a.play().catch(onErr)
   })
 }
