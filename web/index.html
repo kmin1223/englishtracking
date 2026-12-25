@@ -998,9 +998,9 @@ const MSG_MAX = 20;
 const STATUS_MAX = 30;
 const BAD_WORDS = /(시발|씨발|씨빨|시빨|씨바|시바|ㅅㅂ|ㅆㅂ|ㅅㅃ|병신|븅신|ㅂㅅ|개새|새끼|ㅅㄲ|지랄|ㅈㄹ|존나|졸라|ㅈㄴ|좆|썅|꺼져|닥쳐|엿먹|등신|애미|애비|느금|fuck|shit|bitch|asshole)/;
 const isBadMessage = (t) => BAD_WORDS.test(String(t || '').toLowerCase().replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-z]/g, ''));
-const TAGS = ['소리내어 읽기', '아빠랑 공부', '영어대화', '듀오링고', '그레이프시드', '기타'];
+const TAGS = ['소리내어 읽기', '아빠랑 공부', '영어대화', '파닉스', '듀오링고', '그레이프시드', '기타'];
 // 보너스: 이 종류는 20분마다 10분씩 더해 줌 (타이머 기록·방장 기록만, 서버도 같은 기준으로 계산)
-const BONUS_TAGS = ['소리내어 읽기', '아빠랑 공부', '영어대화'];
+const BONUS_TAGS = ['소리내어 읽기', '아빠랑 공부', '영어대화', '파닉스'];
 const BONUS_EVERY_SEC = 20 * 60;
 const BONUS_SEC = 10 * 60;
 const isBonusTag = (tag) => BONUS_TAGS.includes(tag);
@@ -1020,13 +1020,13 @@ const bonusFor = (tag, sec, start) => {
 };
 // 다음 보너스까지 남은 초
 const nextBonusIn = (tag, sec, start) => { if (readBoost(tag, start)) { const r = sec % 1800; return r < 1200 ? 1200 - r : 1800 - r; } return BONUS_EVERY_SEC - (sec % BONUS_EVERY_SEC); };
-// 하루 제한 (한국 시간 기준, 서버도 같은 규칙 확인): 듀오링고 30분, 그레이프시드 45분
-const DAILY_LIMIT = { '듀오링고': 30 * 60, '그레이프시드': 45 * 60 };
+// 하루 제한 (한국 시간 기준, 서버도 같은 규칙 확인): 듀오링고 30분, 그레이프시드 45분, 파닉스 1시간
+const DAILY_LIMIT = { '듀오링고': 30 * 60, '그레이프시드': 45 * 60, '파닉스': 60 * 60 };
 const limitMin = (tag) => fmtKo(DAILY_LIMIT[tag] || 0);
 const isLimitTag = (tag) => tag in DAILY_LIMIT;
 const LIMIT_ERR = /read_limit|duo_limit|daily_limit|not_allowed|bad_time/;
-const limitText = (m) => (/duo_limit|daily_limit/.test(String(m)) ? '하루 제한을 넘었어요. 듀오링고는 30분, 그레이프시드는 45분까지 기록할 수 있어요.' : '기록하지 못했어요.');
-const TAG_NOTE = { '소리내어 읽기': '30분 읽으면 보너스 +30분! 30분이 되면 자동으로 끝나요', '아빠랑 공부': '한 만큼 보너스 (1시간 → +1시간)', '영어대화': '절반만큼 보너스 (1시간 → +30분)' };
+const limitText = (m) => (/duo_limit|daily_limit/.test(String(m)) ? '하루 제한을 넘었어요. 듀오링고는 30분, 그레이프시드는 45분, 파닉스는 1시간까지 기록할 수 있어요.' : '기록하지 못했어요.');
+const TAG_NOTE = { '소리내어 읽기': '30분 읽으면 보너스 +30분! 30분이 되면 자동으로 끝나요', '아빠랑 공부': '한 만큼 보너스 (1시간 → +1시간)', '영어대화': '절반만큼 보너스 (1시간 → +30분)', '파닉스': '20분마다 보너스 +10분' };
 // 오늘 이 종류를 몇 초 더 할 수 있는지 (진행 중 타이머 제외)
 function dayLeft(tag, dayMs = Date.now()) {
   const t0 = dayStart(new Date(dayMs)).getTime();
@@ -1852,7 +1852,7 @@ function viewPickTag() {
     <div class="picks" role="radiogroup" aria-label="공부 종류">${TAGS.map((tg) => {
       const left = isLimitTag(tg) ? dayLeft(tg) : null;
       const off = left !== null && left < MIN_SAVE_SEC;
-      const note = left !== null ? (off ? `오늘 ${limitMin(tg)}을 다 했어요` : `하루 ${limitMin(tg)}까지 · 오늘 ${fmtKo(left)} 남음`) : (TAG_NOTE[tg] || '');
+      const note = left !== null ? (off ? `오늘 ${limitMin(tg)}을 다 했어요` : `하루 ${limitMin(tg)}까지 · 오늘 ${fmtKo(left)} 남음${TAG_NOTE[tg] ? ` · ${TAG_NOTE[tg]}` : ''}`) : (TAG_NOTE[tg] || '');
       return `<button class="pick" role="radio" aria-checked="${sel === tg}" data-action="pickTag" data-tag="${tg}" ${off ? 'disabled' : ''}>
         <i style="background:${TAG_COLOR[tg] || 'var(--tag0)'}" aria-hidden="true"></i>
         <span class="pk"><span class="pn">${tg}</span>${note ? `<span class="pnote">${note}</span>` : ''}</span>
@@ -5414,7 +5414,7 @@ function barsHTML(items, goalSec, opts = {}) {
 }
 
 const TAG_COLOR = {
-  '소리내어 읽기': 'var(--tag7)', '아빠랑 공부': 'var(--tag2)', '영어대화': 'var(--tag5)', '듀오링고': 'var(--tag8)', '그레이프시드': 'var(--tag4)', '기타': 'var(--tag6)',
+  '소리내어 읽기': 'var(--tag7)', '아빠랑 공부': 'var(--tag2)', '영어대화': 'var(--tag5)', '파닉스': 'var(--tag3)', '듀오링고': 'var(--tag8)', '그레이프시드': 'var(--tag4)', '기타': 'var(--tag6)',
   // 예전 종류 (지난 기록 표시용)
   '소리내어 책읽기': 'var(--tag7)', '리스닝': 'var(--tag1)', '스피킹': 'var(--tag5)', '리딩': 'var(--tag3)', '단어': 'var(--tag0)', '문법': 'var(--tag0)',
 };
@@ -5761,7 +5761,7 @@ function addForm() {
       <label class="f" for="addEnd">종료<input class="input" type="time" id="addEnd" required></label>
     </div>
     <label class="f" for="addTag">공부 종류<select class="input" id="addTag" required><option value="">골라 주세요</option>${TAGS.filter((t) => !isBonusTag(t)).map((t) => `<option>${t}</option>`).join('')}</select></label>
-    <p class="eyebrow" style="margin:0">소리내어 읽기와 아빠랑 공부는 타이머로만 기록할 수 있어요. 듀오링고는 하루 30분, 그레이프시드는 하루 45분까지예요.</p>
+    <p class="eyebrow" style="margin:0">소리내어 읽기와 아빠랑 공부는 타이머로만 기록할 수 있어요. 듀오링고는 하루 30분, 그레이프시드는 하루 45분, 파닉스는 하루 1시간까지예요.</p>
     ${S.addError ? `<p class="err" role="alert">${esc(S.addError)}</p>` : ''}
     <div class="grid2"><button type="button" class="btn" data-action="addClose">취소</button><button type="submit" class="btn primary">추가</button></div>
   </form>`;
