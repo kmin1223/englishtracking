@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>음성 진단</title>
+<style>
+  body { font-family: sans-serif; padding: 20px; background: #FFF8F0; }
+  button { font-size: 16px; padding: 10px 18px; margin: 4px; border-radius: 10px; border: 2px solid #FF9800; background: white; cursor: pointer; }
+  #picked { font-weight: bold; color: #E65100; margin: 12px 0; }
+  li { margin: 4px 0; font-size: 14px; }
+  .en { color: #2E7D32; font-weight: bold; }
+</style>
+</head>
+<body>
+<h2>TTS 음성 진단 페이지</h2>
+<button onclick="test()">🔊 tiger 읽기 테스트</button>
+<div id="picked">아직 테스트 안 함</div>
+<h3>이 기기의 음성 목록</h3>
+<ul id="list"></ul>
+<script>
+function refreshList() {
+  const voices = speechSynthesis.getVoices()
+  const ul = document.getElementById('list')
+  ul.innerHTML = ''
+  voices.forEach(v => {
+    const li = document.createElement('li')
+    li.textContent = `${v.name} — ${v.lang}${v.localService ? ' (로컬)' : ' (원격)'}${v.default ? ' [기본]' : ''}`
+    if (v.lang.replace('_','-').startsWith('en')) li.className = 'en'
+    ul.appendChild(li)
+  })
+  if (voices.length === 0) ul.innerHTML = '<li>음성 목록이 비어 있음 (로드 대기 중...)</li>'
+}
+refreshList()
+speechSynthesis.addEventListener('voiceschanged', refreshList)
+
+function test() {
+  const voices = speechSynthesis.getVoices()
+  const voice = voices.find(v => v.lang.replace('_','-').startsWith('en') && v.localService) ||
+                voices.find(v => v.lang.replace('_','-').startsWith('en')) || null
+  document.getElementById('picked').textContent = voice
+    ? `선택된 음성: ${voice.name} (${voice.lang})`
+    : '⚠️ 영어 음성을 찾지 못함! (기본 음성 사용됨)'
+  speechSynthesis.cancel()
+  const u = new SpeechSynthesisUtterance('tiger')
+  if (voice) { u.voice = voice; u.lang = voice.lang }
+  else u.lang = 'en-US'
+  u.rate = 0.8
+  speechSynthesis.speak(u)
+}
+</script>
+</body>
+</html>

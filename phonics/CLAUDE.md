@@ -1,0 +1,131 @@
+# Phonics Play — CLAUDE.md
+
+세션이 바뀌어도 이 파일을 읽으면 맥락을 이어갈 수 있습니다.
+
+---
+
+## 프로젝트 개요
+
+**대상**: 초등학교 1학년 (Grape Seed 유닛 9 수준 — 소리·뜻은 알지만 글자를 보고 읽지 못함)
+**목적**: 파닉스 디코딩 — 글자-소리 연결부터 CVC 단어 읽기까지 (Ehri의 partial→full alphabetic 단계 이행)
+**분량**: 48일 × 6단계, 하루 약 20분 / 그래프팀 49개 + 단어 248개(사용 228개) + 사이트 워드 19개
+**배포**: 가족앱 저장소(`kmin1223/englishtracking`)의 `phonics/` 폴더. `main`에 push → GitHub Pages 워크플로(`.github/workflows/pages-deploy.yml`)가 `PHONICS_BASE=/englishtracking/phonics/`로 빌드해 `web/phonics/`에 넣어 배포 → https://kmin1223.github.io/englishtracking/phonics/ (가족앱 홈의 🔤 파닉스 타일에서 열림)
+
+## 6단계 커리큘럼 구성 (days의 stage 필드)
+
+| 단계 | 내용 | Days | 새 그래프팀 |
+|---|---|---|---|
+| 1 | 기초 음가 + CVC (SATPIN 순서) | 1-15 | a-z, q |
+| 2 | 자음 이중글자 | 16-20 | sh, ch, th, ng, ck |
+| 3 | 자음 블렌드 CCVC/CVCC (새 소리 없음) | 21-26 | — |
+| 4 | 매직 e | 27-32 | a_e, i_e, o_e, u_e |
+| 5 | 모음 팀 | 33-40 | ee, ea, ai, ay, oa, oo, oo2(book) |
+| 6 | R-통제 모음·이중모음 | 41-48 | ar, or, er, oi, ou, ow, aw |
+
+## 연구 기반 설계 원칙 (변경 시 유지할 것)
+
+- **체계적 합성 파닉스** (NRP 메타분석 d=0.55 for early start): 글자→소리 학습 후 블렌딩
+- **SATPIN 순서** (Jolly Phonics): s→a→t→p→i→n… 배운 글자로 즉시 단어 조합 가능
+- **VC 2음소 먼저** (at, it) → CVC (sat, pin)
+- **소리내어 읽기** = orthographic mapping 촉진 (Ehri) → SpeakWord 카운트다운
+- **사이트 워드** (the, I, is...)는 복습날에만 소량, 보라색 "특별 단어" 카드로 구분
+
+## 기술 스택
+
+- React 19 + Vite 8 + vite-plugin-pwa (grammar-app과 동일 구조)
+- localStorage 키: `phonics_app_v1` (기기 1차 저장, 오프라인 동작)
+- **서버 동기화** (`src/lib/sync.js`): 가족앱 Supabase 프로젝트(`englishstudy`)의 `phonics_progress` 테이블, 계정당 1행(jsonb)
+  - 로그인은 가족앱과 공유 (같은 출처 kmin1223.github.io + supabase-js 기본 storage key, flowType implicit) → 가족앱에 로그인돼 있으면 자동
+  - 로컬 변경 1.5초 뒤 업로드, 앱 시작·화면 복귀 시 받아서 병합 (프로필별 `updatedAt` 최신 쪽, 삭제는 `deleted` 목록)
+  - 테이블 변경은 가족앱 `supabase/migrations/`에 SQL 파일로 추가 (Supabase에 직접 적용하면 자동 적용 워크플로가 기록 불일치로 실패)
+- **주소 이전** (`src/lib/migrate.js`): 예전 Netlify 주소 빌드(`VITE_MOVED_TO`)는 기기 진도를 gzip+base64로 `#import=`에 실어 새 주소로 이동, 새 주소는 받아서 병합
+- SRS: SM-2 (`src/lib/srs.js`)
+- **오디오 전체 번들 구조** (핵심 — 기기 TTS 의존 없음):
+  - **음소**: `public/sounds/phonemes/{id}.mp3` (44개) — Read Naturally 트리밍
+  - **단어/키워드/사이트워드**: `public/sounds/words/{단어}.mp3` (284개) — Edge 신경망 TTS로 사전 생성
+  - Web Speech API(`src/lib/speech.js`)는 **MP3 재생 실패 시 폴백**으로만 사용
+  - 단어 추가 시: curriculum.js에 추가 → `node scripts/generate-word-audio.mjs` 실행 (기존 파일은 건너뜀)
+  - 이렇게 바꾼 이유: iOS에서 TTS가 무음 모드·오디오 세션 문제로 침묵 / Android는 TTS 팩 설치 필요 / VSCode 브라우저 TTS 없음 → 전부 원천 차단
+
+```
+npm run dev    # 개발 서버
+npm run build  # 로컬 빌드 확인용 (배포는 git push로 자동)
+# 하위 경로로 확인할 때 (Windows Git Bash는 경로 변환 끄기)
+MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
+```
+
+## 음소 오디오 출처 (중요)
+
+- **Read Naturally** (readnaturally.com/phonics-sounds)의 무료 파닉스 샘플
+- 원본: "음소 + 예시 단어" 형식 (예: "/b/ ... bat") → **ffmpeg silencedetect로 첫 무음 지점까지 잘라 음소만 추출**
+  (트리밍 방법: silence_start > 0.15 인 첫 지점 + 0.08s 까지 잘라냄, -35dB/0.15s 기준)
+- 재작업 필요 시 다시 다운로드: `https://www.readnaturally.com/userfiles/ckfiles/files/Audio/{b-bat,a-apple,...}.mp3`
+- 라이선스: 교육 참고용 공개 자료 — 가족용 개인 앱은 문제없으나 **공개 배포 시 재확인 필요**
+- 총 44개 음소 파일. 매핑 주요 사항:
+  - q.mp3 = qu-quest (/kw/), ck→k 재사용, thv.mp3 = th-the (유성음 ð)
+  - longa/longe/longi/longo/longu = a-cake/e-team/i-kite/o-rope/u-use-cue (장모음)
+  - oo = oo-boot-new (moon), book = oo-book-bush (book의 짧은 oo)
+  - ar/or/er/oi/ou/aw = 해당 R-통제·이중모음 파일. ir/ur→er, oy→oi, ow→ou 재사용
+
+## 단어 데이터 형식 (curriculum.js)
+
+`rawWords`의 `p` 필드: 그래프팀 분해 문자열. 공백 구분, `표기:소리` 형식.
+- 소리 생략 = 표기와 동일: `'c a t'`
+- `표기:` (콜론 뒤 비움) = 묵음: cake = `'c a:longa k e:'`
+- 이중글자: ship = `'sh i p'`, duck = `'d u ck:k'`
+- parseGraphemes()가 `graphemes: [{g, s}]` 배열로 변환 (s=null이면 묵음, BlendStep에서 점선 타일+건너뜀)
+
+## 파일 구조
+
+```
+src/
+  App.jsx                  # 라우팅: profile-select → home → lesson/review → complete
+  App.css                  # 주황 테마, 초1용 큰 버튼
+  data/curriculum.js       # letterInfo(키워드+이모지+sound/display), words(248개), sightWords(19개), days(48일), stageNames
+  lib/
+    audio.js               # 음소 MP3 재생 (playPhoneme, preloadPhonemes)
+    speech.js              # 단어 TTS (waitForVoices + localService 영어 음성 우선)
+    srs.js, storage.js     # grammar-app과 동일 패턴
+  components/
+    ProfileScreen.jsx      # 프로필 (아바타 8종)
+    HomeScreen.jsx         # 배운 글자 알파벳 맵 + 오늘 학습/복습 버튼
+    LessonScreen.jsx       # dayData → 스텝 생성/진행
+    Exercises.jsx          # 모든 연습 컴포넌트 (아래 참고)
+    ReviewScreen.jsx       # SRS 복습 (블렌딩+퀴즈)
+    SessionComplete.jsx
+public/
+  sounds/phonemes/*.mp3    # 트리밍된 음소 44개 (~440KB)
+  sounds/words/*.mp3       # 단어 발음 284개 (~3.2MB, Edge TTS 사전 생성)
+  voice-test.html          # TTS 진단 페이지 (/voice-test.html)
+scripts/
+  generate-word-audio.mjs  # 단어 MP3 일괄 생성 (msedge-tts, en-US-JennyNeural, rate -25%)
+```
+
+## Exercises.jsx 연습 유형
+
+| 컴포넌트 | 내용 | 자동 진행 |
+|---|---|---|
+| LetterIntro | 음소 MP3 ×2 + 키워드 TTS(화면 이모지와 일치) ×2회 반복 | 3초 카운트다운 |
+| SoundQuiz | 음소 듣고 글자 3지선다 | 정답 후 1.2초 |
+| BlendStep | 글자 타일 순차 하이라이트+음소 재생 ×2회(2회차 빠름) → 단어 TTS | 3초 카운트다운 |
+| WordQuiz | 이모지 있으면 그림 매칭, 없으면 듣고 단어 고르기 | 정답 후 1.4초 |
+| SpeakWord | 단어 TTS → 따라 읽기 3초 ×2라운드 | 자동 |
+| SightWordStep | 통단어 플래시카드 (TTS ×2 → 따라 읽기) | 3초 카운트다운 |
+
+## 하루 구성 (data/curriculum.js의 days)
+
+- **lesson**: newLetters마다 [LetterIntro→SoundQuiz] + words마다 [Blend→WordQuiz→Speak]
+- **review** (Day 4/8/12/15/20/26/32/40/48): words마다 [Blend→WordQuiz] (빠른 템포) + sight words
+
+## 주의사항 / 트러블슈팅
+
+- **TTS 한국어 발음 문제**: waitForVoices로 음성 로드 대기 + localService 영어 음성 우선 선택으로 해결됨
+- **VSCode 내장 브라우저는 TTS 미지원** — 음성 테스트는 반드시 크롬에서
+- **Android 태블릿**: Google TTS 영어 음성 팩 별도 설치 필요 (설정→일반 관리→언어 및 입력→텍스트 음성 변환)
+- idle 상태에서 `speechSynthesis.cancel()` 호출 금지 (Android 오작동)
+- 진단: `/voice-test.html` 페이지에서 음성 목록·선택 확인 가능
+
+## 관련 프로젝트 (형제 앱)
+
+- `C:\project\english-app` — 단어 학습 (다른 자녀용)
+- `C:\project\grammar-app` — 문법 연습 (초5 축구팬용)

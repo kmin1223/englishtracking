@@ -1,0 +1,80 @@
+import { days, TOTAL_DAYS, stageNames, letterInfo } from '../data/curriculum'
+import { unlockSpeech } from '../lib/speech'
+
+const ALL_LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('')
+
+export default function HomeScreen({ profile, dueCount, onLesson, onReview, onBack }) {
+  const day = profile.currentDay || 1
+  const dayData = days[day - 1]
+  const learnedLetters = profile.letters || {}
+  const learnedCount = Object.keys(learnedLetters).length
+  const wordCount = Object.keys(profile.progress || {}).length
+
+  return (
+    <div className="screen home-screen">
+      <div className="home-header">
+        <button className="back-btn" onClick={onBack}>{profile.avatar}</button>
+        <div className="home-greeting">
+          <div className="greeting-name">{profile.name}</div>
+          {profile.streak.current > 0 && (
+            <div className="streak">🔥 {profile.streak.current}일 연속!</div>
+          )}
+        </div>
+      </div>
+
+      <div className="progress-summary">
+        <div className="summary-item">
+          <div className="summary-num">{learnedCount}</div>
+          <div className="summary-label">배운 글자</div>
+        </div>
+        <div className="summary-item">
+          <div className="summary-num">{wordCount}</div>
+          <div className="summary-label">배운 단어</div>
+        </div>
+        <div className="summary-item">
+          <div className="summary-num">{day} / {TOTAL_DAYS}</div>
+          <div className="summary-label">진행</div>
+        </div>
+      </div>
+
+      <div className="letter-map">
+        {ALL_LETTERS.map(l => (
+          <span key={l} className={`letter-cell ${learnedLetters[l] ? 'learned' : ''}`}>{l}</span>
+        ))}
+      </div>
+
+      {Object.keys(learnedLetters).some(l => l.length > 1) && (
+        <div className="grapheme-map">
+          {Object.keys(learnedLetters).filter(l => l.length > 1).map(l => (
+            <span key={l} className="letter-cell learned grapheme">
+              {letterInfo[l]?.display || l}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <button className="big-action lesson" onClick={() => { unlockSpeech(); onLesson() }}>
+        <span className="action-emoji">{dayData?.type === 'review' ? '⭐' : '📖'}</span>
+        <span className="action-title">
+          Day {day} {dayData?.type === 'review' ? '복습의 날!' : '오늘의 학습'}
+        </span>
+        <span className="action-sub">
+          {dayData?.stage ? `${dayData.stage}단계 · ${stageNames[dayData.stage]}` : ''}
+          {dayData?.type === 'review'
+            ? ' — 배운 단어를 다시 만나요'
+            : dayData?.newLetters?.length
+              ? ` — 새 글자: ${dayData.newLetters.map(l => letterInfo[l]?.display || l).join(', ')}`
+              : ' — 새 단어를 배워요'}
+        </span>
+      </button>
+
+      <button className="big-action review" onClick={() => { unlockSpeech(); onReview() }} disabled={dueCount === 0}>
+        <span className="action-emoji">🔁</span>
+        <span className="action-title">복습하기</span>
+        <span className="action-sub">
+          {dueCount > 0 ? `${dueCount}개 단어가 기다려요` : '오늘 복습할 단어가 없어요'}
+        </span>
+      </button>
+    </div>
+  )
+}

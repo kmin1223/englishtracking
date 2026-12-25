@@ -97,6 +97,7 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .home-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .ht { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-align: left; cursor: pointer; min-height: 88px; font: inherit; }
 .ht:active { transform: scale(.98); }
+a.ht { text-decoration: none; }
 .ht-ico { font-size: 22px; line-height: 1; height: 34px; display: flex; align-items: center; }
 .ht-ico.av { overflow: hidden; border-radius: 10px; }
 .ht-t { font-weight: 700; font-size: 15px; }
@@ -4618,6 +4619,8 @@ function viewHomeTiles(mi, today) {
   }
   const g = S.guguData ? Object.values(S.guguData.facts).filter(factMastered).length : null;
   t.push(`<button class="ht" data-action="guguOpen"><span class="ht-ico" aria-hidden="true">🔢</span><span class="ht-t">구구단</span><span class="ht-s">${g === null ? '외우기 · 연습' : `외운 칸 ${g}/72`}</span></button>`);
+  // 파닉스: 같은 사이트의 ./phonics/ 에 있는 별도 앱(React). 로그인은 가족앱과 공유돼요.
+  t.push(`<a class="ht" href="./phonics/"><span class="ht-ico" aria-hidden="true">🔤</span><span class="ht-t">파닉스</span><span class="ht-s">소리로 영어 읽기</span></a>`);
   const A = S.avatar;
   if (A && S.avItems) {
     const c = A.cls ? avClass(A.cls) : null;

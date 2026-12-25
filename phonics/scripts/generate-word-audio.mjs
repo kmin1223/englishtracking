@@ -1,0 +1,43 @@
+// 단어 발음 MP3 일괄 생성 (Microsoft Edge 신경망 TTS)
+// 사용법: node scripts/generate-word-audio.mjs
+// 출력: public/sounds/words/{단어소문자}.mp3
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts'
+import { mkdirSync, existsSync, createWriteStream } from 'fs'
+import { dirname, join } from 'path'
+import { fileURLToPath } from 'url'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const OUT_DIR = join(__dirname, '..', 'public', 'sounds', 'words')
+mkdirSync(OUT_DIR, { recursive: true })
+
+// curriculum.js에서 단어 목록 추출
+const curriculum = await import('../src/data/curriculum.js')
+const wordList = new Set()
+for (const w of Object.keys(curriculum.words)) wordList.add(w)
+for (const w of Object.keys(curriculum.sightWords)) wordList.add(w)
+for (const info of Object.values(curriculum.letterInfo)) wordList.add(info.keyword)
+
+const VOICE = 'en-US-JennyNeural'
+const RATE = '-25%' // 아이용으로 천천히
+
+console.log(`${wordList.size}개 단어 생성 시작...`)
+
+const tts = new MsEdgeTTS()
+await tts.setMetadata(VOICE, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3)
+
+let done = 0
+for (const word of wordList) {
+  const file = join(OUT_DIR, `${word.toLowerCase()}.mp3`)
+  if (existsSync(file)) { done++; continue }
+  const { audioStream } = await tts.toStream(word, { rate: RATE })
+  await new Promise((resolve, reject) => {
+    const ws = createWriteStream(file)
+    audioStream.pipe(ws)
+    ws.on('finish', resolve)
+    ws.on('error', reject)
+  })
+  done++
+  if (done % 25 === 0) console.log(`${done}/${wordList.size}`)
+}
+console.log(`완료: ${done}개 → ${OUT_DIR}`)
+process.exit(0)

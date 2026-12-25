@@ -6,3 +6,8 @@ supabase/.branches/
 .env
 .env.*
 __pycache__/
+
+# 파닉스 앱(phonics/) — 빌드 결과는 배포 때 web/phonics/ 로 복사돼요
+phonics/node_modules/
+phonics/dist/
+web/phonics/

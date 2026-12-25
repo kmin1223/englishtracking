@@ -21,6 +21,10 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
+  // 파닉스(./phonics/)는 자기 서비스 워커가 따로 있어요. 여기서 건드리면 파닉스 화면이
+  // 가족앱 화면(index.html) 자리에 캐시돼, 연결이 끊겼을 때 가족앱 대신 파닉스가 열려요.
+  if (url.origin === self.location.origin && url.pathname.startsWith(new URL('./phonics/', self.registration.scope).pathname)) return;
+
   // 페이지: 네트워크 우선, 실패하면 캐시
   if (req.mode === 'navigate') {
     e.respondWith(
