@@ -8,20 +8,20 @@
 
 **대상**: 초등학교 1학년 (Grape Seed 유닛 9 수준 — 소리·뜻은 알지만 글자를 보고 읽지 못함)
 **목적**: 파닉스 디코딩 — 글자-소리 연결부터 CVC 단어 읽기까지 (Ehri의 partial→full alphabetic 단계 이행)
-**분량**: 52일 × 6단계, 하루 약 20분 / 그래프팀 51개 + 단어 327개 + 사이트 워드 19개
-**교재 연동**: 2·3단계는 아이 교재 Unit 1~8(블렌드 → ng·nk → sh·ch → th·wh) 순서·단어를 따름 (2026-12-25 반영). 교재 단어 중 매직 e·모음 팀·R-통제 단어(plane, smile, sweet, blue, whisper…)는 해당 단계로 보냄
+**분량**: 60일 × 6단계, 하루 약 20분 / 그래프팀 51개 + 단어 349개 + 사이트 워드 19개
+**교재 연동**: 1단계 끝(Day 16-23)은 교재 Short Vowel 편 Unit 1~8 단어 가족(-am, -ap…)을 하루 한 단원씩. 2·3단계는 아이 교재 Unit 1~8(블렌드 → ng·nk → sh·ch → th·wh) 순서·단어를 따름 (2026-12-25 반영). 교재 단어 중 매직 e·모음 팀·R-통제 단어(plane, smile, sweet, blue, whisper…)는 해당 단계로 보냄
 **배포**: 가족앱 저장소(`kmin1223/englishtracking`)의 `phonics/` 폴더. `main`에 push → GitHub Pages 워크플로(`.github/workflows/pages-deploy.yml`)가 `PHONICS_BASE=/englishtracking/phonics/`로 빌드해 `web/phonics/`에 넣어 배포 → https://kmin1223.github.io/englishtracking/phonics/ (가족앱 홈의 🔤 파닉스 타일에서 열림)
 
 ## 6단계 커리큘럼 구성 (days의 stage 필드)
 
 | 단계 | 내용 | Days | 새 그래프팀 |
 |---|---|---|---|
-| 1 | 기초 음가 + CVC (SATPIN 순서) | 1-15 | a-z, q |
-| 2 | 자음 블렌드 (교재 Unit 1-5) + 끝소리 블렌드 | 16-22 | ck |
-| 3 | 이중글자 (교재 Unit 6-8) | 23-29 | ng, nk, sh, ch, th, wh |
-| 4 | 매직 e | 30-36 | a_e, i_e, o_e, u_e |
-| 5 | 모음 팀 | 37-44 | ee, ea, ai, ay, oa, oo, oo2(book) |
-| 6 | R-통제 모음·이중모음 | 45-52 | ar, or, er, oi, ou, ow, aw |
+| 1 | 기초 음가 + CVC (SATPIN 순서) → 단어 가족 (교재 Short Vowel Unit 1-8) | 1-15, 16-23 | a-z, q |
+| 2 | 자음 블렌드 (교재 Unit 1-5) + 끝소리 블렌드 | 24-30 | ck |
+| 3 | 이중글자 (교재 Unit 6-8) | 31-37 | ng, nk, sh, ch, th, wh |
+| 4 | 매직 e | 38-44 | a_e, i_e, o_e, u_e |
+| 5 | 모음 팀 | 45-52 | ee, ea, ai, ay, oa, oo, oo2(book) |
+| 6 | R-통제 모음·이중모음 | 53-60 | ar, or, er, oi, ou, ow, aw |
 
 ## 연구 기반 설계 원칙 (변경 시 유지할 것)
 
@@ -43,7 +43,7 @@
 - SRS: SM-2 (`src/lib/srs.js`)
 - **오디오 전체 번들 구조** (핵심 — 기기 TTS 의존 없음):
   - **음소**: `public/sounds/phonemes/{id}.mp3` (45개) — Read Naturally 트리밍 (nk.mp3만 ng+k를 ffmpeg로 이어 붙여 만듦)
-  - **단어/키워드/사이트워드**: `public/sounds/words/{단어}.mp3` (362개) — Edge 신경망 TTS로 사전 생성 (msedge-tts 2.1.1 — 구버전은 403 에러)
+  - **단어/키워드/사이트워드**: `public/sounds/words/{단어}.mp3` (384개) — Edge 신경망 TTS로 사전 생성 (msedge-tts 2.1.1 — 구버전은 403 에러)
   - Web Speech API(`src/lib/speech.js`)는 **MP3 재생 실패 시 폴백**으로만 사용
   - 단어 추가 시: curriculum.js에 추가 → `node scripts/generate-word-audio.mjs` 실행 (기존 파일은 건너뜀)
   - 이렇게 바꾼 이유: iOS에서 TTS가 무음 모드·오디오 세션 문제로 침묵 / Android는 TTS 팩 설치 필요 / VSCode 브라우저 TTS 없음 → 전부 원천 차단
@@ -83,7 +83,7 @@ MSYS_NO_PATHCONV=1 PHONICS_BASE=/englishtracking/phonics/ npm run build
 src/
   App.jsx                  # 라우팅: profile-select → home → lesson/review → complete
   App.css                  # 주황 테마, 초1용 큰 버튼
-  data/curriculum.js       # letterInfo(키워드+이모지+sound/display), words(327개), sightWords(19개), days(52일), stageNames
+  data/curriculum.js       # letterInfo(키워드+이모지+sound/display), words(349개), sightWords(19개), days(60일), stageNames
   lib/
     audio.js               # 음소 MP3 재생 (playPhoneme, preloadPhonemes)
     speech.js              # 단어 TTS (waitForVoices + localService 영어 음성 우선)
@@ -97,7 +97,7 @@ src/
     SessionComplete.jsx
 public/
   sounds/phonemes/*.mp3    # 트리밍된 음소 45개 (~450KB)
-  sounds/words/*.mp3       # 단어 발음 362개 (~4MB, Edge TTS 사전 생성)
+  sounds/words/*.mp3       # 단어 발음 384개 (~4MB, Edge TTS 사전 생성)
   voice-test.html          # TTS 진단 페이지 (/voice-test.html)
 scripts/
   generate-word-audio.mjs  # 단어 MP3 일괄 생성 (msedge-tts, en-US-JennyNeural, rate -25%)
@@ -116,8 +116,8 @@ scripts/
 
 ## 하루 구성 (data/curriculum.js의 days)
 
-- **lesson**: newLetters마다 [LetterIntro→SoundQuiz] + words마다 [Blend→WordQuiz→Speak]
-- **review** (Day 4/8/12/15/22/29/36/44/52): words마다 [Blend→WordQuiz] (빠른 템포) + sight words
+- **lesson**: newLetters마다 [LetterIntro→SoundQuiz] + words마다 [Blend→WordQuiz→Speak] — 이미 배운 단어는 Speak 생략(빠른 복습). `title`이 있으면 홈 버튼에 표시
+- **review** (Day 4/8/12/15/30/37/44/52/60): words마다 [Blend→WordQuiz] (빠른 템포) + sight words
 
 ## 주의사항 / 트러블슈팅
 

@@ -6,7 +6,9 @@ import { preloadPhonemes, preloadWords } from '../lib/audio'
 import { sightWords, words, letterInfo } from '../data/curriculum'
 
 // dayData → 스텝 목록 생성
-function buildSteps(dayData) {
+// lesson: 이미 배운 단어(진도에 기록 있음)는 빠른 복습(블렌딩+퀴즈), 처음 보는 단어는 따라 읽기까지
+//         → 단어 가족 날(Day 16-23)처럼 배운 단어와 새 단어가 섞인 날을 교재 순서 그대로 진행
+function buildSteps(dayData, progress = {}) {
   const steps = []
   if (dayData.type === 'lesson') {
     for (const l of dayData.newLetters || []) {
@@ -16,7 +18,7 @@ function buildSteps(dayData) {
     for (const w of dayData.words || []) {
       steps.push({ kind: 'blend', word: w })
       steps.push({ kind: 'wordQuiz', word: w })
-      steps.push({ kind: 'speak', word: w })
+      if (!progress[w]) steps.push({ kind: 'speak', word: w })
     }
   } else {
     // review day: 블렌딩 + 퀴즈만 (빠른 템포)
@@ -35,7 +37,7 @@ export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
   const [stepIdx, setStepIdx] = useState(0)
   const [showExit, setShowExit] = useState(false)
   const wrongWords = useRef(new Set())
-  const steps = useRef(buildSteps(dayData)).current
+  const steps = useRef(buildSteps(dayData, profile.progress)).current
   const step = steps[stepIdx]
 
   useEffect(() => {

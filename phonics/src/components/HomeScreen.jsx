@@ -60,7 +60,9 @@ export default function HomeScreen({ profile, dueCount, onLesson, onReview, onBa
         </span>
         <span className="action-sub">
           {dayData?.stage ? `${dayData.stage}단계 · ${stageNames[dayData.stage]}` : ''}
-          {dayData?.type === 'review'
+          {dayData?.title
+            ? ` — ${dayData.title}`
+            : dayData?.type === 'review'
             ? ' — 배운 단어를 다시 만나요'
             : dayData?.newLetters?.length
               ? ` — 새 글자: ${dayData.newLetters.map(l => letterInfo[l]?.display || l).join(', ')}`
