@@ -423,6 +423,9 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .cbubble { border: 0; text-align: left; font-size: 15px; line-height: 1.45; padding: 9px 13px; border-radius: 18px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap; }
 .cmsgrow:not(.mine) .cbubble { border-top-left-radius: 6px; }
 .cmsgrow.mine .cbubble { background: var(--accent); color: var(--on-accent); border-color: var(--accent); border-top-right-radius: 6px; }
+.clink { color: inherit; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; font-weight: 600; }
+.cmsgrow:not(.mine) .clink { color: var(--accent); }
+div.cbubble { cursor: pointer; }
 .cbubble[disabled] { cursor: default; opacity: 1; }
 .ctime { font-size: 11px; color: var(--muted); flex-shrink: 0; padding-bottom: 2px; }
 .cdel { display: flex; gap: 6px; }
@@ -6314,6 +6317,30 @@ async function sendChat() {
     document.getElementById('chatInput')?.focus();
   } catch (err) { c.sending = false; c.error = chatErrorText(err); chatRender(false); }
 }
+// 메시지 속 주소(http, https, www.)를 눌러 열 수 있는 링크로 바꿔요. 다른 글자는 그대로 글자로 보여요
+const CHAT_URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
+function chatLinkHref(raw) {
+  let u = raw.replace(/[.,;:!?)\]}'"…。、]+$/, '');
+  const tail = raw.slice(u.length);
+  const href = /^www\./i.test(u) ? 'https://' + u : u;
+  try { const x = new URL(href); if (x.protocol !== 'https:' && x.protocol !== 'http:') return null; return { text: u, href: x.href, tail }; } catch (e) { return null; }
+}
+function chatLinkify(body) {
+  const t = String(body || ''); let out = '', last = 0, n = 0;
+  for (const mm of t.matchAll(CHAT_URL_RE)) {
+    const L = chatLinkHref(mm[0]); if (!L) continue;
+    out += esc(t.slice(last, mm.index)) + `<a class="clink" href="${esc(L.href)}" target="_blank" rel="noopener noreferrer nofollow">${esc(L.text)}</a>` + esc(L.tail);
+    last = mm.index + mm[0].length; n++;
+  }
+  return n ? out + esc(t.slice(last)) : null;
+}
+// 말풍선: 주소가 있으면 링크를 품을 수 있게 div로, 없으면 지금처럼 버튼으로 그려요
+function chatBubble(m, label) {
+  const sel = m.can_delete ? `data-action="chatSel" data-id="${m.id}"` : '';
+  const lk = chatLinkify(m.body);
+  if (lk) return `<div class="cbubble" ${sel ? `${sel} role="button" tabindex="0"` : ''} ${label ? `aria-label="${esc(m.name)}: ${esc(m.body)}"` : ''}>${lk}</div>`;
+  return `<button class="cbubble" ${sel || 'disabled'} ${label ? `aria-label="${esc(m.name)}: ${esc(m.body)}"` : ''}>${esc(m.body)}</button>`;
+}
 async function deleteChat(id) {
   const c = S.chat; if (!c) return;
   const m = (c.list || []).find((x) => x.id === id);
@@ -6594,7 +6621,7 @@ function viewChat() {
                     return FILE_TEXT[fileExt(m.file_name)] ? `<button type="button" class="cfile" data-action="fileText" data-id="${m.id}">${inner}</button>`
                       : u ? `<a class="cfile" href="${esc(u.url)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="cfile wait">${inner}</span>`; })()
                 : '<span class="cphoto-ph expired">📎 기간이 지난 파일이에요</span>'}
-                ${m.body ? `<button class="cbubble" ${m.can_delete ? `data-action="chatSel" data-id="${m.id}"` : 'disabled'}>${esc(m.body)}</button>` : ''}
+                ${m.body ? chatBubble(m) : ''}
                 ${m.can_delete && !m.body ? `<button class="btn small ghost" data-action="chatSel" data-id="${m.id}" style="align-self:${m.mine ? 'flex-end' : 'flex-start'};min-height:28px" aria-label="파일 메시지 지우기">⋯</button>` : ''}
               </div>`
             : m.has_audio
@@ -6602,17 +6629,17 @@ function viewChat() {
                 ? `<div class="caudio" data-id="${m.id}" data-sec="${m.audio_sec || 0}"><button type="button" class="ca-play" data-action="audioPlay" data-id="${m.id}" aria-label="재생">${chatAudio.id === m.id && chatAudio.el && !chatAudio.el.paused ? '⏸' : '▶'}</button>
                     <div class="ca-info"><div class="ca-name">🎵 ${esc(m.audio_name || '음원')}</div><button type="button" class="ca-bar" data-action="audioSeek" data-id="${m.id}" aria-label="재생 위치 옮기기"><i></i></button><span class="ca-time num">${fmtMS(m.audio_sec)}</span></div></div>`
                 : '<span class="cphoto-ph expired">🎵 기간이 지난 음원이에요</span>'}
-                ${m.body ? `<button class="cbubble" ${m.can_delete ? `data-action="chatSel" data-id="${m.id}"` : 'disabled'}>${esc(m.body)}</button>` : ''}
+                ${m.body ? chatBubble(m) : ''}
                 ${m.can_delete && !m.body ? `<button class="btn small ghost" data-action="chatSel" data-id="${m.id}" style="align-self:${m.mine ? 'flex-end' : 'flex-start'};min-height:28px" aria-label="음원 메시지 지우기">⋯</button>` : ''}
               </div>`
             : m.has_image
             ? `<div class="cphoto-wrap">${m.image_path
                 ? `<button class="cphoto" data-action="photoOpen" data-id="${m.id}" aria-label="${esc(m.name)}님이 보낸 사진 크게 보기">${S.chatUrls[m.image_path] ? `<img src="${esc(S.chatUrls[m.image_path].url)}" alt="" loading="lazy">` : '<span class="cphoto-ph">사진 불러오는 중…</span>'}</button>`
                 : '<span class="cphoto-ph expired">🖼️ 기간이 지난 사진이에요</span>'}
-                ${m.body ? `<button class="cbubble" ${m.can_delete ? `data-action="chatSel" data-id="${m.id}"` : 'disabled'}>${esc(m.body)}</button>` : ''}
+                ${m.body ? chatBubble(m) : ''}
                 ${!m.image_path && !m.body && m.can_delete ? `<button class="btn small ghost" data-action="chatSel" data-id="${m.id}" style="align-self:flex-start;min-height:28px">⋯</button>` : ''}
               </div>`
-            : `<button class="cbubble" ${m.can_delete ? `data-action="chatSel" data-id="${m.id}"` : 'disabled'} aria-label="${esc(m.name)}: ${esc(m.body)}">${esc(m.body)}</button>`}
+            : chatBubble(m, true)}
           <span class="ctime">${hhmm(d.getTime())}</span>
         </div>
         ${sel ? `<div class="cdel"><button class="btn small danger solid" data-action="chatDel" data-id="${m.id}">삭제</button><button class="btn small" data-action="chatSel" data-id="${m.id}">취소</button></div>` : ''}
@@ -6886,6 +6913,7 @@ function viewSettings() {
 
 /* ---------------- 이벤트 ---------------- */
 document.addEventListener('click', async (e) => {
+  if (e.target.closest && e.target.closest('a.clink')) return; // 채팅 속 링크는 그대로 열어요 (말풍선 선택 안 함)
   const el = e.target.closest('[data-action]');
   if (!el || el.tagName === 'INPUT') return;
   const a = el.dataset.action;
