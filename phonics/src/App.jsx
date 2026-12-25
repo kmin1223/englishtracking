@@ -72,8 +72,15 @@ export default function App() {
     setScreen('home')
   }
 
-  // 버전 표시는 프로필·홈 화면에만 (수업 중엔 숨김)
-  const versionBadge = <div className="app-version">{__APP_VERSION__}</div>
+  // 프로필·홈 화면에만 보이는 것 (수업 중엔 숨김): 가족앱으로 돌아가기 버튼 + 버전
+  // 가족앱 주소 아래(/englishtracking/phonics/)에서 열렸을 때만 버튼 표시 → 한 칸 위(../)가 가족앱
+  const inFamilyApp = import.meta.env.BASE_URL !== '/'
+  const versionBadge = (
+    <>
+      {inFamilyApp && <a className="family-link" href={new URL('../', location.origin + import.meta.env.BASE_URL).href}>🏠 가족앱</a>}
+      <div className="app-version">{__APP_VERSION__}</div>
+    </>
+  )
 
   if (screen === 'profile-select') return <><ProfileScreen onSelect={selectProfile} />{versionBadge}</>
   if (!profile) return <div className="loading">로딩 중...</div>
