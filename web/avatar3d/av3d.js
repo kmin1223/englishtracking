@@ -29,6 +29,11 @@ const PARTS = {
   monster: { weapons: ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], tiers: [['Skeleton_Axe'], ['Skeleton_Axe'], ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], ['Skeleton_Axe', 'Skeleton_Shield_Large_A']], main: ['Skeleton_Axe'], idle: '2H_Melee_Idle', handR: 'Skeleton_Axe', handL: 'Skeleton_Shield_Large_A',
     scale: { Skeleton_Axe: 1.5, Skeleton_Shield_Large_A: 1.2 },
     cape: 'Skeleton_Warrior_Cloak', capeDefault: true, head: 'Skeleton_Warrior_Head', gear: 'Skeleton_Warrior_Helmet', dye: ['Skeleton_Warrior_Body', 'Skeleton_Warrior_LegLeft', 'Skeleton_Warrior_LegRight', 'Skeleton_Warrior_Helmet'] },
+  // 로봇 영웅: 기사와 같은 뼈대·움직임에 광선포·광선검·육각 방어막 (Blender로 만듦, blender/heroes_lp.blend의 H_mech)
+  mech: { weapons: ['Mech_Blaster', 'Mech_Saber', 'Mech_Shield'],
+    tiers: [['Mech_Blaster'], ['Mech_Blaster', 'Mech_Shield'], ['Mech_Saber', 'Mech_Shield'], ['Mech_Saber', 'Mech_Shield']], main: ['Mech_Blaster', 'Mech_Saber'], idle: '2H_Melee_Idle', handR: 'Mech_Blaster', handL: 'Mech_Shield', rRot: [0, Math.PI, 0],
+    scale: { Mech_Blaster: 1.7, Mech_Saber: 1.45, Mech_Shield: 1.35 },
+    cape: 'Mech_Cape', capeDefault: false, head: 'Mech_Head', gear: 'Mech_Helmet', dye: ['Mech_Body', 'Mech_ArmLeft', 'Mech_ArmRight', 'Mech_LegLeft', 'Mech_LegRight', 'Mech_Helmet'] },
   enemy_minion: { weapons: ['Skeleton_Blade'], tiers: [['Skeleton_Blade'], ['Skeleton_Blade'], ['Skeleton_Blade'], ['Skeleton_Blade']], main: [], cape: null, head: 'Skeleton_Minion_Head', gear: null, dye: [], idle: 'Idle_Combat' },
   enemy_rogue: { weapons: ['Skeleton_Crossbow'], tiers: [['Skeleton_Crossbow'], ['Skeleton_Crossbow'], ['Skeleton_Crossbow'], ['Skeleton_Crossbow']], main: [], cape: null, head: 'Skeleton_Rogue_Head', gear: null, dye: [], idle: 'Idle_Combat' },
   enemy_mage: { weapons: ['Skeleton_Staff'], tiers: [['Skeleton_Staff'], ['Skeleton_Staff'], ['Skeleton_Staff'], ['Skeleton_Staff']], main: [], cape: null, head: 'Skeleton_Mage_Hat', gear: null, dye: [], idle: 'Idle_Combat' },
@@ -39,9 +44,12 @@ const DYE = { dye_shadow: 0x6e6e7e, dye_flame: 0xff9a8a, dye_frost: 0x9cc4ff, dy
 const CAPE = { cape_crimson: 0xd24a4a, cape_royal: 0x3d7be0, cape_emerald: 0x2fb08a, cape_violet: 0x7f6be8, cape_shadow: 0x4a4a55, cape_gold: 0xffc23a };
 const HAT = { head_w_hat: 0x3a3a8c, head_w_starhat: 0x3d78e0 };
 
-function mat(o) { return Array.isArray(o.material) ? o.material : [o.material]; }
+function mat(o) { // 재질이 여러 개인 부품(몸통+빛나는 부분)은 묶음(Group)이라 안쪽 메시의 재질을 모음
+  if (!o.material) { const r = []; o.traverse((c) => { if (c.isMesh) r.push(...(Array.isArray(c.material) ? c.material : [c.material])); }); return r; }
+  return Array.isArray(o.material) ? o.material : [o.material];
+}
 function tint(o, c, e, ei) {
-  mat(o).forEach((m) => { m.color.setHex(c); if (e !== undefined) { m.emissive = new THREE.Color(e); m.emissiveIntensity = ei || 0.5; } });
+  mat(o).forEach((m) => { if (/^LP_Glow/.test(m.name)) return; /* 빛나는 부분(눈·광선)은 색을 바꾸지 않음 */ m.color.setHex(c); if (e !== undefined) { m.emissive = new THREE.Color(e); m.emissiveIntensity = ei || 0.5; } });
 }
 
 // 무기 모양 (상점 아이템). r = 오른손, l = 왼손. m = weapons.glb 모델, p = 직접 만든 모양, own = 캐릭터에 원래 있는 부품
@@ -62,6 +70,10 @@ const SHAPES = {
   wpn_m_staff: { r: { m: 'Skeleton_Staff', s: 1.4 } },
   wpn_m_greataxe: { r: { m: 'axe_2handed', s: 1.35 } },
   wpn_m_scythe: { r: { p: 'scythe', s: 1.3 } },
+  wpn_r_twin: { r: { p: 'blaster', s: 1.3 }, l: { p: 'blaster', s: 1.3 } },
+  wpn_r_hammer: { r: { p: 'hammer', s: 1.35 }, l: { own: 'Mech_Shield' } },
+  wpn_r_lance: { r: { p: 'lance', s: 1.3 }, l: { own: 'Mech_Shield' } },
+  wpn_r_cannon: { r: { p: 'cannon', s: 1.3 } },
 };
 // 직접 만든 무기: 손잡이가 원점, 위로 +Y, 앞으로 +Z. userData.metal 부품만 단계 색을 입힘
 const PROC = (() => {
@@ -122,6 +134,24 @@ const PROC = (() => {
       const f = part(new THREE.ConeGeometry(0.06, 0.3, 4), M(0xe24b4a), false, 0.07, 1.2); f.rotation.z = 2.6; g.add(f);
       return g;
     },
+    blaster() { // 손에 드는 작은 광선총
+      const g = new THREE.Group();
+      g.add(part(new THREE.BoxGeometry(0.12, 0.32, 0.14), M(0x3a4352), false, 0, 0.1));
+      g.add(part(new THREE.BoxGeometry(0.2, 0.22, 0.62), M(0xeef1f5, { mt: 0.3, r: 0.4 }), true, 0, 0.3, 0.16));
+      g.add(part(new THREE.BoxGeometry(0.06, 0.06, 0.5), M(0x16a3a0), false, 0, 0.42, 0.16));
+      const br = part(new THREE.CylinderGeometry(0.06, 0.06, 0.28, 8), M(0xb9c3ce, { mt: 0.5, r: 0.3 }), true, 0, 0.3, 0.58); br.rotation.x = Math.PI / 2; g.add(br);
+      const mz = part(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 8), M(0x5ff4ff, { e: 0x2adfff, ei: 1.4 }), false, 0, 0.3, 0.73); mz.rotation.x = Math.PI / 2; g.add(mz);
+      return g;
+    },
+    cannon() { // 어깨에 메는 큰 광선포 (손잡이는 아래, 포신은 위로)
+      const g = new THREE.Group();
+      g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8), M(0x3a4352), false, 0, 0.1));
+      g.add(part(new THREE.CylinderGeometry(0.22, 0.25, 1.1, 10), M(0xeef1f5, { mt: 0.35, r: 0.4 }), true, 0, 0.8));
+      [0.45, 0.8, 1.15].forEach((y) => g.add(part(new THREE.CylinderGeometry(0.26, 0.26, 0.07, 10), M(0x16a3a0), false, 0, y)));
+      g.add(part(new THREE.CylinderGeometry(0.17, 0.2, 0.12, 10), M(0x5ff4ff, { e: 0x2adfff, ei: 1.4 }), false, 0, 1.4));
+      g.add(part(new THREE.BoxGeometry(0.1, 0.3, 0.2), M(0xb9c3ce), true, 0, 0.75, 0.28));
+      return g;
+    },
     scythe() {
       const g = new THREE.Group();
       g.add(part(new THREE.CylinderGeometry(0.05, 0.06, 2.1, 8), M(0x4a3a30), false, 0, 0.45));
@@ -154,7 +184,17 @@ function headExtras(id, s) {
     });
   };
   switch (id) {
-    case 'head_k_crown': case 'head_m_crown': crown(0.02 * s); break;
+    case 'head_k_crown': case 'head_m_crown': case 'head_r_crown': crown(0.02 * s); break;
+    case 'head_r_antenna': { // 가운데 높은 안테나와 빛나는 공
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025 * s, 0.04 * s, 0.6 * s, 6), M(0xb9c3ce)); rod.position.y = 0.3 * s; g.add(rod);
+      const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09 * s, 1), M(0xff5a5a, 0xff2020, 1.3)); ball.position.y = 0.64 * s; g.add(ball);
+      [0.15, 0.32].forEach((y) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.07 * s, 0.015 * s, 6, 16), M(0x16a3a0)); r.rotation.x = Math.PI / 2; r.position.y = y * s; g.add(r); });
+      break;
+    }
+    case 'head_r_halo': { // 머리 위를 도는 빛 고리 두 개
+      [[0.3, 0.3, 0], [0.42, 0.24, 0.5]].forEach(([y, r, tilt]) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r * s, 0.03 * s, 8, 36), M(0x5ff4ff, 0x2adfff, 1.3)); t.rotation.x = Math.PI / 2 + tilt; t.position.y = y * s; g.add(t); });
+      break;
+    }
     case 'head_k_horns': horns(0.1 * s, 0.5 * s, 0.42 * s, ivory); break;
     case 'head_m_bighorns': horns(0.15 * s, 0.85 * s, 0.48 * s, ivory); break;
     case 'head_k_wings': [-1, 1].forEach((d) => {
@@ -483,7 +523,7 @@ async function build(look) {
 // ── 화려한 효과 ────────────────────────────────────────────────
 // 레벨 단계(tier 0~3)가 오를수록 더 화려하게: 0 마법진 / 1 +반짝이·오라 / 2 +두 겹 마법진 / 3 +빛기둥·금빛 반짝이
 // 배경이 투명한 캔버스라 더하기 섞기 대신 보통 섞기 + 부드러운 그림(알파)으로 빛나 보이게 함
-const CLASS_FX = { knight: 0x5ab4ff, wizard: 0xb07cff, archer: 0x5fe08a, monster: 0xff5a7a };
+const CLASS_FX = { knight: 0x5ab4ff, wizard: 0xb07cff, archer: 0x5fe08a, monster: 0xff5a7a, mech: 0x5ff4ff };
 const TEX = {};
 function canvasTex(key, size, draw) {
   if (TEX[key]) return TEX[key];

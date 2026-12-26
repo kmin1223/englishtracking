@@ -76,6 +76,10 @@ ITEMS = [
     ("wpn_m_staff", "weapon", "해골 마법 지팡이", "a bone wizard staff", 14, None, "monster"),
     ("wpn_m_greataxe", "weapon", "큰 양날 도끼", "a double-bladed axe", 18, None, "monster"),
     ("wpn_m_scythe", "weapon", "사신의 낫", "a reaper's scythe", 22, None, "monster"),
+    ("wpn_r_twin", "weapon", "쌍 광선총", "twin blasters", 10, None, "mech"),
+    ("wpn_r_hammer", "weapon", "강철 망치와 방어막", "a steel hammer", 14, None, "mech"),
+    ("wpn_r_lance", "weapon", "에너지 창과 방어막", "an energy lance", 18, None, "mech"),
+    ("wpn_r_cannon", "weapon", "큰 광선포", "a big laser cannon", 22, None, "mech"),
     # 캐릭터 전용 머리 장식
     ("head_k_horns", "head", "뿔 투구", "a horned helmet", 8, None, "knight"),
     ("head_k_wings", "head", "날개 투구", "a winged helmet", 12, None, "knight"),
@@ -89,6 +93,9 @@ ITEMS = [
     ("head_a_feather", "head", "깃털 장식", "a feather", 8, None, "archer"),
     ("head_a_leaves", "head", "나뭇잎 관", "a leaf crown", 10, None, "archer"),
     ("head_a_circlet", "head", "황금 머리띠", "a golden circlet", 15, None, "archer"),
+    ("head_r_antenna", "head", "빨간 안테나", "a red antenna", 8, None, "mech"),
+    ("head_r_halo", "head", "빛의 고리 두 개", "twin light rings", 12, None, "mech"),
+    ("head_r_crown", "head", "로봇 왕관", "a robot crown", 15, None, "mech"),
 ]
 UNLOCK_KO = {"lv20": "레벨 20 달성 보상", "lv50": "레벨 50 달성 보상", "h100": "누적 100시간 공부 보상", "month": "한 달 목표 달성 보상"}
 

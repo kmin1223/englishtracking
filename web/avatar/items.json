@@ -630,6 +630,46 @@
   "cls": "monster"
  },
  {
+  "id": "wpn_r_twin",
+  "slot": "weapon",
+  "ko": "쌍 광선총",
+  "en": "twin blasters",
+  "price": 10,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "mech"
+ },
+ {
+  "id": "wpn_r_hammer",
+  "slot": "weapon",
+  "ko": "강철 망치와 방어막",
+  "en": "a steel hammer",
+  "price": 14,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "mech"
+ },
+ {
+  "id": "wpn_r_lance",
+  "slot": "weapon",
+  "ko": "에너지 창과 방어막",
+  "en": "an energy lance",
+  "price": 18,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "mech"
+ },
+ {
+  "id": "wpn_r_cannon",
+  "slot": "weapon",
+  "ko": "큰 광선포",
+  "en": "a big laser cannon",
+  "price": 22,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "mech"
+ },
+ {
   "id": "head_k_horns",
   "slot": "head",
   "ko": "뿔 투구",
@@ -748,5 +788,35 @@
   "unlock": null,
   "unlockKo": null,
   "cls": "archer"
+ },
+ {
+  "id": "head_r_antenna",
+  "slot": "head",
+  "ko": "빨간 안테나",
+  "en": "a red antenna",
+  "price": 8,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "mech"
+ },
+ {
+  "id": "head_r_halo",
+  "slot": "head",
+  "ko": "빛의 고리 두 개",
+  "en": "twin light rings",
+  "price": 12,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "mech"
+ },
+ {
+  "id": "head_r_crown",
+  "slot": "head",
+  "ko": "로봇 왕관",
+  "en": "a robot crown",
+  "price": 15,
+  "unlock": null,
+  "unlockKo": null,
+  "cls": "mech"
  }
 ]

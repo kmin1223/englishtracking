@@ -614,6 +614,9 @@ div.cbubble { cursor: pointer; }
 .fx-proj.fire { width: 38px; height: 38px; margin: -19px; background: radial-gradient(#fff6c0, #ff9f27 45%, #e24b4a 70%, transparent 72%); box-shadow: 0 0 24px #ff7a00, -20px 0 20px rgba(255,120,0,.5); }
 @keyframes fxfly { to { left: 75%; top: 55%; } }
 .fx-burst { left: 75%; top: 55%; width: 20px; height: 20px; margin: -10px; border-radius: 50%; opacity: 0; animation: fxburst .45s .33s ease-out forwards; }
+.fx-beam { left: 27%; top: 50%; width: 48%; height: 10px; margin-top: -5px; border-radius: 5px; background: linear-gradient(90deg, rgba(95,244,255,.2), #bffaff 30%, #fff 50%, #bffaff 70%, rgba(95,244,255,.9)); box-shadow: 0 0 14px #5ff4ff, 0 0 28px rgba(95,244,255,.6); transform-origin: left center; transform: scaleX(0); animation: fxbeam .5s .1s ease-out forwards; }
+@keyframes fxbeam { 30% { transform: scaleX(1); opacity: 1; } 75% { transform: scaleX(1) scaleY(.6); opacity: 1; } 100% { transform: scaleX(1) scaleY(.1); opacity: 0; } }
+.fx-burst.laser { background: radial-gradient(#fff, rgba(95,244,255,.85) 50%, transparent 70%); animation-delay: .25s; }
 .fx-burst.blue { background: radial-gradient(#fff, rgba(111,180,255,.8) 50%, transparent 70%); }
 .fx-burst.fire { background: radial-gradient(#fff6c0, rgba(255,140,0,.9) 45%, rgba(226,75,74,.6) 65%, transparent 72%); }
 .fx-burst.fire.b2 { animation-delay: .45s; }
@@ -2405,6 +2408,7 @@ const AV_CLASSES = [
   { id: 'wizard', ko: '마법사', en: 'Wizard', desc: '지팡이와 수정 구슬로 마법을 쓰는 현자', weapons: ['나무 지팡이', '수정 지팡이와 마법서', '황금 지팡이와 펼친 마법서', '전설의 지팡이'] },
   { id: 'monster', ko: '몬스터', en: 'Monster', desc: '뿔과 도끼를 가진 힘센 괴수', weapons: ['돌도끼', '강철 도끼', '황금 도끼와 큰 방패', '전설의 도끼'] },
   { id: 'archer', ko: '궁수', en: 'Archer', desc: '두건을 쓰고 먼 곳을 노리는 사냥꾼', weapons: ['나무 석궁', '강철 큰 석궁', '황금 석궁과 단검', '전설의 석궁'] },
+  { id: 'mech', ko: '로봇 히어로', en: 'Robo Hero', desc: '강철 슈트를 입고 손에서 광선을 쏘는 영웅', weapons: ['구리 광선포', '강철 광선포와 방어막', '황금 광선검과 방어막', '전설의 광선검'] },
 ];
 const AV_SLOTS = [['head', '머리'], ['weapon', '무기'], ['glow', '무기 빛'], ['cape', '망토'], ['pet', '펫'], ['bg', '배경'], ['fx', '효과'], ['dye', '염색'], ['title', '칭호']];
 // 받침에 따라 을/를 고르기
@@ -2412,7 +2416,7 @@ const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1)
 const avClass = (id) => AV_CLASSES.find((c) => c.id === id) || AV_CLASSES[0];
 const avTier = (lv) => (lv >= 50 ? 3 : lv >= 30 ? 2 : lv >= 10 ? 1 : 0);
 const AV_METAL = ['#A0703C', '#D3D1C7', '#FAC775', '#FAC775'];
-const AV_BASE = { knight: ['#888780', '#B4B2A9', '#5F5E5A'], wizard: ['#3C3489', '#AFA9EC', '#26215C'], monster: ['#534AB7', '#7F77DD', '#3C3489'], archer: ['#27500A', '#3B6D11', '#173404'] };
+const AV_BASE = { knight: ['#888780', '#B4B2A9', '#5F5E5A'], wizard: ['#3C3489', '#AFA9EC', '#26215C'], monster: ['#534AB7', '#7F77DD', '#3C3489'], archer: ['#27500A', '#3B6D11', '#173404'], mech: ['#D3D1C7', '#F1EFE8', '#0F6E56'] };
 const AV_DYES = { dye_shadow: ['#444441', '#888780', '#2C2C2A'], dye_flame: ['#A32D2D', '#F09595', '#791F1F'], dye_frost: ['#185FA5', '#B5D4F4', '#0C447C'], dye_forest: ['#3B6D11', '#C0DD97', '#27500A'], dye_gold: ['#BA7517', '#FAC775', '#854F0B'] };
 const AV_CAPES = { cape_crimson: ['#A32D2D', '#791F1F'], cape_royal: ['#185FA5', '#0C447C'], cape_emerald: ['#0F6E56', '#085041'], cape_violet: ['#534AB7', '#3C3489'], cape_shadow: ['#2C2C2A', '#444441'], cape_gold: ['#EF9F27', '#BA7517'] };
 const AV_WEAPON = { weapon_flame: ['#E24B4A', '#EF9F27'], weapon_frost: ['#B5D4F4', '#85B7EB'], weapon_shadow: ['#3C3489', '#7F77DD'], weapon_star: ['#F1EFE8', '#FAC775'] };
@@ -2428,6 +2432,9 @@ const AV_HEAD = {
   head_m_flame: () => `<path d="M82 46 Q80 22 92 30 Q92 8 104 24 Q112 10 116 30 Q124 24 118 46 Z" fill="#E24B4A"/><path d="M88 44 Q88 30 96 34 Q98 20 106 32 Q112 26 112 44 Z" fill="#EF9F27"/><path d="M94 44 Q96 36 100 38 Q104 32 106 44 Z" fill="#FAC775"/>`,
   head_a_feather: () => `<path d="M112 38 Q130 14 144 4 Q136 26 116 42 Z" fill="#E24B4A"/><path d="M114 40 Q128 22 142 6" stroke="#791F1F" stroke-width="1.2" fill="none"/>`,
   head_a_leaves: () => `<g fill="#97C459"><ellipse cx="84" cy="44" rx="6" ry="3.5" transform="rotate(-40 84 44)"/><ellipse cx="92" cy="37" rx="6" ry="3.5" transform="rotate(-20 92 37)"/><ellipse cx="100" cy="34" rx="6" ry="3.5"/><ellipse cx="108" cy="37" rx="6" ry="3.5" transform="rotate(20 108 37)"/><ellipse cx="116" cy="44" rx="6" ry="3.5" transform="rotate(40 116 44)"/></g><g fill="#E24B4A"><circle cx="96" cy="35" r="1.6"/><circle cx="105" cy="35" r="1.6"/></g>`,
+  head_r_antenna: () => `<rect x="98.5" y="8" width="3" height="22" fill="#B4B2A9"/><circle cx="100" cy="8" r="5" fill="#E24B4A"/><circle cx="98.5" cy="6.5" r="1.6" fill="#F7C1C1"/>`,
+  head_r_crown: () => `<path d="M84 40 L87 24 L94 33 L100 18 L106 33 L113 24 L116 40 Z" fill="#FAC775"/><rect x="84" y="38" width="32" height="5" rx="1" fill="#EF9F27"/><circle cx="100" cy="30" r="2.6" fill="#5DCAA5"/>`,
+  head_r_halo: () => `<ellipse cx="100" cy="18" rx="22" ry="5" fill="none" stroke="#5DCAA5" stroke-width="3.5"/><ellipse cx="100" cy="11" rx="15" ry="3.5" fill="none" stroke="#9FE1CB" stroke-width="2"/>`,
   head_a_circlet: () => `<path d="M86 52 Q100 45 114 52" stroke="#FAC775" stroke-width="3" fill="none"/><path d="M100 45 L104 49 L100 53 L96 49 Z" fill="#5DCAA5" stroke="#FAC775" stroke-width="1"/>`,
 };
 const AV_LEVEL_SEC = (lv) => Math.ceil(0.4 * (lv - 1) * (lv - 1) * 3600);
@@ -2498,6 +2505,24 @@ function avBody(cls, [a1, a2, a3], M, tier, glow) {
 <path d="M84 53 L98 58 M116 53 L102 58" stroke="#26215C" stroke-width="3" stroke-linecap="round"/>
 <path d="M86 58 L97 61 L95 65 L87 63 Z" fill="#FAC775"/><path d="M114 58 L103 61 L105 65 L113 63 Z" fill="#FAC775"/>
 <path d="M88 72 Q100 78 112 72" stroke="#26215C" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M92 73 L94 80 L96 74 Z M108 73 L106 80 L104 74 Z" fill="#F1EFE8"/>`;
+  if (cls === 'mech') return `
+<path d="M85 140 L97 140 L96 200 L84 200 Z" fill="#2C2C2A"/><path d="M103 140 L115 140 L116 200 L104 200 Z" fill="#2C2C2A"/>
+<rect x="82" y="168" width="16" height="10" rx="3" fill="${a3}"/><rect x="102" y="168" width="16" height="10" rx="3" fill="${a3}"/>
+<path d="M79 194 L99 194 L99 214 L74 214 Z" fill="${a2}"/><path d="M101 194 L121 194 L126 214 L101 214 Z" fill="${a2}"/>
+<path d="M74 84 Q100 78 126 84 L121 142 L79 142 Z" fill="${a1}"/><path d="M84 90 L116 90 L113 118 L87 118 Z" fill="${a2}"/>
+<path d="M88 98 L100 106 L112 98" stroke="#5DCAA5" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="79" y="128" width="42" height="7" rx="2" fill="${a3}"/>
+<path d="M74 86 L64 92 L58 132 L68 134 L76 102 Z" fill="${a1}"/><path d="M126 86 L136 92 L150 110 L142 118 L126 102 Z" fill="${a1}"/>
+<path d="M58 96 Q60 80 80 82 L80 96 Q68 92 58 96 Z" fill="${a3}"/><path d="M142 96 Q140 80 120 82 L120 96 Q132 92 142 96 Z" fill="${a3}"/>
+<path d="M50 118 L72 118 L66 150 L44 150 L40 134 Z" fill="#9FE1CB" opacity=".75" stroke="${a3}" stroke-width="2.5"/>
+<circle cx="63" cy="136" r="6" fill="#444441"/>
+<g transform="translate(146 114) rotate(28)">${legend}${tier >= 2 ? `<rect x="-3.5" y="-96" width="7" height="84" rx="3.5" fill="#9FE1CB"/><rect x="-1.5" y="-94" width="3" height="80" rx="1.5" fill="#fff"/><rect x="-11" y="-14" width="22" height="5" rx="2" fill="${M}"/><rect x="-4" y="-9" width="8" height="18" rx="2" fill="#444441"/>` : `<rect x="-8" y="-46" width="16" height="36" rx="3" fill="${M}"/><rect x="-5" y="-62" width="10" height="18" rx="2" fill="#B4B2A9"/><rect x="-6" y="-66" width="12" height="5" rx="2" fill="#5DCAA5"/><rect x="-4" y="-10" width="8" height="16" rx="2" fill="#444441"/>`}</g>
+<circle cx="146" cy="114" r="6" fill="#444441"/>
+<path d="M78 70 Q76 30 100 28 Q124 30 122 70 L118 88 L82 88 Z" fill="${a2}"/>
+<path d="M84 52 L116 52 L116 76 Q100 82 84 76 Z" fill="#2C2C2A"/>
+<ellipse cx="92" cy="63" rx="5" ry="3.6" fill="#9FE1CB"/><ellipse cx="108" cy="63" rx="5" ry="3.6" fill="#9FE1CB"/>
+<rect x="88" y="36" width="24" height="5" rx="2" fill="${a3}"/>
+<circle cx="78" cy="64" r="6" fill="${a3}"/><circle cx="122" cy="64" r="6" fill="${a3}"/><circle cx="78" cy="64" r="2.5" fill="#9FE1CB"/><circle cx="122" cy="64" r="2.5" fill="#9FE1CB"/>`;
   if (cls === 'archer') return `
 <path d="M76 86 L124 86 L134 198 L66 198 Z" fill="${a3}"/>
 <g transform="rotate(-18 120 90)"><rect x="116" y="60" width="11" height="48" rx="3" fill="#633806"/><path d="M118 60 L117 47 L121 56 Z M122 60 L122 45 L125 56 Z" fill="#E24B4A"/></g>
@@ -3147,6 +3172,7 @@ const SKILLS = {
   knight: [[1, '베기', 'Slash', '1H_Melee_Attack_Slice_Diagonal', 0.35, 'slash', '⚔️'], [10, '내려찍기', 'Power Chop', '2H_Melee_Attack_Chop', 0.55, 'chop', '💥'], [20, '회오리 베기', 'Whirlwind', '2H_Melee_Attack_Spin', 0.5, 'spin', '🌀'], [25, '성검 심판', 'Holy Judgment', 'Spellcast_Raise', 0.6, 'pillar', '✨']],
   wizard: [[1, '마법 화살', 'Magic Missile', 'Spellcast_Shoot', 0.4, 'orb', '🔮'], [10, '화염구', 'Fireball', 'Spellcast_Shoot', 0.45, 'fireball', '🔥'], [20, '얼음 폭풍', 'Frost Storm', 'Spellcast_Long', 0.8, 'ice', '❄️'], [25, '천둥 번개', 'Thunderbolt', 'Spellcast_Raise', 0.6, 'bolt', '⚡']],
   archer: [[1, '속사', 'Quick Shot', '2H_Ranged_Shoot', 0.3, 'arrow', '🏹'], [10, '삼연발', 'Triple Shot', '2H_Ranged_Shooting', 0.4, 'arrows', '🎯'], [20, '단검 투척', 'Dagger Throw', 'Throw', 0.45, 'daggers', '🗡️'], [25, '별빛 화살비', 'Star Rain', '2H_Ranged_Aiming', 0.5, 'rain', '🌠']],
+  mech: [[1, '광선 발사', 'Laser Shot', 'Spellcast_Shoot', 0.4, 'laser', '🔫'], [10, '광선검 베기', 'Saber Slash', '1H_Melee_Attack_Slice_Diagonal', 0.35, 'slash', '⚔️'], [20, '회전 광선검', 'Spin Saber', '2H_Melee_Attack_Spin', 0.5, 'spin', '🌀'], [25, '하늘 레이저', 'Sky Laser', 'Spellcast_Raise', 0.6, 'bolt', '⚡']],
   monster: [[1, '뼈 도끼', 'Bone Chop', '1H_Melee_Attack_Chop', 0.45, 'slash', '🪓'], [10, '도약 찍기', 'Jump Chop', '1H_Melee_Attack_Jump_Chop', 0.7, 'chop', '💥'], [20, '죽음의 회전', 'Death Spin', '2H_Melee_Attack_Spinning', 0.5, 'spin', '🌀'], [25, '해골 소환', 'Raise the Dead', 'Spellcast_Summon', 0.8, 'summon', '💀']],
 };
 const skillList = (a) => (SKILLS[(a && a.cls) || 'knight'] || SKILLS.knight).map(([lv, ko, en, anim, t, fx, icon], k) => ({ k, lv, ko, en, anim, t, fx, icon, on: ((a && a.level) || 1) >= lv }));
@@ -3322,7 +3348,7 @@ function gmHitDom(g) {
   const side = st.querySelector('.gm-side.enemy'); if (side && !side.querySelector('.gm-dmg')) side.insertAdjacentHTML('beforeend', sk.k >= 2 ? '<span class="gm-dmg crit">-1<small lang="en">CRITICAL!</small></span>' : '<span class="gm-dmg">-1</span>');
 }
 // ── 전투 파티클: 화면을 다시 그려도 끊기지 않게 body에 붙인 캔버스 한 장 (무대 위치를 따라감) ──
-const GM_FXCOL = { slash: '#9fd0ff', chop: '#ffd76a', spin: '#9fd0ff', pillar: '#ffe9a8', orb: '#6fb4ff', fireball: '#ff9f27', ice: '#bfe6ff', bolt: '#fff6a0', arrow: '#ffffff', arrows: '#ffffff', daggers: '#d8e2ea', rain: '#ffd76a', summon: '#7fe07a' };
+const GM_FXCOL = { laser: '#5ff4ff', slash: '#9fd0ff', chop: '#ffd76a', spin: '#9fd0ff', pillar: '#ffe9a8', orb: '#6fb4ff', fireball: '#ff9f27', ice: '#bfe6ff', bolt: '#fff6a0', arrow: '#ffffff', arrows: '#ffffff', daggers: '#d8e2ea', rain: '#ffd76a', summon: '#7fe07a' };
 const GM_RM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const gmP = { cv: null, list: [], raf: 0, last: 0, amb: 0 };
 function gmFxLoop(now) {
@@ -3884,6 +3910,7 @@ function gmFx(sk, n) {
     spin: `<span class="fx-spin"></span><span class="fx-spin s2"></span>`,
     pillar: `<span class="fx-pillar"></span><span class="fx-ring gold"></span><span class="fx-flash gold"></span>`,
     orb: `<span class="fx-proj orb"></span><span class="fx-burst blue"></span>`,
+    laser: `<span class="fx-beam"></span><span class="fx-burst laser"></span>`,
     fireball: `<span class="fx-proj fire"></span><span class="fx-burst fire"></span><span class="fx-burst fire b2"></span>`,
     ice: rep2(6, (i) => `<span class="fx-shard" style="--i:${i}"></span>`) + `<span class="fx-burst ice"></span>`,
     bolt: `<svg class="fx-bolt" viewBox="0 0 40 100"><path d="M24 0 L10 44 L22 44 L8 100 L34 36 L21 36 L32 0 Z" /></svg><span class="fx-flash"></span>`,
