@@ -958,8 +958,8 @@ a.sch-file:active { opacity: .7; }
 .qt-fold { margin-top: 10px; }
 .qt-fold > summary { cursor: pointer; font-weight: 700; color: var(--muted); padding: 6px 0; }
 .pr-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.pr-row { display: flex; align-items: center; gap: 6px; }
-.pr-row.done > div > span { text-decoration: line-through; opacity: .7; }
+.pr-list > li.pr-row { display: flex; align-items: center; gap: 8px; } /* 예배 순서 li의 격자 배치가 안쪽 목록에 번지지 않게 */
+.pr-row .cdot { flex: none; }
 .pr-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .qt-big .qt-rd { font-size: 15px; }
 .qt-big .qt-vlist .qt-v, .qt-big .pr-row { font-size: 19px; }
@@ -1182,7 +1182,6 @@ class LocalStore {
   async worshipSet(gid, w) { if (!w) { LS.del('worship'); return null; } LS.set('worship', w); return w; }
   async prayerList() { const cut = Date.now() - 14 * 86400000; return LS.get('prayers', []).filter((x) => !x.answered_at || Date.parse(x.answered_at) > cut); }
   async prayerAdd(gid, person, body) { const l = LS.get('prayers', []); l.push({ id: Date.now(), person: person || null, body: String(body).trim().slice(0, 200), answered_at: null, created_at: new Date().toISOString() }); LS.set('prayers', l.slice(-60)); return this.prayerList(); }
-  async prayerAnswer(id, on) { LS.set('prayers', LS.get('prayers', []).map((x) => (x.id === id ? { ...x, answered_at: on ? new Date().toISOString() : null } : x))); return this.prayerList(); }
   async prayerDelete(id) { LS.set('prayers', LS.get('prayers', []).filter((x) => x.id !== id)); return this.prayerList(); }
   async qtNoteSet(gid, day, body) { const m = LS.get('qtn', {}); m[day] = { day, body: String(body || '').trim().slice(0, 1000), at: new Date().toISOString(), by: '나' }; const ks = Object.keys(m).sort().reverse(); ks.slice(60).forEach((k) => delete m[k]); LS.set('qtn', m); return m[day]; }
   async calSeriesCreate(gid, ev, starts, durSec) { const sid = uuid(); starts.forEach((st) => localCal('save', { ...ev, id: null, start: st, end: durSec == null ? null : new Date(new Date(st).getTime() + durSec * 1000).toISOString(), series: sid })); return { series: sid, count: starts.length }; }
@@ -1316,7 +1315,6 @@ class SupaStore {
   async worshipSet(gid, w) { const { data, error } = await this.db.rpc('worship_set', { p_group: gid, p_weekday: w ? w.weekday : null, p_time: w ? w.time : null, p_alert: w ? w.alert : null }); if (error) throw error; return data; }
   async prayerList(gid) { const { data, error } = await this.db.rpc('prayer_list', { p_group: gid }); if (error) throw error; return data || []; }
   async prayerAdd(gid, person, body) { const { data, error } = await this.db.rpc('prayer_add', { p_group: gid, p_person: person || null, p_body: body }); if (error) throw error; return data || []; }
-  async prayerAnswer(id, on) { const { data, error } = await this.db.rpc('prayer_answer', { p_id: id, p_on: !!on }); if (error) throw error; return data || []; }
   async prayerDelete(id) { const { data, error } = await this.db.rpc('prayer_delete', { p_id: id }); if (error) throw error; return data || []; }
   async qtNoteSet(gid, day, body) { const { data, error } = await this.db.rpc('qt_note_set', { p_group: gid, p_day: day, p_body: body }); if (error) throw error; return data; }
   async calKeyMake(gid) { const { data, error } = await this.db.rpc('cal_key_make', { p_group: gid }); if (error) throw error; return data; }
@@ -4779,7 +4777,7 @@ async function loadWorship() {
   } catch (e) { if (S.worship && S.worship.gid === gid) S.worship.err = true; }
   if (S.screen === 'app' && !typing() && (S.tab === 'home' || S.qt)) render();
 }
-const prayErrText = (e) => { const m = String((e && (e.message || e.details)) || ''); if (/too_many/.test(m)) return '기도 제목이 너무 많아요. 응답된 것을 표시해 주세요.'; if (/too_long/.test(m)) return '기도 제목은 200자까지 쓸 수 있어요.'; if (/prayer_|worship_|does not exist|PGRST20/.test(m + (e && e.code))) return '서버 준비가 아직 안 됐어요. 잠시 뒤에 다시 해 주세요.'; return '저장하지 못했어요. 잠시 뒤에 다시 해 주세요.'; };
+const prayErrText = (e) => { const m = String((e && (e.message || e.details)) || ''); if (/too_many/.test(m)) return '기도 제목이 너무 많아요. 지난 기도 제목은 X로 지워 주세요.'; if (/too_long/.test(m)) return '기도 제목은 200자까지 쓸 수 있어요.'; if (/prayer_|worship_|does not exist|PGRST20/.test(m + (e && e.code))) return '서버 준비가 아직 안 됐어요. 잠시 뒤에 다시 해 주세요.'; return '저장하지 못했어요. 잠시 뒤에 다시 해 주세요.'; };
 async function prayerDo(fn) {
   const gid = calGid(); if (!gid || !S.store || !S.store.prayerList) return false;
   try { const list = await fn(gid); if (calGid() === gid) { S.prayers = { gid, list: list || [] }; const c = LS.get('ws_' + gid, {}) || {}; LS.set('ws_' + gid, { ...c, p: list || [] }); } return true; }
@@ -5108,17 +5106,16 @@ function viewPrayers() {
   const Q = S.qt; const P = S.prayers && S.prayers.gid === calGid() ? S.prayers.list : null;
   const mem = qtMembers();
   const list = P || [];
-  const open = list.filter((x) => !x.answered_at), done = list.filter((x) => x.answered_at);
-  const row = (x) => `<li class="pr-row${x.answered_at ? ' done' : ''}">
+  const open = list.filter((x) => !x.answered_at); // 예전에 '응답됐어요'로 표시해 둔 것은 보이지 않음
+  const row = (x) => `<li class="pr-row">
       <i class="cdot" style="background:${qtPersonColor(x.person)}"></i>
       <div style="min-width:0;flex:1"><b>${esc(qtPersonName(x.person))}</b> <span>${esc(x.body)}</span>
-        <div class="eyebrow" style="font-size:12px">${(() => { const d = new Date(x.created_at); return `${d.getMonth() + 1}/${d.getDate()}에 적음`; })()}${x.answered_at ? ' · 🙌 응답됐어요' : ''}</div></div>
-      <button type="button" class="btn small ${x.answered_at ? '' : 'ghost'}" data-action="prAnswer" data-id="${x.id}" data-on="${x.answered_at ? 0 : 1}" aria-pressed="${!!x.answered_at}">${x.answered_at ? '되돌리기' : '응답됐어요'}</button>
+        <div class="eyebrow" style="font-size:12px">${(() => { const d = new Date(x.created_at); return `${d.getMonth() + 1}/${d.getDate()}에 적음`; })()}</div></div>
       <button type="button" class="iconbtn" data-action="prDel" data-id="${x.id}" aria-label="기도 제목 지우기">${ICON.close}</button>
     </li>`;
   return `<div class="pr-box">
     <div class="qt-h" style="margin-top:8px;font-size:16px">우리 가족 기도 제목</div>
-    ${P === null ? '<div class="eyebrow">불러오는 중…</div>' : list.length ? `<ul class="pr-list">${open.map(row).join('')}${done.map(row).join('')}</ul>` : '<div class="eyebrow">아직 적은 기도 제목이 없어요.</div>'}
+    ${P === null ? '<div class="eyebrow">불러오는 중…</div>' : open.length ? `<ul class="pr-list">${open.map(row).join('')}</ul>` : '<div class="eyebrow">아직 적은 기도 제목이 없어요.</div>'}
     <form id="prForm" class="pr-form" novalidate>
       ${mem.length > 1 ? `<div class="chips" aria-label="누구의 기도 제목">${mem.map((m) => `<button type="button" class="chip" data-action="prPerson" data-id="${m.id}" aria-pressed="${Q.prPerson === m.id}"><i class="cdot" style="background:${calMemberColor(m.id, mem)}"></i>${esc(calGiven(m.name) || m.name)}</button>`).join('')}<button type="button" class="chip" data-action="prPerson" data-id="" aria-pressed="${!Q.prPerson}">가족 모두</button></div>` : ''}
       <div class="row" style="gap:6px"><input class="input" id="prInput" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${Q.prPerson ? `${esc(qtPersonName(Q.prPerson))}의 기도 제목` : '기도 제목을 적어요'}" value="${esc(Q.prDraft || '')}" aria-label="기도 제목">
@@ -7478,7 +7475,6 @@ document.addEventListener('click', async (e) => {
       render(); break;
     }
     case 'prPerson': if (S.qt) { qtReadNote(); S.qt.prPerson = el.dataset.id || null; render(); setTimeout(() => document.getElementById('prInput')?.focus(), 30); } break;
-    case 'prAnswer': { qtReadNote(); const id = +el.dataset.id, on = el.dataset.on === '1'; if (await prayerDo((gid) => S.store.prayerAnswer(id, on)) && on) toast('🙌 응답됐어요!'); break; }
     case 'prDel': { qtReadNote(); const id = +el.dataset.id; if (!confirm('이 기도 제목을 지울까요?')) break; await prayerDo((gid) => S.store.prayerDelete(id)); break; }
     case 'qtNoteSave': qtNoteSave(); break;
     case 'calSearchOpen': S.calSearch = { q: '', res: null }; render(); setTimeout(() => { const i = document.getElementById('calSearchInput'); if (i) i.focus(); }, 30); break;
