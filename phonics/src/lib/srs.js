@@ -1,7 +1,17 @@
 const MIN_EASE = 1.3
 const INITIAL_EASE = 2.5
 
-export function sm2(quality, card) {
+/** 카드 갱신. t = 갱신한 때(ms): 기기끼리 합칠 때 단어마다 나중 것을 고름 */
+export function sm2(quality, card) { return { ...nextCard(quality, card), t: Date.now() } }
+
+/** 풀이 결과 반영. 아직 볼 때가 아닌 단어를 맞힌 것은 일정 그대로 (하루에 여러 번 맞혀도 간격이 부풀지 않게) */
+export function answerCard(card, correct) {
+  if (!card) return { ...sm2(correct ? 2 : 0, {}), firstLearned: todayStr() }
+  if (correct && !isDue(card)) return card
+  return { ...card, ...sm2(correct ? 2 : 0, card) }
+}
+
+function nextCard(quality, card) {
   const { repetitions = 0, interval = 0, easeFactor = INITIAL_EASE } = card
   if (quality === 0) {
     return { repetitions: 0, interval: 1, easeFactor: Math.max(MIN_EASE, easeFactor - 0.2), nextReview: todayStr() }

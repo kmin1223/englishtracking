@@ -27,6 +27,14 @@ export function playWord(text) {
   })
 }
 
+// 문장: /sounds/sentences/{id}.mp3
+export function playSentence(id, text) {
+  return playFile(`${BASE}sounds/sentences/${id}.mp3`).then(ok => {
+    if (ok === false) return speak(text)
+  })
+}
+export function preloadSentences(ids) { ids.forEach(id => getAudio(`${BASE}sounds/sentences/${id}.mp3`)) }
+
 // 지금 나오고 있는 소리 (한 번에 하나만 — 🔊를 여러 번 눌러도 겹치지 않게)
 let current = null
 

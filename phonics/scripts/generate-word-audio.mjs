@@ -39,5 +39,20 @@ for (const word of wordList) {
   done++
   if (done % 25 === 0) console.log(`${done}/${wordList.size}`)
 }
+// 문장 읽기 (src/data/sentences.js) → public/sounds/sentences/{id}.mp3
+const { sentences } = await import('../src/data/sentences.js')
+const S_DIR = join(__dirname, '..', 'public', 'sounds', 'sentences')
+mkdirSync(S_DIR, { recursive: true })
+for (const [id, s] of Object.entries(sentences)) {
+  const file = join(S_DIR, `${id}.mp3`)
+  if (existsSync(file)) continue
+  const { audioStream } = await tts.toStream(s.text.replace(/"/g, ''), { rate: RATE })
+  await new Promise((resolve, reject) => {
+    const ws = createWriteStream(file)
+    audioStream.pipe(ws)
+    ws.on('finish', resolve)
+    ws.on('error', reject)
+  })
+}
 console.log(`완료: ${done}개 → ${OUT_DIR}`)
 process.exit(0)

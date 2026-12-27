@@ -7,7 +7,8 @@ import SessionComplete from './components/SessionComplete'
 import AutoTimerBar from './components/AutoTimerBar'
 import { refreshProfile, markStudyDone, updateProfile, getProfile, onDataChange } from './lib/storage'
 import { days } from './data/curriculum'
-import { getReviewSet, isFinished } from './lib/review'
+import { getReviewSet, getDueWords, isFinished } from './lib/review'
+import { getResume, clearResume } from './lib/resume'
 import { onSyncState } from './lib/sync'
 import { refreshFamilyAvatar, clearFamilyAvatar } from './lib/familyAvatar'
 import './App.css'
@@ -61,15 +62,15 @@ function Screens() {
 
   function handleLessonComplete(result) {
     let updated = markStudyDone(result.profile)
-    const day = updated.currentDay || 1
+    const day = result.day
     if (day < days.length) {
-      updated = { ...updated, currentDay: day + 1 }
+      updated = { ...updated, currentDay: Math.max(updated.currentDay || 1, day + 1) }
     } else {
       updated = { ...updated, finished: true }   // 마지막 날 완료 → 이후엔 매일 복습 모드
     }
     updateProfile(updated)
     setProfile(updated)
-    setSessionResult({ count: result.count, type: 'lesson' })
+    setSessionResult({ type: 'lesson' })
     setScreen('complete')
   }
 
@@ -82,8 +83,10 @@ function Screens() {
   }
 
   // 들어갈 때 한 번만 골라 둠 (화면이 다시 그려져도 같은 단어 세트 유지)
+  const [reviewKey, setReviewKey] = useState(0)   // 이어서 또 복습할 때 새로 시작
   function startReview() {
     setReviewSet(getReviewSet(profile))
+    setReviewKey(k => k + 1)
     setScreen('review')
   }
 
@@ -112,6 +115,9 @@ function Screens() {
         <HomeScreen
           profile={profile}
           reviewCount={getReviewSet(profile).wordIds.length}
+          dueCount={getDueWords(profile).length}
+          resume={getResume(profile)}
+          onRestart={() => { clearResume(profile.id); setScreen('lesson') }}
           onLesson={() => isFinished(profile) ? startReview() : setScreen('lesson')}
           onReview={startReview}
           onBack={() => setScreen('profile-select')}
@@ -128,11 +134,11 @@ function Screens() {
 
   if (screen === 'review') {
     if (!reviewSet || reviewSet.wordIds.length === 0) { setScreen('home'); return null }
-    return <ReviewScreen wordIds={reviewSet.wordIds} practiceIds={reviewSet.practiceIds} profile={profile} onComplete={handleReviewComplete} onBack={backToHome} />
+    return <ReviewScreen key={reviewKey} wordIds={reviewSet.wordIds} profile={profile} onComplete={handleReviewComplete} onBack={backToHome} />
   }
 
   if (screen === 'complete') {
-    return <SessionComplete result={sessionResult} onHome={() => { setSessionResult(null); backToHome() }} />
+    return <SessionComplete result={sessionResult} dueCount={getDueWords(profile).length} onReview={() => { setSessionResult(null); startReview() }} onHome={() => { setSessionResult(null); backToHome() }} />
   }
 
   return null

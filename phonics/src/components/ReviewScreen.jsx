@@ -1,87 +1,26 @@
-import { useState, useRef, useEffect } from 'react'
-import { BlendStep, WordQuiz } from './Exercises'
-import { sm2 } from '../lib/srs'
-import { updateProfile } from '../lib/storage'
-import { stopAudio } from '../lib/audio'
+import { useRef } from 'react'
+import StepRunner from './StepRunner'
+import { answerCard } from '../lib/srs'
+import { getProfile, updateProfile } from '../lib/storage'
+import { buildReviewSteps } from '../lib/steps'
 
-// SRS 복습: 단어마다 블렌딩 → 퀴즈
-// practiceIds: 기한 전 연습 단어 — 맞히면 일정 그대로 두고, 틀렸을 때만 다시 복습 대상으로
-export default function ReviewScreen({ wordIds, practiceIds = [], profile, onComplete, onBack }) {
-  useEffect(() => () => stopAudio(), [])   // 화면을 떠나면 나오던 소리 멈춤
-  const [idx, setIdx] = useState(0)
-  const [phase, setPhase] = useState('blend') // 'blend' | 'quiz'
-  const [showExit, setShowExit] = useState(false)
-  const accRef = useRef(profile.progress)
-  const wrongWords = useRef(new Set())
+// SRS 복습: 소리를 먼저 들려주지 않고 바로 읽기. 하나 풀 때마다 저장
+// practiceIds: 기한 전 연습 단어 — answerCard가 맞히면 일정 그대로, 틀리면 다시 복습 대상으로
+export default function ReviewScreen({ wordIds, profile, onComplete, onBack }) {
+  const steps = useRef(null)
+  if (!steps.current) steps.current = buildReviewSteps(wordIds, profile)
 
-  const wordId = wordIds[idx]
-
-  function handleBlendDone() {
-    setPhase('quiz')
-  }
-
-  function handleQuizDone(isCorrect) {
-    const existing = accRef.current[wordId] || {}
-    const quality = wrongWords.current.has(wordId) || !isCorrect ? 0 : 2
-    if (!(quality > 0 && practiceIds.includes(wordId))) {
-      accRef.current = {
-        ...accRef.current,
-        [wordId]: { ...existing, ...sm2(quality, existing) },
-      }
-    }
-
-    if (idx + 1 < wordIds.length) {
-      setIdx(i => i + 1)
-      setPhase('blend')
-    } else {
-      const newProfile = { ...profile, progress: accRef.current }
-      updateProfile(newProfile)
-      onComplete({ profile: newProfile, count: wordIds.length })
-    }
-  }
-
-  function confirmExit() {
-    stopAudio()
-    window.speechSynthesis?.cancel()
-    updateProfile({ ...profile, progress: accRef.current })
-    onBack()
+  function onAnswer(step, correct) {
+    if (step.kind !== 'wordQuiz') return
+    const base = getProfile(profile.id) || profile
+    updateProfile({ ...base, progress: { ...base.progress, [step.word]: answerCard(base.progress[step.word], correct) } })
   }
 
   return (
-    <div className="screen lesson-screen">
-      {showExit && (
-        <div className="exit-overlay">
-          <div className="exit-dialog">
-            <div className="exit-dialog-title">그만할까요?</div>
-            <div className="exit-dialog-body">지금까지 복습한 건 저장돼요.</div>
-            <div className="exit-dialog-btns">
-              <button className="btn-secondary" onClick={() => setShowExit(false)}>계속 하기</button>
-              <button className="btn-primary" onClick={confirmExit}>그만하기</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="session-header">
-        <button className="back-btn" onClick={() => idx > 0 ? setShowExit(true) : onBack()}>◀</button>
-        <div className="progress-bar">
-          <div className="progress-fill" style={{ width: `${(idx / wordIds.length) * 100}%` }} />
-        </div>
-        <div className="step-count">{idx + 1}/{wordIds.length}</div>
-      </div>
-
-      {phase === 'blend' && (
-        <BlendStep review key={`b-${idx}`} wordId={wordId} onDone={handleBlendDone} />
-      )}
-      {phase === 'quiz' && (
-        <WordQuiz
-          key={`q-${idx}`}
-          wordId={wordId}
-          candidates={wordIds}
-          onDone={handleQuizDone}
-          onWrong={() => wrongWords.current.add(wordId)}
-        />
-      )}
-    </div>
+    <StepRunner
+      initialSteps={steps.current} profile={profile} letterPool={[]} wordPool={Object.keys(profile.progress || {})}
+      exitText="지금까지 복습한 건 저장돼요."
+      onAnswer={onAnswer} onFinish={() => onComplete({ profile: getProfile(profile.id) || profile, count: wordIds.length })} onBack={onBack}
+    />
   )
 }

@@ -413,3 +413,32 @@ button { font-family: inherit; cursor: pointer; }
 }
 .exit-dialog small { font-size: 13px; opacity: 0.85; }
 .auto-btns button { white-space: nowrap; font-size: 16px; padding: 13px 8px; }
+
+/* 글자가 많은 단어(trumpet 등)도 폰 화면 안에 들어오게 */
+.blend-tiles { max-width: 100%; justify-content: center; }
+.blend-tiles.many { gap: 6px; }
+.blend-tiles.many .blend-tile { font-size: min(52px, calc((100vw - 110px) / var(--n) * 0.68)); min-width: 0; width: min(76px, calc((100vw - 110px) / var(--n) - 6px)); height: 84px; padding: 0; border-width: 3px; }
+.blend-tiles.many .blend-tile.long { font-size: min(36px, calc((100vw - 110px) / var(--n) * 0.55)); }
+.blend-tiles.many .blend-tile.silent { height: 68px; }
+.blend-tile.tap { font-family: inherit; cursor: pointer; }
+.blend-tile.tap:active { background: #FFF3E0; border-color: var(--primary); }
+.feedback { min-height: 26px; }
+
+/* 문장 읽기 */
+.sentence { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 2px; }
+.sentence button { font: inherit; font-size: 36px; font-weight: bold; color: var(--text); background: none; border: none; border-radius: 12px; padding: 4px 7px; }
+.sentence button:active { background: #FFF3E0; }
+.sentence-next { display: flex; gap: 12px; }
+.sentence-next button:disabled { opacity: 0.45; }
+.sentence-next button { font-size: 18px; padding: 14px 20px; }
+
+/* 이어 하기 · 밀린 복습 */
+.restart-link { align-self: center; background: none; border: none; color: var(--text-light); font-size: 15px; text-decoration: underline; padding: 10px 16px; min-height: 44px; }
+.complete-more { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+
+/* 그림 보기 3개가 폰에서 카드 밖으로 나가지 않게 */
+@media (max-width: 460px) {
+  .emoji-options { gap: 10px; width: 100%; justify-content: center; }
+  .emoji-option { flex: 1 1 0; min-width: 0; width: auto; height: auto; max-width: 120px; padding: 4px; }
+  .emoji-option .word-pic { width: 100%; height: auto; }
+}

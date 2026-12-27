@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
-import { playPhoneme, playWord } from '../lib/audio'
-import { letterInfo, words } from '../data/curriculum'
+import { playPhoneme, playWord, playSentence } from '../lib/audio'
+import { letterInfo, words, sightWords } from '../data/curriculum'
+import { sentences, sentenceWords } from '../data/sentences'
+import { pickOthers, shuffle } from '../lib/steps'
 import { wordImages } from '../data/images'
 
 // 그림: AI 일러스트(public/images/words/{단어}.jpg)가 있으면 그림, 없으면 이모지
@@ -17,8 +19,22 @@ export function WordPic({ word, emoji, className = '' }) {
   return e ? <span className={`word-pic-emoji ${className}`}>{e}</span> : null
 }
 
-function shuffle(arr) {
-  return [...arr].sort(() => Math.random() - 0.5)
+// 틀렸을 때는 정답을 볼 시간을 더 줌
+const afterMs = correct => correct ? 1500 : 2600
+
+/** 소리마다 나눈 글자 타일. onTap이 있으면 눌러서 그 글자 소리만 들을 수 있음 */
+function Tiles({ word, cls = () => '', onTap }) {
+  const gs = word.graphemes
+  return (
+    <div className={`blend-tiles ${gs.length > 3 ? 'many' : ''}`} style={{ '--n': gs.length }}>
+      {gs.map((gr, i) => {
+        const c = `blend-tile ${gr.g.length > 1 ? 'long' : ''} ${!gr.s ? 'silent' : ''} ${cls(i)}`
+        return onTap && gr.s
+          ? <button key={i} className={`${c} tap`} onClick={() => onTap(gr.s)}>{gr.g}</button>
+          : <span key={i} className={c}>{gr.g}</span>
+      })}
+    </div>
+  )
 }
 
 // 소리가 같은 글자 묶음: 음소 파일은 달라도 아이에겐 같은 소리 (c·k·ck = /k/)
@@ -34,7 +50,7 @@ function delay(ms) {
 
 // ── 새 글자 소개: 음소+예시단어 듣고 따라 말하기 ─────────────────────────────
 
-export function LetterIntro({ letter, onDone }) {
+export function LetterIntro({ letter, onDone, again = false }) {
   const info = letterInfo[letter]
   const sound = info.sound || letter
   const display = info.display || letter
@@ -42,22 +58,28 @@ export function LetterIntro({ letter, onDone }) {
   const [timeLeft, setTimeLeft] = useState(3)
 
   // 음소(MP3) → 키워드(TTS) 순으로 재생 — 화면의 키워드와 소리 일치
+  const gone = useRef(false)   // 화면을 떠난 뒤엔 다음 소리를 내지 않음
   async function playIntro() {
     await playPhoneme(sound)
     await delay(250)
+    if (gone.current) return
     await playPhoneme(sound)
     await delay(400)
+    if (gone.current) return
     await playWord(info.keyword)
   }
 
   useEffect(() => {
     let cancelled = false
+    gone.current = false
     async function run() {
       await delay(400)
       if (cancelled) return
       await playIntro()
       if (cancelled) return
       await delay(400)
+      if (cancelled) return
+      if (again) { onDone(true); return }   // 틀려서 다시 볼 때는 한 번만
       await playIntro()
       if (cancelled) return
       setPhase('countdown')
@@ -66,6 +88,7 @@ export function LetterIntro({ letter, onDone }) {
     run()
     return () => {
       cancelled = true
+      gone.current = true
       window.speechSynthesis?.cancel()
     }
   }, [letter])
@@ -84,7 +107,7 @@ export function LetterIntro({ letter, onDone }) {
 
   return (
     <div className="exercise-card letter-intro">
-      <div className="exercise-type-label">새 글자</div>
+      <div className="exercise-type-label">{again ? '다시 들어 봐요' : '새 글자'}</div>
       <button className={`big-letter ${display.length > 1 ? 'long' : ''}`} onClick={replay}>{display}</button>
       <div className="letter-keyword">
         <span className="keyword-emoji"><WordPic word={info.keyword} emoji={info.emoji} className="pic-md" /></span>
@@ -130,7 +153,7 @@ export function SoundQuiz({ letter, allLetters, onDone, onWrong }) {
 
   useEffect(() => {
     if (!revealed) return
-    const t = setTimeout(() => onDone(selected === letter), 1200)
+    const t = setTimeout(() => onDone(selected === letter), afterMs(selected === letter))
     return () => clearTimeout(t)
   }, [revealed])
 
@@ -139,7 +162,7 @@ export function SoundQuiz({ letter, allLetters, onDone, onWrong }) {
     setSelected(opt)
     setRevealed(true)
     if (opt !== letter) onWrong?.()
-    else playPhoneme(sound)
+    playPhoneme(sound)
   }
 
   return (
@@ -169,20 +192,23 @@ export function SoundQuiz({ letter, allLetters, onDone, onWrong }) {
 }
 
 // ── 블렌딩: 글자가 하나씩 켜지며 음소 재생 → 단어 완성 ───────────────────────
-// review(복습)면 소리내어 읽는 3초 카운트다운 없이 단어 소리를 들려주고 바로 넘어감
+// 새 단어: 글자만 먼저 보여 주고('try') 아이가 읽어 본 뒤 '들어 보기'를 누르면 소리를 들려줌
+// again(틀려서 다시 볼 때): 바로 들려주고, 소리내어 읽는 카운트다운 없이 넘어감
 
-export function BlendStep({ wordId, onDone, review = false }) {
+export function BlendStep({ wordId, onDone, again = false }) {
   const word = words[wordId]
   const [activeIdx, setActiveIdx] = useState(-1)
-  const [phase, setPhase] = useState('blend') // 'blend' | 'word' | 'countdown'
+  const [phase, setPhase] = useState(again ? 'blend' : 'try') // 'try' | 'blend' | 'word' | 'countdown'
+  const listening = phase !== 'try'
   const [timeLeft, setTimeLeft] = useState(3)
 
   useEffect(() => {
+    if (!listening) return
     let cancelled = false
     async function run() {
       await delay(500)
-      // 블렌딩 2회 반복 (묵음 글자는 건너뜀)
-      for (let round = 0; round < 2; round++) {
+      // 블렌딩 2회 반복 (묵음 글자는 건너뜀). 다시 볼 때는 1회
+      for (let round = again ? 1 : 0; round < 2; round++) {
         if (cancelled) return
         for (let i = 0; i < word.graphemes.length; i++) {
           if (cancelled) return
@@ -201,9 +227,9 @@ export function BlendStep({ wordId, onDone, review = false }) {
       setActiveIdx(-2) // 전체 하이라이트
       await playWord(wordId)
       if (cancelled) return
-      await delay(review ? 900 : 400)
+      await delay(again ? 900 : 400)
       if (cancelled) return
-      if (review) { onDone(true); return }
+      if (again) { onDone(true); return }
       setPhase('countdown')
       setTimeLeft(3)
     }
@@ -212,7 +238,7 @@ export function BlendStep({ wordId, onDone, review = false }) {
       cancelled = true
       window.speechSynthesis?.cancel()
     }
-  }, [wordId])
+  }, [wordId, listening])
 
   useEffect(() => {
     if (phase !== 'countdown') return
@@ -221,19 +247,22 @@ export function BlendStep({ wordId, onDone, review = false }) {
     return () => clearTimeout(t)
   }, [phase, timeLeft])
 
+  if (phase === 'try') {
+    return (
+      <div className="exercise-card blend-card">
+        <div className="exercise-type-label">새 단어 · 먼저 읽어 봐요</div>
+        <Tiles word={word} onTap={playPhoneme} />
+        <div className="hint-text">혼자 읽어 볼까요?</div>
+        <button className="btn-primary big" onClick={() => setPhase('blend')}>🔊 들어 보기</button>
+        <div className="tap-hint">모르는 글자는 누르면 소리가 나요</div>
+      </div>
+    )
+  }
+
   return (
     <div className="exercise-card blend-card">
-      <div className="exercise-type-label">소리 합치기</div>
-      <div className="blend-tiles">
-        {word.graphemes.map((gr, i) => (
-          <span
-            key={i}
-            className={`blend-tile ${gr.g.length > 1 ? 'long' : ''} ${!gr.s ? 'silent' : ''} ${activeIdx === i ? 'active' : ''} ${activeIdx === -2 ? 'whole' : ''}`}
-          >
-            {gr.g}
-          </span>
-        ))}
-      </div>
+      <div className="exercise-type-label">{again ? '다시 들어 봐요' : '소리 합치기'}</div>
+      <Tiles word={word} cls={i => `${activeIdx === i ? 'active' : ''} ${activeIdx === -2 ? 'whole' : ''}`} />
       {hasPicture(wordId) && phase !== 'blend' && <div className="blend-emoji"><WordPic word={wordId} className="pic-lg" /></div>}
       {phase === 'blend' && <div className="hint-text">소리를 이어 보세요...</div>}
       {phase === 'word' && <div className="hint-text">🔊 {word.ko}</div>}
@@ -247,28 +276,17 @@ export function BlendStep({ wordId, onDone, review = false }) {
   )
 }
 
-// ── 단어 퀴즈: 그림 매칭 or 듣고 단어 고르기 ─────────────────────────────────
+// ── 읽고 찾기: 글자만 보고 읽어서 그림 고르기 (소리는 고른 뒤에) ─────────────────
+// 그림이 없는 단어는 소리를 듣고 비슷하게 생긴 단어 중에서 글자를 읽어 고름
 
-export function WordQuiz({ wordId, candidates, onDone, onWrong }) {
+export function WordQuiz({ wordId, pool, onDone, onWrong }) {
   const word = words[wordId]
   const usePicture = hasPicture(wordId)
   const [selected, setSelected] = useState(null)
-  const [revealed, setRevealed] = useState(false)
-
-  const options = useRef((() => {
-    if (usePicture) {
-      // 그림이 똑같아 보이는 단어(같은 이모지)는 함께 내지 않음
-      const looksSame = w => !wordImages.has(w.toLowerCase()) && !wordImages.has(wordId.toLowerCase()) && words[w].emoji === word.emoji
-      const others = candidates.filter(w => w !== wordId && words[w] && hasPicture(w) && !looksSame(w))
-      const pool = others.length >= 2 ? others
-        : Object.keys(words).filter(w => w !== wordId && hasPicture(w) && !looksSame(w))
-      return shuffle([wordId, ...shuffle(pool).slice(0, 2)])
-    }
-    const others = candidates.filter(w => w !== wordId)
-    const pool = others.length >= 2 ? others
-      : Object.keys(words).filter(w => w !== wordId)
-    return shuffle([wordId, ...shuffle(pool).slice(0, 2)])
-  })())
+  const revealed = selected !== null
+  const correct = selected === wordId
+  const options = useRef(null)
+  if (!options.current) options.current = shuffle([wordId, ...pickOthers(wordId, pool, usePicture ? hasPicture : undefined)])
 
   useEffect(() => {
     if (usePicture) return
@@ -278,66 +296,132 @@ export function WordQuiz({ wordId, candidates, onDone, onWrong }) {
 
   useEffect(() => {
     if (!revealed) return
-    const t = setTimeout(() => onDone(selected === wordId), 1400)
+    const t = setTimeout(() => onDone(correct), afterMs(correct))
     return () => clearTimeout(t)
   }, [revealed])
 
   function handleSelect(opt) {
     if (revealed) return
     setSelected(opt)
-    setRevealed(true)
     if (opt !== wordId) onWrong?.()
-    else if (!usePicture) playWord(wordId)
+    playWord(wordId)
   }
+  const mark = opt => revealed ? opt === wordId ? 'correct' : opt === selected ? 'wrong' : 'dim' : ''
 
-  if (usePicture) {
-    return (
-      <div className="exercise-card">
-        <div className="exercise-type-label">뜻 찾기</div>
-        <div className="quiz-word">{wordId}</div>
-        <button className="sound-play-btn small" onClick={() => playWord(wordId)}>🔊</button>
+  return (
+    <div className="exercise-card">
+      <div className="exercise-type-label">{usePicture ? '읽고 찾기' : '듣고 찾기'}</div>
+      {usePicture ? (<>
+        <Tiles word={word} onTap={revealed ? null : playPhoneme} cls={() => revealed ? 'whole' : ''} />
+        <div className="hint-text">{revealed ? `${wordId} · ${word.ko}` : '읽고 맞는 그림을 골라요'}</div>
         <div className="emoji-options">
           {options.current.map(opt => (
-            <button
-              key={opt}
-              className={`emoji-option ${revealed
-                ? opt === wordId ? 'correct' : opt === selected ? 'wrong' : 'dim'
-                : ''}`}
-              onClick={() => handleSelect(opt)}
-              disabled={revealed}
-            >
+            <button key={opt} className={`emoji-option ${mark(opt)}`} onClick={() => handleSelect(opt)} disabled={revealed}>
               <WordPic word={opt} className="pic-opt" />
             </button>
           ))}
         </div>
-        {revealed && selected === wordId && <div className="feedback correct">잘했어요! {word.ko}</div>}
-        {revealed && selected !== wordId && <div className="feedback wrong">정답: {word.ko}</div>}
+      </>) : (<>
+        <button className="sound-play-btn" onClick={() => playWord(wordId)}>🔊</button>
+        <div className="hint-text">들은 단어를 골라요</div>
+        <div className="word-options">
+          {options.current.map(opt => (
+            <button key={opt} className={`word-option ${mark(opt)}`} onClick={() => handleSelect(opt)} disabled={revealed}>{opt}</button>
+          ))}
+        </div>
+      </>)}
+      <div className={`feedback ${correct ? 'correct' : 'wrong'}`}>
+        {!revealed ? (usePicture ? <span className="tap-hint">모르는 글자는 누르면 소리가 나요</span> : null) : correct ? `잘했어요! ${word.ko}` : '괜찮아요, 다시 해 봐요'}
       </div>
-    )
-  }
+    </div>
+  )
+}
 
+// ── 특별 단어 퀴즈: 듣고 글자 고르기 ─────────────────────────────────────────
+
+export function SightQuiz({ word, options, onDone, onWrong }) {
+  const [selected, setSelected] = useState(null)
+  const opts = useRef(options).current
+  const correct = selected === word
+  useEffect(() => {
+    const t = setTimeout(() => playWord(word), 400)
+    return () => clearTimeout(t)
+  }, [word])
+  useEffect(() => {
+    if (selected === null) return
+    const t = setTimeout(() => onDone(correct), afterMs(correct))
+    return () => clearTimeout(t)
+  }, [selected])
+  function handleSelect(opt) {
+    if (selected !== null) return
+    setSelected(opt)
+    if (opt !== word) onWrong?.()
+    playWord(word)
+  }
   return (
-    <div className="exercise-card">
-      <div className="exercise-type-label">단어 찾기</div>
-      <button className="sound-play-btn" onClick={() => playWord(wordId)}>🔊</button>
+    <div className="exercise-card sight-card">
+      <div className="exercise-type-label">✨ 특별 단어 찾기</div>
+      <button className="sound-play-btn" onClick={() => playWord(word)}>🔊</button>
       <div className="hint-text">들은 단어를 골라요</div>
       <div className="word-options">
+        {opts.map(opt => (
+          <button key={opt} disabled={selected !== null} onClick={() => handleSelect(opt)}
+            className={`word-option ${selected !== null ? opt === word ? 'correct' : opt === selected ? 'wrong' : 'dim' : ''}`}>{opt}</button>
+        ))}
+      </div>
+      {selected !== null && <div className={`feedback ${correct ? 'correct' : 'wrong'}`}>{correct ? '잘했어요! ' : ''}{word} · {sightWords[word]?.ko}</div>}
+    </div>
+  )
+}
+
+// ── 문장 읽기: 혼자 읽고 그림 고르기 → 소리와 뜻 확인 ──────────────────────────
+
+export function SentenceStep({ id, pool, onDone, onWrong }) {
+  const st = sentences[id]
+  const toks = useRef(sentenceWords(st.text)).current
+  const [selected, setSelected] = useState(null)
+  const [heard, setHeard] = useState(false)
+  const options = useRef(null)
+  if (!options.current) {
+    const inside = toks.map(x => x.w.toLowerCase())
+    options.current = shuffle([st.pic, ...pickOthers(st.pic, pool, w => hasPicture(w) && !inside.includes(w))])
+  }
+  const correct = selected === st.pic
+  const cancelled = useRef(false)
+  useEffect(() => { cancelled.current = false; return () => { cancelled.current = true } }, [])
+
+  async function hear() {
+    setHeard(false)
+    await playSentence(id, st.text)
+    if (!cancelled.current) setHeard(true)
+  }
+  function handleSelect(opt) {
+    if (selected !== null) return
+    setSelected(opt)
+    if (opt !== st.pic) onWrong?.()
+    hear()
+  }
+  return (
+    <div className="exercise-card sentence-card">
+      <div className="exercise-type-label">📚 문장 읽기</div>
+      <div className="sentence">
+        {toks.map((x, i) => <button key={i} onClick={() => playWord(x.w)}>{x.t}</button>)}
+      </div>
+      <div className="hint-text">{selected === null ? '읽고 맞는 그림을 골라요' : st.ko}</div>
+      <div className="emoji-options">
         {options.current.map(opt => (
-          <button
-            key={opt}
-            className={`word-option ${revealed
-              ? opt === wordId ? 'correct' : opt === selected ? 'wrong' : 'dim'
-              : ''}`}
-            onClick={() => handleSelect(opt)}
-            disabled={revealed}
-          >
-            {opt}
+          <button key={opt} disabled={selected !== null} onClick={() => handleSelect(opt)}
+            className={`emoji-option ${selected !== null ? opt === st.pic ? 'correct' : opt === selected ? 'wrong' : 'dim' : ''}`}>
+            <WordPic word={opt} className="pic-opt" />
           </button>
         ))}
       </div>
-      {revealed && <div className={`feedback ${selected === wordId ? 'correct' : 'wrong'}`}>
-        {selected === wordId ? `잘했어요! ${word.ko}` : `정답: ${wordId} (${word.ko})`}
-      </div>}
+      {selected === null
+        ? <div className="tap-hint">모르는 단어는 누르면 소리가 나요</div>
+        : <div className="sentence-next">
+            <button className="btn-secondary" onClick={hear}>🔊 다시 듣기</button>
+            <button className="btn-primary" disabled={!heard} onClick={() => onDone(correct)}>다음 ▶</button>
+          </div>}
     </div>
   )
 }
@@ -370,7 +454,8 @@ export function SpeakWord({ wordId, onDone }) {
     if (phase !== 'countdown') return
     if (timeLeft <= 0) {
       if (round >= SPEAK_ROUNDS) {
-        setTimeout(() => onDone(true), 400)
+        const end = setTimeout(() => onDone(true), 400)
+        return () => clearTimeout(end)
       } else {
         setRound(r => r + 1)
         setPhase('tts')
@@ -400,7 +485,7 @@ export function SpeakWord({ wordId, onDone }) {
 
 // ── 사이트 워드: 통단어 플래시카드 ───────────────────────────────────────────
 
-// 복습에만 나와서 따라 읽기 없이 두 번 들려주고 넘어감
+// 두 번 들려주고 넘어감. 바로 뒤에 SightQuiz로 확인
 export function SightWordStep({ word, ko, onDone }) {
 
   useEffect(() => {
@@ -478,7 +563,7 @@ export function MagicEPair({ short, long, onDone, onWrong }) {
 
   useEffect(() => {
     if (selected === null) return
-    const t = setTimeout(() => onDone(selected === target), 1400)
+    const t = setTimeout(() => onDone(selected === target), afterMs(selected === target))
     return () => clearTimeout(t)
   }, [selected])
 
@@ -486,7 +571,7 @@ export function MagicEPair({ short, long, onDone, onWrong }) {
     if (phase !== 'quiz' || selected !== null) return
     setSelected(opt)
     if (opt !== target) onWrong?.(target)
-    else playWord(target)
+    playWord(target)
   }
 
   return (

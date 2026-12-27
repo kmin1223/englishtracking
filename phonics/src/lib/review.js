@@ -1,12 +1,12 @@
 // 자연스러운 복습 — 무엇을 다시 볼지 고르는 곳
 //  1) 복습 버튼: 기한 된 단어를 오래 밀린 순으로 최대 10개 (한 번에 너무 길지 않게)
-//  2) 학습 전 몸풀기: 기한 된 단어 최대 5개 + 배운 글자 소리 2개 + 배운 특별 단어 1개
+//  2) 학습 전 몸풀기: 기한 된 단어 5개(밀린 만큼 최대 15개까지) + 배운 글자 소리 2개 + 배운 특별 단어 1개
 //  3) 마지막 날까지 마친 뒤: 매일 복습 (기한 된 단어 + 부족하면 자주 틀린 단어로 채움)
 import { words, days, letterInfo } from '../data/curriculum'
 import { isDue, todayStr } from './srs'
 
 export const REVIEW_LIMIT = 10
-const WARMUP_WORDS = 5
+const WARMUP_MIN = 5, WARMUP_MAX = 15   // 밀린 단어가 많으면 몸풀기를 늘림
 const WARMUP_LETTERS = 2
 const DAILY_MIN = 8
 
@@ -64,11 +64,14 @@ export function learnedSightWords(profile) {
 export function pickWarmup(profile, dayData) {
   const today = new Set(dayData.words || [])
   const todayLetters = new Set(dayData.newLetters || [])
-  const wordsDue = getDueWords(profile).filter(w => !today.has(w)).slice(0, WARMUP_WORDS)
+  const due = getDueWords(profile).filter(w => !today.has(w))
+  const wordsDue = due.slice(0, Math.min(WARMUP_MAX, Math.max(WARMUP_MIN, Math.ceil(due.length / 2))))
 
   // 소리 파일이 있는 배운 글자 중 무작위 (오늘 새 글자 제외). 6개 이상 배운 뒤부터
   const learned = Object.keys(profile.letters || {}).filter(l => letterInfo[l] && !todayLetters.has(l))
-  const letters = learned.length >= 6 ? shuffle(learned).slice(0, WARMUP_LETTERS) : []
+  // 전에 틀린 글자(weakLetters) 먼저
+  const weak = profile.weakLetters || {}
+  const letters = learned.length >= 6 ? shuffle(learned).sort((a, b) => (weak[b] || 0) - (weak[a] || 0)).slice(0, WARMUP_LETTERS) : []
 
   const sight = dayData.type === 'lesson' ? shuffle(learnedSightWords(profile)).slice(0, 1) : []
   return { words: wordsDue, letters, sight, letterPool: learned }

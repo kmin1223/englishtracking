@@ -3,7 +3,7 @@
 //   가족앱 로그인 정보(localStorage의 sb-…-auth-token)를 그대로 공유 → 가족앱에 로그인돼 있으면 자동 로그인
 // - 로컬 변경 → 1.5초 뒤 업로드 / 앱 시작·화면 복귀 시 서버에서 받아 병합
 import { createClient } from '@supabase/supabase-js'
-import { getAllData, replaceAllData, mergeData, onDataChange } from './storage'
+import { getAllData, replaceAllData, mergeData, sameData, onDataChange } from './storage'
 
 // 공개(publishable) 키 — 브라우저에 노출되어도 되는 키. 데이터 보호는 테이블 RLS가 담당
 const SUPABASE_URL = 'https://mfmvwhnrpbenknljfxyb.supabase.co'
@@ -31,34 +31,38 @@ let userId = null
 let pushTimer = null
 let dirty = false
 
-async function pull() {
-  if (!userId) return
-  setState({ status: 'syncing' })
-  const { data: row, error } = await supabase.from(TABLE).select('data').eq('user_id', userId).maybeSingle()
-  if (error) return fail(error)
-  const local = getAllData()
-  const merged = mergeData(local, row?.data || {})
-  if (JSON.stringify(merged) !== JSON.stringify(local)) replaceAllData(merged)
-  // 서버 쪽이 병합 결과와 다르면(이 기기에만 있던 진도 등) 올려 줌
-  if (!row || JSON.stringify(merged) !== JSON.stringify(mergeData(row.data || {}, {}))) {
-    dirty = true
-    await push()
-  } else {
-    setState({ status: 'synced' })
-  }
+// 받아서 합친 뒤 올림. 올리기 전에 항상 서버 것을 먼저 합쳐서, 옛 기기가 새 진도를 덮어쓰지 않게 함
+let running = null
+let again = false
+function sync() {
+  if (!userId) return Promise.resolve()
+  if (running) { again = true; return running }
+  running = syncOnce().catch(fail).finally(() => {
+    running = null
+    if (again) { again = false; sync() }
+  })
+  return running
 }
 
-async function push() {
+async function syncOnce() {
   clearTimeout(pushTimer)
-  if (!userId || !dirty) return
+  const uid = userId
   setState({ status: 'syncing' })
   dirty = false
-  const { error } = await supabase.from(TABLE).upsert(
-    { user_id: userId, data: getAllData(), updated_at: new Date().toISOString() },
-    { onConflict: 'user_id' },
-  )
+  const { data: row, error } = await supabase.from(TABLE).select('data').eq('user_id', uid).maybeSingle()
+  if (uid !== userId) return
   if (error) { dirty = true; return fail(error) }
-  setState({ status: 'synced' })
+  const local = getAllData()
+  const merged = mergeData(local, row?.data || {})
+  if (!sameData(merged, local)) replaceAllData(merged)
+  if (!row || !sameData(merged, row.data)) {
+    const { error: e2 } = await supabase.from(TABLE).upsert(
+      { user_id: uid, data: merged, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id' },
+    )
+    if (e2) { dirty = true; return fail(e2) }
+  }
+  if (uid === userId) setState({ status: 'synced' })
 }
 
 function fail(error) {
@@ -70,7 +74,7 @@ function schedulePush() {
   dirty = true
   if (!userId) return
   clearTimeout(pushTimer)
-  pushTimer = setTimeout(push, 1500)
+  pushTimer = setTimeout(sync, 1500)
 }
 
 // ── 시작 ────────────────────────────────────────────────────────
@@ -88,15 +92,14 @@ export function startSync() {
     if (!userId) { setState({ status: 'off', email: null }); return }
     setState({ email: session.user.email })
     // 콜백 안에서 바로 supabase 호출하면 교착될 수 있어 다음 틱으로 미룸
-    if (changed) setTimeout(pull, 0)
+    if (changed) setTimeout(sync, 0)
   })
 
   // 다른 기기에서 공부한 내용을 받아오도록, 앱이 다시 보일 때 / 인터넷이 다시 연결될 때 동기화
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') pull()
-    else if (dirty) push()
+    if (document.visibilityState === 'visible' || dirty) sync()
   })
-  window.addEventListener('online', () => pull())
+  window.addEventListener('online', () => sync())
 }
 
 export function signIn() {
@@ -107,6 +110,6 @@ export function signIn() {
 }
 
 export async function signOut() {
-  if (dirty) await push()
+  if (dirty || running) await sync()
   await supabase.auth.signOut()
 }

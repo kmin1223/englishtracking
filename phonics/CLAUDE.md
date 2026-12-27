@@ -38,7 +38,7 @@
 - localStorage 키: `phonics_app_v1` (기기 1차 저장, 오프라인 동작)
 - **서버 동기화** (`src/lib/sync.js`): 가족앱 Supabase 프로젝트(`englishstudy`)의 `phonics_progress` 테이블, 계정당 1행(jsonb)
   - 로그인은 가족앱과 공유 (같은 출처 kmin1223.github.io + supabase-js 기본 storage key, flowType implicit) → 가족앱에 로그인돼 있으면 자동
-  - 로컬 변경 1.5초 뒤 업로드, 앱 시작·화면 복귀 시 받아서 병합 (프로필별 `updatedAt` 최신 쪽, 삭제는 `deleted` 목록)
+  - 로컬 변경 1.5초 뒤 업로드, 앱 시작·화면 복귀 시 받아서 병합 (`mergeProfiles`: 진행한 날은 큰 쪽, 글자는 합집합, 단어 카드는 단어마다 `t`가 나중인 쪽, 삭제는 `deleted` 목록). 올리기 전에도 항상 먼저 받아 합침. 열기만 해서는 `updatedAt`을 올리지 않음
   - 테이블 변경은 가족앱 `supabase/migrations/`에 SQL 파일로 추가 (Supabase에 직접 적용하면 자동 적용 워크플로가 기록 불일치로 실패)
 - **주소 이전** (`src/lib/migrate.js`): 예전 Netlify 주소 빌드(`VITE_MOVED_TO`)는 기기 진도를 gzip+base64로 `#import=`에 실어 새 주소로 이동, 새 주소는 받아서 병합
 - SRS: SM-2 (`src/lib/srs.js`)
@@ -122,7 +122,8 @@ src/
     HomeScreen.jsx         # 배운 글자 알파벳 맵 + 오늘 학습/복습 버튼
     LessonScreen.jsx       # dayData → 스텝 생성/진행
     Exercises.jsx          # 모든 연습 컴포넌트 (아래 참고)
-    ReviewScreen.jsx       # SRS 복습 (블렌딩+퀴즈)
+    StepRunner.jsx         # 수업·복습 공통 진행기 (다시 풀기, 나가기 창, 이어 하기 저장)
+    ReviewScreen.jsx       # SRS 복습 (읽기 퀴즈, 하나 풀 때마다 저장)
     AutoTimerBar.jsx       # 맨 위 자동 공부 기록 띠 + "아직 공부 중이야?"
     SessionComplete.jsx
 public/
@@ -139,8 +140,10 @@ scripts/
 |---|---|---|
 | LetterIntro | 음소 MP3 ×2 + 키워드 TTS(화면 이모지와 일치) ×2회 반복 | 3초 카운트다운 |
 | SoundQuiz | 음소 듣고 글자 3지선다 | 정답 후 1.2초 |
-| BlendStep | 글자 타일 순차 하이라이트+음소 재생 ×2회(2회차 빠름) → 단어 TTS | 3초 카운트다운 |
-| WordQuiz | 이모지 있으면 그림 매칭, 없으면 듣고 단어 고르기 | 정답 후 1.4초 |
+| BlendStep | 새 단어는 글자만 먼저 보여 주고 '들어 보기'를 눌러야 시작 → 글자 타일 순차 하이라이트+음소 재생 ×2회(2회차 빠름) → 단어 TTS | 3초 카운트다운 |
+| WordQuiz | 글자만 보고 읽어 그림 고르기(소리는 고른 뒤), 그림 없으면 듣고 비슷한 단어 중 고르기 | 정답 1.5초, 오답 2.6초 |
+| SightQuiz | 특별 단어 듣고 고르기 | 위와 같음 |
+| SentenceStep | 문장을 혼자 읽고 그림 고르기 → 소리·뜻 확인 | '다음' 버튼 |
 | SpeakWord | 단어 TTS → 따라 읽기 3초 ×2라운드 | 자동 |
 | SightWordStep | 통단어 플래시카드 (TTS ×2 → 따라 읽기) | 3초 카운트다운 |
 | MagicEPair | 단모음↔장모음 짝(cap → cap**e**, e 보라색) 번갈아 ×2 → 들은 단어 2지선다 | 정답 후 1.4초 |
@@ -149,13 +152,16 @@ scripts/
 
 ## 자연스러운 복습 (`src/lib/review.js`, 2026-12-25)
 
-- **학습 전 몸풀기**: 매일 학습 앞에 기한 된 지난 단어 최대 5개(Blend→WordQuiz) + 배운 글자 소리 2개(SoundQuiz, 6글자 이상 배운 뒤) + 배운 특별 단어 1개. 화면에 파란 "🔁 지난 것 복습" 표시 → 끝나면 "📖 오늘의 학습 시작!". 몸풀기 단어도 SRS 갱신
+- **학습 전 몸풀기**: 매일 학습 앞에 기한 된 지난 단어 5개, 밀리면 절반씩 최대 15개(WordQuiz만) + 배운 글자 소리 2개(SoundQuiz, 6글자 이상 배운 뒤) + 배운 특별 단어 1개. 화면에 파란 "🔁 지난 것 복습" 표시 → 끝나면 "📖 오늘의 학습 시작!". 몸풀기 단어도 SRS 갱신
 - **복습 버튼**: 기한 된 단어를 오래 밀린 순(→ ease 낮은 순)으로 **최대 10개**씩
 - **완주 후(마지막 날 완료 → `profile.finished = true`)**: 홈의 학습 버튼이 "🏆 오늘의 복습"으로 바뀜. 기한 된 단어 + 부족하면 어려웠던 단어로 8개 이상 채움(`practiceIds`: 맞히면 일정 유지, 틀리면 다시 복습 대상)
 - 날짜(`todayStr`, 연속 학습)는 기기 **현지 시간** 기준 (예전엔 UTC라 한국 아침 9시 전엔 '어제'로 계산됨)
 
-- **lesson**: newLetters마다 [LetterIntro→SoundQuiz] + words마다 [Blend→WordQuiz→Speak] — 이미 배운 단어는 Speak 생략(빠른 복습). `title`이 있으면 홈 버튼에 표시. `pairs`가 있으면 단어 뒤에 MagicEPair 스텝
-- **review** (Day 4/8/12/15/31/38/49/57/65): words마다 [Blend→WordQuiz] (빠른 템포) + sight words
+- **순서 규칙은 `src/lib/steps.js`** (2026-12-28): 배우기 직후 같은 단어를 묻지 않음(그림 기억으로 맞히는 것 방지), 아는 단어는 소리를 먼저 들려주지 않음, 보기는 글자가 비슷한 단어 우선(`ALIKE`는 그림이 헷갈리는 짝), 틀리면 다시 알려 주고 뒤에서 다시 냄(최대 2번, 기록은 처음 푼 결과만), 틀린 글자는 `profile.weakLetters`에 남아 몸풀기에 먼저 나옴
+- **이어 하기** (`src/lib/resume.js`): 하다 만 자리는 그 기기에만 보관(`phonics_resume_v1`)
+- **문장** (`src/data/sentences.js`, 5일째부터 하루 2개): 그날까지 배운 단어만. 고치면 `node scripts/check-sentences.mjs`, 소리는 `generate-word-audio.mjs`가 `public/sounds/sentences/`에 만듦
+- **lesson**: newLetters마다 [LetterIntro→SoundQuiz] + 새 단어 2~3개씩 [Blend→Speak] 뒤에 섞어서 [WordQuiz], 이미 배운 단어는 WordQuiz만. `title`이 있으면 홈 버튼에 표시. `pairs`가 있으면 단어 뒤에 MagicEPair 스텝
+- **review** (Day 4/8/12/15/31/38/49/57/65): words마다 [WordQuiz] + sight words [SightWordStep→SightQuiz] + 문장
 
 ## 주의사항 / 트러블슈팅
 

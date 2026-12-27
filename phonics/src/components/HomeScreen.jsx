@@ -4,7 +4,7 @@ import Avatar from './Avatar'
 
 const ALL_LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
-export default function HomeScreen({ profile, reviewCount, onLesson, onReview, onBack }) {
+export default function HomeScreen({ profile, reviewCount, dueCount, resume, onRestart, onLesson, onReview, onBack }) {
   const finished = !!profile.finished
   const day = profile.currentDay || 1
   const dayData = days[day - 1]
@@ -66,10 +66,10 @@ export default function HomeScreen({ profile, reviewCount, onLesson, onReview, o
       <button className="big-action lesson" onClick={() => { unlockSpeech(); onLesson() }}>
         <span className="action-emoji">{dayData?.type === 'review' ? '⭐' : '📖'}</span>
         <span className="action-title">
-          Day {day} {dayData?.type === 'review' ? '복습의 날!' : '오늘의 학습'}
+          Day {day} {resume ? '이어서 하기' : dayData?.type === 'review' ? '복습의 날!' : '오늘의 학습'}
         </span>
         <span className="action-sub">
-          {dayData?.stage ? `${dayData.stage}단계 · ${stageNames[dayData.stage]}` : ''}
+          {resume ? `${resume.idx}/${resume.steps.length}까지 했어요 — ` : ''}{dayData?.stage ? `${dayData.stage}단계 · ${stageNames[dayData.stage]}` : ''}
           {dayData?.title
             ? ` — ${dayData.title}`
             : dayData?.type === 'review'
@@ -79,12 +79,13 @@ export default function HomeScreen({ profile, reviewCount, onLesson, onReview, o
               : ' — 새 단어를 배워요'}
         </span>
       </button>
+      {resume && <button className="restart-link" onClick={() => { if (confirm('하던 것을 지우고 처음부터 다시 할까요?')) { unlockSpeech(); onRestart() } }}>처음부터 다시 하기</button>}
 
       <button className="big-action review" onClick={() => { unlockSpeech(); onReview() }} disabled={reviewCount === 0}>
         <span className="action-emoji">🔁</span>
         <span className="action-title">복습하기</span>
         <span className="action-sub">
-          {reviewCount > 0 ? `${reviewCount}개 단어가 기다려요` : '오늘 복습할 단어가 없어요 — 학습 전에 몸풀기로도 복습해요'}
+          {reviewCount > 0 ? dueCount > reviewCount ? `${dueCount}개가 기다려요 — 한 번에 ${reviewCount}개씩` : `${reviewCount}개 단어가 기다려요` : '오늘 복습할 단어가 없어요 — 학습 전에 몸풀기로도 복습해요'}
         </span>
       </button>
       </>)}
