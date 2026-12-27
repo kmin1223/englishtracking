@@ -22,7 +22,7 @@ export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
 
   function onAnswer(step, correct) {
     if (step.kind === 'wordQuiz') results.current[step.word] = correct && results.current[step.word] !== false
-    if (step.kind === 'pair' && !correct) { results.current[step.long] = false }
+    if (step.kind === 'pair' && !correct && (dayData.words || []).includes(step.long)) { results.current[step.long] = false }
     if (step.kind === 'soundQuiz') letters.current[step.letter] = correct && letters.current[step.letter] !== false
   }
 

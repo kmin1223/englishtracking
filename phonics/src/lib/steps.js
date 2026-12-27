@@ -5,6 +5,7 @@
 import { words, letterInfo, sightWords, days } from '../data/curriculum'
 import { sentences, sentencesOfDay } from '../data/sentences'
 import { learnedSightWords, isFinished } from './review'
+import { vowels, vowelOf, sortable, sortVowels, introVowel, learnedVowels, OPEN_DAY } from '../data/vowels'
 
 const CHUNK = 3
 export const MAX_RETRY = 2
@@ -15,13 +16,35 @@ function shuffle(arr) {
   return a
 }
 
+/** 듣고 짧은/긴 소리 고르기 n개: 짧은 것과 긴 것을 번갈아 (배운 단어에서, 모자라면 전체에서) */
+export function vowelSorts(vs, n, pool) {
+  if (!vs.length) return []
+  const pick = (v, long, not) => {
+    const fits = w => { const x = sortable(w); return x && x.v === v && x.long === long && !not.has(w) }
+    const known = [...new Set(pool)].filter(fits)
+    return shuffle(known.length ? known : Object.keys(words).filter(fits))[0]
+  }
+  const order = shuffle(vs), used = new Set(), flip = Math.random() < 0.5
+  const out = []
+  for (let i = 0; i < n; i++) {
+    const long = (i % 2 === 0) === flip
+    const w = pick(order[i % order.length], long, used)
+    if (w) { used.add(w); out.push({ kind: 'vowelSort', word: w }) }
+  }
+  return shuffle(out)
+}
+
 export function buildLessonSteps(dayData, progress = {}, warmup = null) {
   const steps = []
   if (warmup) {
     for (const l of warmup.letters) steps.push({ kind: 'soundQuiz', letter: l, warmup: true })
     for (const w of warmup.words) steps.push({ kind: 'wordQuiz', word: w, warmup: true })
     for (const s of warmup.sight) steps.push({ kind: 'sightQuiz', word: s, warmup: true })
+    // 그날 따로 연습하지 않을 때만, 배운 모음에서 하나
+    if (!sortVowels(dayData.day).length) for (const s of vowelSorts(learnedVowels(dayData.day - 1), 1, Object.keys(progress))) steps.push({ ...s, warmup: true })
   }
+  const two = introVowel(dayData.day)
+  if (two) steps.push({ kind: 'vowelTwo', vowel: two })
   for (const l of dayData.newLetters || []) {
     steps.push({ kind: 'letterIntro', letter: l })
     steps.push({ kind: 'soundQuiz', letter: l })
@@ -46,6 +69,8 @@ export function buildLessonSteps(dayData, progress = {}, warmup = null) {
     for (const s of dayData.sight || []) steps.push({ kind: 'sightWord', word: s })
     for (const s of shuffle(dayData.sight || [])) steps.push({ kind: 'sightQuiz', word: s })
   }
+  steps.push(...vowelSorts(sortVowels(dayData.day), dayData.type === 'review' ? 5 : 3, [...Object.keys(progress), ...list]))
+  if (dayData.day === OPEN_DAY) steps.push({ kind: 'openVowel' }, { kind: 'sightQuiz', word: 'go' }, { kind: 'sightQuiz', word: 'he' })
   for (const id of sentencesOfDay(dayData.day)) steps.push({ kind: 'sentence', id })
   return steps
 }
@@ -53,6 +78,7 @@ export function buildLessonSteps(dayData, progress = {}, warmup = null) {
 export function buildReviewSteps(wordIds, profile) {
   const steps = wordIds.map(w => ({ kind: 'wordQuiz', word: w }))
   const upto = isFinished(profile) ? days.length : (profile.currentDay || 1) - 1
+  if (wordIds.length >= 5) steps.push(...vowelSorts(learnedVowels(upto), 2, Object.keys(profile.progress || {})))
   const done = Object.keys(sentences).filter(id => sentences[id].day <= upto)
   if (wordIds.length >= 5 && done.length) steps.push({ kind: 'sentence', id: shuffle(done)[0] })
   return steps
@@ -63,7 +89,7 @@ export function requeue(steps, idx) {
   const step = steps[idx]
   const retry = (step.retry || 0) + 1
   if (retry > MAX_RETRY) return steps
-  const teach = { wordQuiz: { kind: 'blend', word: step.word, again: true }, soundQuiz: { kind: 'letterIntro', letter: step.letter, again: true }, sightQuiz: { kind: 'sightWord', word: step.word, again: true } }[step.kind]
+  const teach = { wordQuiz: { kind: 'blend', word: step.word, again: true }, soundQuiz: { kind: 'letterIntro', letter: step.letter, again: true }, sightQuiz: { kind: 'sightWord', word: step.word, again: true }, vowelSort: { kind: 'vowelTwo', vowel: vowelOf(step.word)?.v, again: true } }[step.kind]
   const out = [...steps]
   if (teach) out.splice(idx + 1, 0, teach)
   out.splice(Math.min(idx + (teach ? 5 : 4), out.length), 0, { ...step, retry })
@@ -72,7 +98,7 @@ export function requeue(steps, idx) {
 
 export function stepsValid(steps) {
   return Array.isArray(steps) && steps.length > 0 && steps.every(s =>
-    s.kind === 'sentence' ? sentences[s.id] : s.kind === 'pair' ? words[s.short] && words[s.long]
+    s.kind === 'openVowel' ? true : s.kind === 'vowelTwo' ? vowels[s.vowel] : s.kind === 'vowelSort' ? vowelOf(s.word) : s.kind === 'sentence' ? sentences[s.id] : s.kind === 'pair' ? words[s.short] && words[s.long]
       : s.letter ? letterInfo[s.letter] : s.kind.startsWith('sight') ? sightWords[s.word] : words[s.word])
 }
 
@@ -100,8 +126,11 @@ export function pickOthers(wordId, pool, ok = () => true) {
   let list = [...new Set(pool)].filter(fits)
   if (list.length < 4) list = Object.keys(words).filter(fits)
   const near = shuffle(list).sort((a, b) => similarity(b, wordId) - similarity(a, wordId)).slice(0, 5)
-  const out = []
-  for (const w of shuffle(near)) if (out.length < 2 && !out.some(o => alike(o, w))) out.push(w)
+  // 모음 길이만 다른 닮은 단어(cape ↔ cap)를 배웠으면 하나는 꼭 넣음
+  const me = vowelOf(wordId), frame = w => { const g = words[w].graphemes.filter(x => x.s); return (g[0].s === words[wordId].graphemes[0].s ? 1 : 0) + (g[g.length - 1].s === words[wordId].graphemes.filter(x => x.s).slice(-1)[0].s ? 1 : 0) }
+  const other = me ? shuffle([...new Set(pool)].filter(fits)).filter(w => { const x = vowelOf(w); return x && x.v === me.v && x.long !== me.long && frame(w) > 0 }).sort((a, b) => frame(b) - frame(a))[0] : null
+  const out = other ? [other] : []
+  for (const w of shuffle(near)) if (out.length < 2 && !out.includes(w) && !out.some(o => alike(o, w))) out.push(w)
   for (const w of shuffle(list)) if (out.length < 2 && !out.includes(w) && !out.some(o => alike(o, w))) out.push(w)
   return out
 }

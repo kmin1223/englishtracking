@@ -3,6 +3,7 @@ import ProfileScreen from './components/ProfileScreen'
 import HomeScreen from './components/HomeScreen'
 import LessonScreen from './components/LessonScreen'
 import ReviewScreen from './components/ReviewScreen'
+import { VowelGuide } from './components/Vowels'
 import SessionComplete from './components/SessionComplete'
 import AutoTimerBar from './components/AutoTimerBar'
 import { refreshProfile, markStudyDone, updateProfile, getProfile, onDataChange } from './lib/storage'
@@ -120,12 +121,15 @@ function Screens() {
           onRestart={() => { clearResume(profile.id); setScreen('lesson') }}
           onLesson={() => isFinished(profile) ? startReview() : setScreen('lesson')}
           onReview={startReview}
+          onVowels={() => setScreen('vowels')}
           onBack={() => setScreen('profile-select')}
         />
         {versionBadge}
       </>
     )
   }
+
+  if (screen === 'vowels') return <VowelGuide profile={profile} onBack={backToHome} />
 
   if (screen === 'lesson') {
     const dayData = days[(profile.currentDay || 1) - 1]

@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { LetterIntro, SoundQuiz, BlendStep, WordQuiz, SpeakWord, SightWordStep, SightQuiz, MagicEPair, SentenceStep } from './Exercises'
+import { VowelTwo, VowelSort, OpenVowel } from './Vowels'
+import { vowels, openWords } from '../data/vowels'
 import { stopAudio, preloadPhonemes, preloadWords, preloadSentences } from '../lib/audio'
 import { sightWords, words, letterInfo } from '../data/curriculum'
 import { sentences, sentenceWords } from '../data/sentences'
@@ -23,6 +25,8 @@ export default function StepRunner({ initialSteps, initialIdx = 0, profile, lett
     for (const s of initialSteps) {
       if (s.letter) { sounds.add(letterInfo[s.letter]?.sound || s.letter); w.add(letterInfo[s.letter]?.keyword) }
       if (s.kind === 'sentence') { sent.add(s.id); sentenceWords(sentences[s.id].text).forEach(x => w.add(x.w)) }
+      if (s.vowel) for (const x of [vowels[s.vowel].short, vowels[s.vowel].long]) { sounds.add(x.sound); w.add(x.word) }
+      if (s.kind === 'openVowel') openWords.flat().forEach(x => w.add(x))
       for (const x of [s.word, s.short, s.long]) {
         if (!x) continue
         w.add(x)
@@ -41,7 +45,7 @@ export default function StepRunner({ initialSteps, initialIdx = 0, profile, lett
   function done(correct) {
     if (doneIdx.current === idx) return   // 같은 단계가 두 번 끝나지 않게
     doneIdx.current = idx
-    const quiz = ['soundQuiz', 'wordQuiz', 'sightQuiz', 'pair', 'sentence'].includes(step.kind)
+    const quiz = ['soundQuiz', 'wordQuiz', 'sightQuiz', 'pair', 'sentence', 'vowelSort'].includes(step.kind)
     if (quiz) answered(correct)
     const next = { steps: quiz && !correct ? requeue(steps, idx) : steps, idx: idx + 1 }
     if (next.idx >= next.steps.length) { onFinish(); return }
@@ -92,6 +96,9 @@ export default function StepRunner({ initialSteps, initialIdx = 0, profile, lett
         {step.kind === 'speak' && <SpeakWord key={key} wordId={step.word} onDone={done} />}
         {step.kind === 'wordQuiz' && <WordQuiz key={key} wordId={step.word} pool={wordPool} onDone={done} />}
         {step.kind === 'pair' && <MagicEPair key={key} short={step.short} long={step.long} onDone={done} />}
+        {step.kind === 'vowelTwo' && <VowelTwo key={key} vowel={step.vowel} again={step.again} onDone={done} />}
+        {step.kind === 'vowelSort' && <VowelSort key={key} wordId={step.word} onDone={done} />}
+        {step.kind === 'openVowel' && <OpenVowel key={key} onDone={done} />}
         {step.kind === 'sightWord' && <SightWordStep key={key} word={step.word} ko={sightWords[step.word]?.ko || ''} onDone={done} />}
         {step.kind === 'sightQuiz' && <SightQuiz key={key} word={step.word} options={sightOptions(step.word, profile)} onDone={done} />}
         {step.kind === 'sentence' && <SentenceStep key={key} id={step.id} pool={wordPool} onDone={done} />}

@@ -23,7 +23,7 @@ export function WordPic({ word, emoji, className = '' }) {
 const afterMs = correct => correct ? 1500 : 2600
 
 /** 소리마다 나눈 글자 타일. onTap이 있으면 눌러서 그 글자 소리만 들을 수 있음 */
-function Tiles({ word, cls = () => '', onTap }) {
+export function Tiles({ word, cls = () => '', onTap }) {
   const gs = word.graphemes
   return (
     <div className={`blend-tiles ${gs.length > 3 ? 'many' : ''}`} style={{ '--n': gs.length }}>
@@ -135,11 +135,12 @@ export function SoundQuiz({ letter, allLetters, onDone, onWrong }) {
     // 같은 소리를 내는 다른 그래프팀(ai/ay/a_e, c/k/ck)과 화면에 똑같이 보이는 것(oo/oo2)은 보기에서 제외
     const display = letterInfo[letter]?.display || letter
     const key = soundKey(letter)
+    const plain = sound.startsWith('long') ? sound.slice(4) : null   // 긴 소리 문제에 그냥 a는 안 냄 (a도 '에이'가 될 수 있어서)
     const seen = new Set([display])
     const pool = []
     for (const l of shuffle([...new Set(allLetters)])) {
       const d = letterInfo[l]?.display || l
-      if (l === letter || soundKey(l) === key || seen.has(d)) continue
+      if (l === letter || l === plain || soundKey(l) === key || seen.has(d)) continue
       seen.add(d)
       pool.push(l)
     }
@@ -518,21 +519,21 @@ export function SightWordStep({ word, ko, onDone }) {
 }
 
 // ── 짝 비교: 단모음 ↔ 장모음 (매직 e) ─────────────────────────────────────────
-// 교재처럼 cap → cape 를 나란히 보여 주고 둘 다 들려준 뒤, 들은 단어를 고르게 함
+// 교재처럼 cap → cape (또는 ran → rain) 를 나란히 보여 주고 둘 다 들려준 뒤, 들은 단어를 고르게 함
 
-function PairWord({ word, active, highlightE }) {
-  // 매직 e 단어는 끝 e를 강조 (words 데이터의 마지막 그래프팀이 묵음 e일 때)
-  const gs = words[word]?.graphemes || []
-  const last = gs[gs.length - 1]
-  const showE = highlightE && last && last.g === 'e' && last.s === null
+export function PairWord({ word, active, from }) {
+  // from(짧은 소리 단어)에 새로 붙은 글자를 강조
+  let i = 0
+  while (from && i < from.length && from[i] === word[i]) i++
   return (
-    <div className={`pair-word ${active ? 'active' : ''}`}>
-      {showE ? <>{word.slice(0, -1)}<span className="magic-e">e</span></> : word}
-    </div>
+    <span className={`pair-word ${active ? 'active' : ''}`}>
+      {from ? <>{word.slice(0, i)}<span className="magic-e">{word[i]}</span>{word.slice(i + 1)}</> : word}
+    </span>
   )
 }
 
 export function MagicEPair({ short, long, onDone, onWrong }) {
+  const magic = long === short + 'e'
   const [phase, setPhase] = useState('listen') // listen → quiz
   const [active, setActive] = useState(null)
   const [selected, setSelected] = useState(null)
@@ -576,13 +577,13 @@ export function MagicEPair({ short, long, onDone, onWrong }) {
 
   return (
     <div className="exercise-card">
-      <div className="exercise-type-label">짝꿍 단어 — 끝에 e가 붙으면?</div>
+      <div className="exercise-type-label">{magic ? '짝꿍 단어 — 끝에 e가 붙으면?' : '짝꿍 단어 — 모음이 하나 더 붙으면?'}</div>
       <div className="pair-row">
         <PairWord word={short} active={active === short} />
         <div className="pair-arrow">→</div>
-        <PairWord word={long} active={active === long} highlightE />
+        <PairWord word={long} active={active === long} from={short} />
       </div>
-      {phase === 'listen' && <div className="hint-text">e가 붙으면 모음이 제 이름 소리를 내요</div>}
+      {phase === 'listen' && <div className="hint-text">{magic ? 'e가 붙으면 앞의 모음이 긴 소리를 내요' : '모음 둘이 만나면 긴 소리를 내요'}</div>}
       {phase === 'quiz' && (
         <>
           <button className="sound-play-btn small" onClick={() => playWord(target)}>🔊</button>

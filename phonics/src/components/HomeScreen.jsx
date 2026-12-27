@@ -4,7 +4,7 @@ import Avatar from './Avatar'
 
 const ALL_LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
-export default function HomeScreen({ profile, reviewCount, dueCount, resume, onRestart, onLesson, onReview, onBack }) {
+export default function HomeScreen({ profile, reviewCount, dueCount, resume, onRestart, onLesson, onReview, onVowels, onBack }) {
   const finished = !!profile.finished
   const day = profile.currentDay || 1
   const dayData = days[day - 1]
@@ -89,6 +89,12 @@ export default function HomeScreen({ profile, reviewCount, dueCount, resume, onR
         </span>
       </button>
       </>)}
+
+      <button className="vowel-link" onClick={() => { unlockSpeech(); onVowels() }}>
+        <span className="vowel-link-letters">a e i o u</span>
+        <span><b>모음 소리</b><small>짧은 소리와 긴 소리를 눌러서 들어요</small></span>
+        <span aria-hidden="true">▶</span>
+      </button>
     </div>
   )
 }

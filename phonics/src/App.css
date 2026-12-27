@@ -442,3 +442,65 @@ button { font-family: inherit; cursor: pointer; }
   .emoji-option { flex: 1 1 0; min-width: 0; width: auto; height: auto; max-width: 120px; padding: 4px; }
   .emoji-option .word-pic { width: 100%; height: auto; }
 }
+
+/* 모음: 짧은 소리(파랑) · 긴 소리(주황) */
+.vowel-title { font-size: 24px; font-weight: bold; }
+.vowel-title b { color: var(--primary-dark); font-size: 1.25em; }
+.hint-text.small { font-size: 16px; }
+.vowel-cards, .vowel-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 440px; margin: 0 auto; }
+.vowel-card, .vowel-choice { font: inherit; color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border-radius: 20px; border: 4px solid; min-width: 0; }
+.vowel-card.short, .vowel-choice.short { background: #E3F2FD; border-color: #90CAF9; }
+.vowel-card.long, .vowel-choice.long { background: #FFF3E0; border-color: #FFCC80; }
+.vowel-card.active { transform: scale(1.04); box-shadow: 0 0 0 4px rgba(255, 152, 0, 0.35); }
+.vowel-card.short.active { box-shadow: 0 0 0 4px rgba(66, 165, 245, 0.45); }
+.vowel-len { font-size: 16px; font-weight: bold; }
+.short .vowel-len, .short .vowel-ko, .t-short { color: #1565C0; }
+.long .vowel-len, .long .vowel-ko, .t-long { color: #BF5200; }
+.vowel-letter { font-size: 60px; font-weight: bold; line-height: 1.1; }
+.vowel-ko { font-size: 26px; font-weight: bold; }
+.vowel-word { font-size: 20px; font-weight: bold; }
+.vowel-card .word-pic, .vowel-choice .word-pic { width: 72px; height: 72px; object-fit: contain; border-radius: 12px; }
+.vowel-choice.correct { border-color: var(--correct); }
+.vowel-choice.wrong { border-color: var(--wrong); }
+.vowel-choice.dim { opacity: 0.4; }
+.blend-tile.vowel-short { background: #E3F2FD; border-color: var(--blue); color: #1565C0; }
+.blend-tile.vowel-long { background: #FFF3E0; border-color: var(--primary); color: #BF5200; }
+.open-pairs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.open-pairs button { font: inherit; font-size: 24px; font-weight: bold; color: var(--text); background: var(--card); border: 3px solid #FFE0B2; border-radius: 16px; padding: 10px 14px; }
+.open-pairs button.active { border-color: var(--primary); background: #FFF3E0; }
+.open-pairs i { font-style: normal; color: #bbb; }
+.open-pairs b { color: #BF5200; text-decoration: underline; }
+.vowel-link { font: inherit; color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; background: var(--card); border: 3px solid #FFE0B2; border-radius: 20px; padding: 14px 18px; }
+.vowel-link b { display: block; font-size: 19px; }
+.vowel-link small { color: var(--text-light); font-size: 14px; }
+.vowel-link > span:nth-child(2) { flex: 1; }
+.vowel-link-letters { font-size: 20px; font-weight: bold; color: var(--primary-dark); white-space: nowrap; }
+.vowel-guide { gap: 16px; }
+.guide-head { display: flex; align-items: center; gap: 12px; }
+.guide-head h1 { font-size: 26px; margin: 0; }
+.guide-head .back-btn { font-size: 20px; background: var(--card); border: 2px solid #FFE0B2; border-radius: 12px; width: 44px; height: 44px; color: var(--text-light); }
+.guide-lead { margin: 0; font-size: 17px; line-height: 1.6; }
+.vowel-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.vowel-tabs button { font: inherit; font-size: 28px; font-weight: bold; color: var(--text); background: var(--card); border: 3px solid #FFE0B2; border-radius: 16px; padding: 6px 0; min-height: 52px; }
+.vowel-tabs button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.guide-box { background: var(--card); border: 3px solid #FFE0B2; border-radius: 24px; padding: 18px 14px; display: flex; flex-direction: column; gap: 12px; }
+.guide-box h2 { font-size: 18px; margin: 8px 0 0; }
+.guide-note { font-size: 15px; color: var(--text-light); line-height: 1.5; }
+.guide-note.soon { background: #FFF8E1; border-radius: 12px; padding: 8px 12px; color: var(--text); }
+.guide-spell { display: flex; gap: 10px; }
+.guide-spell button { font: inherit; color: var(--text); flex: 1; max-width: 150px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #FFF3E0; border: 3px solid #FFCC80; border-radius: 16px; padding: 10px 4px; }
+.guide-spell button.active { border-color: var(--primary-dark); }
+.guide-spell b { font-size: 24px; color: #BF5200; }
+.guide-spell .word-pic { width: 56px; height: 56px; object-fit: contain; border-radius: 10px; }
+.guide-pairs { display: flex; flex-direction: column; gap: 10px; }
+.guide-pair { font: inherit; color: var(--text); background: none; border: none; padding: 0; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.guide-pair .pair-word { font-size: 28px; padding: 8px 16px; min-width: 108px; text-align: center; }
+.guide-rule { display: flex; gap: 10px; align-items: flex-start; font-size: 17px; line-height: 1.5; }
+.guide-rule > span { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: bold; text-align: center; line-height: 28px; }
+@media (max-width: 460px) {
+  .exercise-card .pair-row { gap: 8px; }
+  .exercise-card .pair-word { font-size: min(46px, 10.5vw); padding: 10px 2.6vw; }
+}
+.vowel-title, .hint-text.small { text-align: center; word-break: keep-all; }
+.vowel-title b { font-size: 1.1em; }
+.vowel-guide, .vowel-link { word-break: keep-all; }

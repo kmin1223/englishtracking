@@ -158,6 +158,7 @@ scripts/
 - 날짜(`todayStr`, 연속 학습)는 기기 **현지 시간** 기준 (예전엔 UTC라 한국 아침 9시 전엔 '어제'로 계산됨)
 
 - **순서 규칙은 `src/lib/steps.js`** (2026-12-28): 배우기 직후 같은 단어를 묻지 않음(그림 기억으로 맞히는 것 방지), 아는 단어는 소리를 먼저 들려주지 않음, 보기는 글자가 비슷한 단어 우선(`ALIKE`는 그림이 헷갈리는 짝), 틀리면 다시 알려 주고 뒤에서 다시 냄(최대 2번, 기록은 처음 푼 결과만), 틀린 글자는 `profile.weakLetters`에 남아 몸풀기에 먼저 나옴
+- **짧은/긴 소리** (`src/data/vowels.js`, `components/Vowels.jsx`): 긴 소리를 처음 배우는 날(a39 i42 o45 u47 e50) 앞에 VowelTwo(한 글자 두 소리), 그 뒤 수업·복습에 VowelSort(듣고 짧은/긴 고르기 — 귀로 애매한 단어는 `sortable`이 뺌), 50일째 OpenVowel(go·me: 끝 모음은 긴 소리). 홈의 '모음 소리'(VowelGuide)는 언제든 열람. **짝(pairs)은 글자 하나만 더 붙은 단어만**(cap→cape, ran→rain). 읽기 문제 보기에는 길이만 다른 닮은 단어를 우선 넣음
 - **이어 하기** (`src/lib/resume.js`): 하다 만 자리는 그 기기에만 보관(`phonics_resume_v1`)
 - **문장** (`src/data/sentences.js`, 5일째부터 하루 2개): 그날까지 배운 단어만. 고치면 `node scripts/check-sentences.mjs`, 소리는 `generate-word-audio.mjs`가 `public/sounds/sentences/`에 만듦
 - **lesson**: newLetters마다 [LetterIntro→SoundQuiz] + 새 단어 2~3개씩 [Blend→Speak] 뒤에 섞어서 [WordQuiz], 이미 배운 단어는 WordQuiz만. `title`이 있으면 홈 버튼에 표시. `pairs`가 있으면 단어 뒤에 MagicEPair 스텝
