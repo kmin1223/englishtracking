@@ -54,5 +54,22 @@ for (const [id, s] of Object.entries(sentences)) {
     ws.on('error', reject)
   })
 }
+// 한국어 설명 목소리 (src/data/voice.js) → public/sounds/ko/{id}.mp3
+const { voice } = await import('../src/data/voice.js')
+const K_DIR = join(__dirname, '..', 'public', 'sounds', 'ko')
+mkdirSync(K_DIR, { recursive: true })
+const ko = new MsEdgeTTS()
+await ko.setMetadata('ko-KR-SunHiNeural', OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3)
+for (const [id, text] of Object.entries(voice)) {
+  const file = join(K_DIR, `${id}.mp3`)
+  if (existsSync(file)) continue
+  const { audioStream } = await ko.toStream(text, { rate: '-6%', pitch: '+12%' })
+  await new Promise((resolve, reject) => {
+    const ws = createWriteStream(file)
+    audioStream.pipe(ws)
+    ws.on('finish', resolve)
+    ws.on('error', reject)
+  })
+}
 console.log(`완료: ${done}개 → ${OUT_DIR}`)
 process.exit(0)

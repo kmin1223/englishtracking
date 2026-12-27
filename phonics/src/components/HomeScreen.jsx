@@ -92,7 +92,7 @@ export default function HomeScreen({ profile, reviewCount, dueCount, resume, onR
 
       <button className="vowel-link" onClick={() => { unlockSpeech(); onVowels() }}>
         <span className="vowel-link-letters">a e i o u</span>
-        <span><b>모음 소리</b><small>짧은 소리와 긴 소리를 눌러서 들어요</small></span>
+        <span><b>모음 소리 만화</b><small>글자 친구들이 말로 알려 줘요</small></span>
         <span aria-hidden="true">▶</span>
       </button>
     </div>

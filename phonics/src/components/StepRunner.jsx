@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { LetterIntro, SoundQuiz, BlendStep, WordQuiz, SpeakWord, SightWordStep, SightQuiz, MagicEPair, SentenceStep } from './Exercises'
-import { VowelTwo, VowelSort, OpenVowel } from './Vowels'
+import { VowelTwo, VowelSort } from './Vowels'
+import VowelMovie from './VowelMovie'
 import { vowels, openWords } from '../data/vowels'
 import { stopAudio, preloadPhonemes, preloadWords, preloadSentences } from '../lib/audio'
 import { sightWords, words, letterInfo } from '../data/curriculum'
@@ -96,9 +97,10 @@ export default function StepRunner({ initialSteps, initialIdx = 0, profile, lett
         {step.kind === 'speak' && <SpeakWord key={key} wordId={step.word} onDone={done} />}
         {step.kind === 'wordQuiz' && <WordQuiz key={key} wordId={step.word} pool={wordPool} onDone={done} />}
         {step.kind === 'pair' && <MagicEPair key={key} short={step.short} long={step.long} onDone={done} />}
-        {step.kind === 'vowelTwo' && <VowelTwo key={key} vowel={step.vowel} again={step.again} onDone={done} />}
+        {step.kind === 'vowelTwo' && !step.again && <VowelMovie key={key} id={step.vowel} onDone={done} />}
+        {step.kind === 'vowelTwo' && step.again && <VowelTwo key={key} vowel={step.vowel} again={step.again} onDone={done} />}
         {step.kind === 'vowelSort' && <VowelSort key={key} wordId={step.word} onDone={done} />}
-        {step.kind === 'openVowel' && <OpenVowel key={key} onDone={done} />}
+        {step.kind === 'openVowel' && <VowelMovie key={key} id="end" onDone={done} />}
         {step.kind === 'sightWord' && <SightWordStep key={key} word={step.word} ko={sightWords[step.word]?.ko || ''} onDone={done} />}
         {step.kind === 'sightQuiz' && <SightQuiz key={key} word={step.word} options={sightOptions(step.word, profile)} onDone={done} />}
         {step.kind === 'sentence' && <SentenceStep key={key} id={step.id} pool={wordPool} onDone={done} />}

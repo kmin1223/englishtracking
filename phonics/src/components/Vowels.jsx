@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
-import { playPhoneme, playWord, stopAudio } from '../lib/audio'
+import { playPhoneme, playWord, playVoice, stopAudio } from '../lib/audio'
 import { words } from '../data/curriculum'
 import { VOWELS, vowels, openWords, vowelOf } from '../data/vowels'
 import { WordPic, Tiles, PairWord } from './Exercises'
+import VowelMovie, { Buddy } from './VowelMovie'
 
 const delay = ms => new Promise(r => setTimeout(r, ms))
 const LABEL = { short: '짧은 소리', long: '긴 소리' }
@@ -63,14 +64,19 @@ export function VowelTwo({ vowel, onDone, again = false }) {
 }
 
 // ── 수업·복습: 듣고 짧은 소리인지 긴 소리인지 고르기 ─────────────────────────
+let asked = false   // 문제 설명 목소리는 앱을 켠 동안 처음 한 번만
 export function VowelSort({ wordId, onDone }) {
   const x = vowelOf(wordId)
   const answer = x.long ? 'long' : 'short'
   const [selected, setSelected] = useState(null)
   const ok = selected === answer
   useEffect(() => {
-    const t = setTimeout(() => playWord(wordId), 400)
-    return () => clearTimeout(t)
+    let gone = false
+    const t = setTimeout(async () => {
+      if (!asked) { asked = true; if (await playVoice('ask') === 'stopped' || gone) return }
+      playWord(wordId)
+    }, 400)
+    return () => { gone = true; clearTimeout(t); stopAudio() }
   }, [])
   useEffect(() => {
     if (!selected) return
@@ -117,28 +123,9 @@ function OpenPairs({ playing, onTap, disabled }) {
   )
 }
 
-// ── 수업: 모음이 끝에 오면 (go, me) ──────────────────────────────────────────
-export function OpenVowel({ onDone }) {
-  const [playing, setPlaying] = useState(null)
-  const [ready, setReady] = useState(false)
-  const run = useSequence()
-  const say = (a, b) => [async () => { setPlaying(b); await playWord(a) }, () => playWord(b)]
-  useEffect(() => {
-    run([() => delay(300), ...say(...openWords[0]), ...say(...openWords[2])]).then(ok => { if (ok) { setPlaying(null); setReady(true) } })
-  }, [])
-  return (
-    <div className="exercise-card">
-      <div className="exercise-type-label">모음이 맨 끝에 오면?</div>
-      <div className="vowel-title">끝에 있는 모음은<br /><b>긴 소리</b>가 나요</div>
-      <OpenPairs playing={playing} disabled={!ready} onTap={(a, b) => run(say(a, b)).then(ok => { if (ok) setPlaying(null) })} />
-      <div className="hint-text small">누르면 들려요</div>
-      <button className="btn-primary" disabled={!ready} onClick={() => onDone(true)}>다음 ▶</button>
-    </div>
-  )
-}
-
 // ── 홈에서 여는 설명 화면 ────────────────────────────────────────────────────
 export function VowelGuide({ profile, onBack }) {
+  const [movie, setMovie] = useState(null)
   const [v, setV] = useState('a')
   const [active, setActive] = useState(null)
   const run = useSequence()
@@ -153,10 +140,16 @@ export function VowelGuide({ profile, onBack }) {
       <PairWord word={a} active={active === b} /><span className="pair-arrow">→</span><PairWord word={b} from={a} active={active === b} />
     </button>
   )
+  if (movie) return <div className="screen lesson-screen"><VowelMovie id={movie} game onDone={() => setMovie(null)} onBack={() => setMovie(null)} /></div>
   return (
     <div className="screen vowel-guide">
       <div className="guide-head"><button className="back-btn" onClick={onBack} aria-label="뒤로">◀</button><h1>모음 소리</h1></div>
-      <p className="guide-lead">영어의 모음 <b>a e i o u</b>는 글자 하나에 소리가 두 개씩 있어요. <b className="t-short">짧은 소리</b>와 <b className="t-long">긴 소리</b>예요. 긴 소리는 길게 끄는 소리가 아니라 <b>글자 이름과 같은 소리</b>예요.</p>
+      <div className="movie-list">
+        {VOWELS.map(k => <button key={k} onClick={() => { play(null, []); stopAudio(); setMovie(k) }} aria-label={`${k} 만화 보기`}><Buddy ch={k} /><span>▶</span></button>)}
+        <button className="wide" onClick={() => { stopAudio(); setMovie('team') }} aria-label="모음 둘 만화 보기"><Buddy ch="o" tone="long" /><Buddy ch="a" hush /><span>▶</span></button>
+        <button className="wide" onClick={() => { stopAudio(); setMovie('end') }} aria-label="끝에 오는 모음 만화 보기"><b>g</b><Buddy ch="o" tone="long" /><span>▶</span></button>
+      </div>
+      <h2 className="guide-sub">눌러서 들어요</h2>
       <div className="vowel-tabs">
         {VOWELS.map(k => <button key={k} className={k === v ? 'on' : ''} aria-pressed={k === v} onClick={() => { play(null, []); stopAudio(); setV(k) }}>{k}</button>)}
       </div>
@@ -174,7 +167,9 @@ export function VowelGuide({ profile, onBack }) {
         <h2>들으면서 비교해요</h2>
         <div className="guide-pairs">{x.pairs.map(([a, b]) => pair(a, b))}</div>
       </section>
-      <section className="guide-box">
+      <details className="guide-box">
+        <summary>어른이 읽는 설명</summary>
+        <div className="guide-note">긴 소리는 길게 끄는 소리가 아니라 글자 이름과 같은 소리예요.</div>
         <h2>언제 긴 소리가 날까요?</h2>
         <div className="guide-rule"><span>1</span><div>끝에 <b>e</b>가 붙으면 앞의 모음이 긴 소리가 나요. e는 소리가 안 나요.</div></div>
         {pair('cap', 'cape')}
@@ -183,7 +178,7 @@ export function VowelGuide({ profile, onBack }) {
         <div className="guide-rule"><span>3</span><div>짧은 단어에서 모음이 맨 끝에 오면 긴 소리가 나요.</div></div>
         <OpenPairs playing={active} onTap={(a, b) => play(b, [() => playWord(a), () => playWord(b)])} />
         <div className="guide-note">have, said처럼 규칙과 다른 단어도 있어요. 그런 단어는 특별 단어로 따로 외워요.</div>
-      </section>
+      </details>
     </div>
   )
 }

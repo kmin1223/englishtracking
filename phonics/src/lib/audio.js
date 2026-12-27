@@ -33,6 +33,9 @@ export function playSentence(id, text) {
     if (ok === false) return speak(text)
   })
 }
+// 한국어 설명: /sounds/ko/{id}.mp3 (data/voice.js)
+export function playVoice(id) { return playFile(`${BASE}sounds/ko/${id}.mp3`, 9000) }
+export function preloadVoice(ids) { ids.forEach(id => getAudio(`${BASE}sounds/ko/${id}.mp3`)) }
 export function preloadSentences(ids) { ids.forEach(id => getAudio(`${BASE}sounds/sentences/${id}.mp3`)) }
 
 // 지금 나오고 있는 소리 (한 번에 하나만 — 🔊를 여러 번 눌러도 겹치지 않게)
@@ -48,7 +51,7 @@ export function stopAudio() {
 }
 
 // resolve(true) = 정상 재생 완료, resolve(false) = 재생 실패(→ TTS 폴백), resolve('stopped') = 다른 소리/나가기로 중단
-function playFile(src) {
+function playFile(src, limit = 5000) {
   stopAudio()
   return new Promise(resolve => {
     const a = getAudio(src)
@@ -66,7 +69,7 @@ function playFile(src) {
     const onEnd = () => finish(true)
     const onErr = () => finish(false)
     // 재생 실패 대비 타임아웃
-    const fb = setTimeout(onEnd, 5000)
+    const fb = setTimeout(onEnd, limit)
     a.addEventListener('ended', onEnd)
     a.addEventListener('error', onErr)
     current = { audio: a, finish }
