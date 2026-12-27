@@ -1,4 +1,5 @@
-// 3D 아바타 (KayKit 캐릭터, CC0) — 사진 찍기(snapshot)와 움직이는 화면(mount)
+// 3D 아바타 — 사진 찍기(snapshot)와 움직이는 화면(mount)
+// 모양은 블렌더로 만든 hero_*.glb (scripts/build_heroes3d.py → merge_heroes.mjs), 뼈대·움직임은 KayKit(CC0), 색은 여기서 입힘(HPAL)
 // look = { cls, tier, shape(무기 모양), weapon(무기 빛), dye, cape, head, anim, t, crop }
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -9,58 +10,45 @@ import { MON, MON_LEN, monFile, monster } from './mon3d.js';
 const BASE = new URL('./', import.meta.url).href;
 const loader = new GLTFLoader();
 const models = {};
-const load = (cls) => (models[cls] = models[cls] || loader.loadAsync(BASE + cls + '.glb'));
+const load = (cls) => (models[cls] = models[cls] || loader.loadAsync(BASE + (cls in HPAL ? 'hero_' : '') + cls + '.glb').then(keep));
 let weaponsGltf = null; // 다른 캐릭터 무기 모음 (무기 모양을 고른 경우에만 받음)
-const loadWeapons = () => (weaponsGltf = weaponsGltf || loader.loadAsync(BASE + 'weapons.glb'));
+const loadWeapons = () => (weaponsGltf = weaponsGltf || loader.loadAsync(BASE + 'hero_shop.glb').then(keep));
 
 // 캐릭터별 부품 이름
 const PARTS = {
-  knight: { weapons: ['1H_Sword', '2H_Sword', '1H_Sword_Offhand', 'Round_Shield', 'Badge_Shield', 'Rectangle_Shield', 'Spike_Shield'],
-    tiers: [['1H_Sword'], ['1H_Sword', 'Round_Shield'], ['2H_Sword', 'Badge_Shield'], ['2H_Sword', 'Spike_Shield']], main: ['1H_Sword', '2H_Sword'], idle: '2H_Melee_Idle', handR: '1H_Sword', handL: 'Round_Shield', rRot: [0, Math.PI, 0],
-    scale: { '1H_Sword': 1.4, '2H_Sword': 1.15, Round_Shield: 1.25, Badge_Shield: 1.25, Spike_Shield: 1.25 }, up: true,
-    cape: 'Knight_Cape', capeDefault: false, head: 'Knight_Head', gear: 'Knight_Helmet', dye: ['Knight_Body', 'Knight_ArmLeft', 'Knight_ArmRight', 'Knight_LegLeft', 'Knight_LegRight', 'Knight_Helmet'] },
-  wizard: { weapons: ['1H_Wand', '2H_Staff', 'Spellbook', 'Spellbook_open'],
-    tiers: [['2H_Staff'], ['2H_Staff', 'Spellbook'], ['2H_Staff', 'Spellbook_open'], ['2H_Staff', 'Spellbook_open']], main: ['2H_Staff'], orb: '2H_Staff', idle: '2H_Melee_Idle', handR: '2H_Staff', handL: 'Spellbook', rRot: [0, Math.PI, 0],
-    scale: { '2H_Staff': 1.15, Spellbook: 1.3, Spellbook_open: 1.3 }, up: true,
-    cape: 'Mage_Cape', capeDefault: false, head: 'Mage_Head', gear: 'Mage_Hat', dye: ['Mage_Body', 'Mage_ArmLeft', 'Mage_ArmRight', 'Mage_LegLeft', 'Mage_LegRight'] },
-  archer: { weapons: ['Knife', 'Knife_Offhand', '1H_Crossbow', '2H_Crossbow', 'Throwable'],
-    tiers: [['1H_Crossbow'], ['2H_Crossbow'], ['2H_Crossbow', 'Knife_Offhand'], ['2H_Crossbow', 'Knife_Offhand']], main: ['1H_Crossbow', '2H_Crossbow'], handR: '1H_Crossbow', handL: 'Knife_Offhand', rRot: [0, Math.PI, 0], grip: { '1H_Crossbow': [0, Math.PI, 0], '2H_Crossbow': [0, Math.PI, 0] },
-    scale: { '1H_Crossbow': 1.4, '2H_Crossbow': 1.2, Knife_Offhand: 1.5 },
-    cape: 'Rogue_Cape', capeDefault: false, head: 'Rogue_Head_Hooded', gear: null, dye: ['Rogue_Body', 'Rogue_ArmLeft', 'Rogue_ArmRight', 'Rogue_LegLeft', 'Rogue_LegRight'] },
-  monster: { weapons: ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], tiers: [['Skeleton_Axe'], ['Skeleton_Axe'], ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], ['Skeleton_Axe', 'Skeleton_Shield_Large_A']], main: ['Skeleton_Axe'], idle: '2H_Melee_Idle', handR: 'Skeleton_Axe', handL: 'Skeleton_Shield_Large_A',
-    scale: { Skeleton_Axe: 1.2, Skeleton_Shield_Large_A: 1.1 }, up: true,
-    cape: 'Skeleton_Warrior_Cloak', capeDefault: true, head: 'Skeleton_Warrior_Head', gear: 'Skeleton_Warrior_Helmet', dye: ['Skeleton_Warrior_Body', 'Skeleton_Warrior_LegLeft', 'Skeleton_Warrior_LegRight', 'Skeleton_Warrior_Helmet'] },
-  // 로봇 영웅: 기사와 같은 뼈대·움직임에 광선포·광선검·육각 방어막 (Blender로 만듦, blender/heroes_lp.blend의 H_mech)
-  mech: { weapons: ['Mech_Blaster', 'Mech_Saber', 'Mech_Shield'],
-    tiers: [['Mech_Blaster'], ['Mech_Blaster', 'Mech_Shield'], ['Mech_Saber', 'Mech_Shield'], ['Mech_Saber', 'Mech_Shield']], main: ['Mech_Blaster', 'Mech_Saber'], idle: '2H_Melee_Idle', handR: 'Mech_Blaster', handL: 'Mech_Shield', rRot: [0, Math.PI, 0],
-    scale: { Mech_Blaster: 1.5, Mech_Saber: 0.92, Mech_Shield: 1.2 }, up: true, noUp: ['Mech_Blaster'],
-    cape: 'Mech_Cape', capeDefault: false, head: 'Mech_Head', gear: 'Mech_Helmet', dye: ['Mech_Body', 'Mech_ArmLeft', 'Mech_ArmRight', 'Mech_LegLeft', 'Mech_LegRight', 'Mech_Helmet'] },
+  knight: { weapons: ['1H_Sword', '2H_Sword', 'Round_Shield', 'Badge_Shield'], tiers: [['1H_Sword'], ['1H_Sword', 'Round_Shield'], ['2H_Sword', 'Badge_Shield'], ['2H_Sword', 'Badge_Shield']], main: ['1H_Sword', '2H_Sword'], idle: '2H_Melee_Idle', rRot: [0, Math.PI, 0], up: true, head: 'head', gear: 'gear', dye: ['body'] },
+  wizard: { weapons: ['2H_Staff', 'Spellbook', 'Spellbook_open'], tiers: [['2H_Staff'], ['2H_Staff', 'Spellbook'], ['2H_Staff', 'Spellbook_open'], ['2H_Staff', 'Spellbook_open']], main: ['2H_Staff'], idle: '2H_Melee_Idle', rRot: [0, Math.PI, 0], up: true, head: 'head', gear: 'gear', dye: ['body'] },
+  archer: { weapons: ['Knife_Offhand', '1H_Crossbow', '2H_Crossbow'], tiers: [['1H_Crossbow'], ['2H_Crossbow'], ['2H_Crossbow', 'Knife_Offhand'], ['2H_Crossbow', 'Knife_Offhand']], main: ['1H_Crossbow', '2H_Crossbow'], rRot: [0, Math.PI, 0], grip: { '1H_Crossbow': [0, Math.PI, 0], '2H_Crossbow': [0, Math.PI, 0] }, head: 'head', gear: 'gear', dye: ['body'] },
+  monster: { weapons: ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], tiers: [['Skeleton_Axe'], ['Skeleton_Axe'], ['Skeleton_Axe', 'Skeleton_Shield_Large_A'], ['Skeleton_Axe', 'Skeleton_Shield_Large_A']], main: ['Skeleton_Axe'], idle: '2H_Melee_Idle', up: true, head: 'head', gear: 'gear', dye: ['body'] },
+  mech: { weapons: ['Mech_Blaster', 'Mech_Saber', 'Mech_Shield'], tiers: [['Mech_Blaster'], ['Mech_Blaster', 'Mech_Shield'], ['Mech_Saber', 'Mech_Shield'], ['Mech_Saber', 'Mech_Shield']], main: ['Mech_Blaster', 'Mech_Saber'], idle: '2H_Melee_Idle', rRot: [0, Math.PI, 0], up: true, head: 'head', gear: 'gear', dye: ['body'] },
   enemy_minion: { weapons: ['Skeleton_Blade'], tiers: [['Skeleton_Blade'], ['Skeleton_Blade'], ['Skeleton_Blade'], ['Skeleton_Blade']], main: [], cape: null, head: 'Skeleton_Minion_Head', gear: null, dye: [], idle: 'Idle_Combat' },
   enemy_rogue: { weapons: ['Skeleton_Crossbow'], tiers: [['Skeleton_Crossbow'], ['Skeleton_Crossbow'], ['Skeleton_Crossbow'], ['Skeleton_Crossbow']], main: [], cape: null, head: 'Skeleton_Rogue_Head', gear: null, dye: [], idle: 'Idle_Combat' },
   enemy_mage: { weapons: ['Skeleton_Staff'], tiers: [['Skeleton_Staff'], ['Skeleton_Staff'], ['Skeleton_Staff'], ['Skeleton_Staff']], main: [], cape: null, head: 'Skeleton_Mage_Hat', gear: null, dye: [], idle: 'Idle_Combat' },
 };
 const TIER = [{ c: 0xb07a4a }, { c: 0xffffff }, { c: 0xffc94a, e: 0x6a4200, ei: 0.35, glow: 0xffc94a, gi: 0.25 }, { c: 0xffd76a, e: 0xffa000, ei: 0.9, glow: 0xffb000, gi: 0.55, light: true }];
 const SKIN = { weapon_flame: { c: 0xff7a5a, e: 0xff3300, ei: 0.9, glow: 0xff5a20, gi: 0.5, light: true }, weapon_frost: { c: 0xb8dcff, e: 0x3a8cff, ei: 0.8, glow: 0x6fb4ff, gi: 0.5, light: true }, weapon_shadow: { c: 0x8a78ff, e: 0x3b1fb8, ei: 0.9, glow: 0x7a5cff, gi: 0.5, light: true }, weapon_star: { c: 0xffffff, e: 0xffe08a, ei: 1.1, glow: 0xfff2b0, gi: 0.6, light: true } };
-// 캐릭터마다 어떤 색을 물들일지 (h 0~360, s·l 0~1, c = 색이 얼마나 진한지). 피부·금장식·나무는 그대로 둠
-const DYE_PICK = {
-  knight: (h, s, l, c) => c < 0.15 && l > 0.3, wizard: (h, s) => h > 220 && h < 300 && s > 0.12, archer: (h, s) => h > 75 && h < 175 && s > 0.12,
-  monster: (h, s, l, c) => ((h > 325 || h < 8) && s > 0.3 && l > 0.4) || (c < 0.15 && l > 0.25), mech: (h, s, l, c) => c < 0.15 && l > 0.5 };
-const DYE_PARTS = { knight: /^Knight_(Body|Arm|Leg|Helmet)/, wizard: /^Mage_(Body|Arm|Leg|Hat|Cape)/, archer: /^Rogue_(Body|Arm|Leg|Head|Cape)/, monster: /^Skeleton_Warrior_(Helmet|Cloak)/, mech: /^Mech_(Body|Arm|Leg|Helmet|Head)/ };
-const DYE_HUE = { dye_shadow: [250, 0.16, 0.42], dye_flame: [6, 0.78, 0.72], dye_frost: [205, 0.75, 0.86], dye_forest: [128, 0.5, 0.62], dye_gold: [42, 0.88, 0.8] };
-const dyedGeo = new Map();
-function dyeMesh(cls, o, dye) {
-  const D = DYE_HUE[dye], pick = DYE_PICK[cls]; if (!D || !pick || !o.geometry.attributes.color) return;
-  const key = cls + '|' + o.name + '|' + o.geometry.uuid + '|' + dye;
-  if (!dyedGeo.has(key)) {
-    const g = o.geometry.clone(), src = g.attributes.color, n = src.count, out = new Float32Array(n * 3), c = new THREE.Color(), q = {};
-    for (let i = 0; i < n; i++) {
-      c.setRGB(src.getX(i), src.getY(i), src.getZ(i)); c.getHSL(q, THREE.SRGBColorSpace);
-      if (pick(q.h * 360, q.s, q.l, q.s * (1 - Math.abs(2 * q.l - 1)))) c.setHSL(D[0] / 360, D[1], Math.max(0.1, Math.min(0.9, (0.18 + q.l * 0.62) * D[2])), THREE.SRGBColorSpace);
-      out[i * 3] = c.r; out[i * 3 + 1] = c.g; out[i * 3 + 2] = c.b;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(out, 3)); dyedGeo.set(key, g);
-  }
-  o.geometry = dyedGeo.get(key);
+// 영웅 색: A 갑옷 · B 가죽 · C 장식 · D 어두운 쇠 · M 천 · S 살 · H 머리털 · G 빛. 염색약은 dyeTo 재질만 바꿈
+const HPAL = {
+  knight: { A: 0xdfe6f4, B: 0x4a3a40, C: 0, D: 0x566079, M: 0x2458d0, G: 0x5fd8ff, dyeTo: { A: 0, M: 1 }, metal: 0.55 },
+  wizard: { A: 0x4b3cc4, B: 0x5a3d2a, C: 0, D: 0x4a4a60, M: 0x8f62f2, S: 0xf7cba6, H: 0xe6e9ff, G: 0xc78bff, E: 0x7a3fe0, dyeTo: { A: 0, M: 1 } },
+  archer: { A: 0x2f9d5c, B: 0x74492a, C: 0, D: 0x4d5560, M: 0xd0552f, S: 0xf4c49c, H: 0xf0b84a, G: 0x7dffa8, E: 0x169a58, dyeTo: { A: 0, M: 1 } },
+  monster: { A: 0xa8323f, B: 0x5a3a2c, C: 0xf4e6c6, D: 0, M: 0x7a2436, S: 0x8560c4, H: 0x33285c, G: 0xff5a8a, dyeTo: { A: 1, M: 1, S: 0 } },
+  mech: { A: 0xeef3fb, B: 0x3b4458, C: 0, D: 0x39435a, M: 0x2f6fe0, G: 0x5ff4ff, dyeTo: { A: 0 }, metal: 0.4 },
+};
+const TRIM = [[0xc98d5a, 0.45], [0xffd071, 0.6], [0xffc23a, 0.72], [0xffcf4a, 0.8]]; // 레벨 단계마다 장식 쇠: 구리 → 금 → 빛나는 금
+const DYE = { dye_shadow: [0x3d3660, 0x6a45c0], dye_flame: [0xe0402c, 0xff9a2a], dye_frost: [0x82c8f6, 0xeaf7ff], dye_forest: [0x3fa04e, 0xc4dc62], dye_gold: [0xf6bb36, 0xfff0b8] };
+const FACEAT = { knight: [0.93, 1.36], wizard: [0.87, 1.12], archer: [0.88, 1.08], monster: [0.93, 1.5], mech: [0.9, 1.2] }; // 얼굴 사진: 가운데 높이, 거리 (키에 대한 비율)
+const HEADAT = { knight: [2.07, 0.225, 0.42], wizard: [2.07, 0.225, 0.66], archer: [2.07, 0.245, 0.27], monster: [2.05, 0.225, 0.3], mech: [2.07, 0.225, 0.27] }; // 머리 한가운데 높이, 반지름, 거기서 꼭대기까지
+const KEEP_GEAR = /head_w_|head_m_(crown|flame)|head_a_feather|head_r_halo/; // 원래 머리 장식(모자·뿔)을 그대로 두는 아이템
+function paint(cls, o, look, tier) {
+  const p = HPAL[cls], k = o.material.name.slice(-1), w = o.material.name[0] === 'w', dye = !w && DYE[look.dye] && k in p.dyeTo ? DYE[look.dye][p.dyeTo[k]] : null;
+  const c = k === 'K' ? 0x14121c : k === 'W' ? 0xffffff : w && k === 'A' ? (cls === 'monster' ? 0xcfd6e2 : 0xe4ebf6) : dye ?? (p[k] || TRIM[tier][0]), trim = !p[k] && !dye && /[CD]/.test(k), m = o.material;
+  m.color.setHex(c); m.metalness = trim ? TRIM[tier][1] : dye === DYE.dye_gold[0] ? 0.7 : { A: w ? 0.38 : p.metal ?? 0.12, D: 0.4, C: 0.3 }[k] ?? 0; m.roughness = { A: w || p.metal ? 0.34 : 0.6, C: 0.32, D: 0.45, S: 0.62, H: 0.6, K: 0.25, W: 0.4, M: 0.85, B: 0.7 }[k] ?? 0.5;
+  if (trim && tier >= 2) { m.emissive.setHex(0x6a4200); m.emissiveIntensity = tier >= 3 ? 0.55 : 0.25; }
+  if (k === 'G') { m.map = null; m.emissive.setHex(c); m.emissiveIntensity = 0.9 + tier * 0.15; m.roughness = 0.2; }
+  if (k === 'S' && cls !== 'monster') { m.color.multiplyScalar(1.3); m.emissive.setHex(c); m.emissiveMap = m.map; m.emissiveIntensity = 0.22; } // 모자 그늘에서도 얼굴이 밝게
+  if (k === 'E') { m.map = null; m.emissive.setHex(c); m.emissiveIntensity = 0.25; m.roughness = 0.15; }
+  if (/[MAH]/.test(k)) m.side = THREE.DoubleSide;
 }
 const CAPE = { cape_crimson: 0xd24a4a, cape_royal: 0x3d7be0, cape_emerald: 0x2fb08a, cape_violet: 0x7f6be8, cape_shadow: 0x4a4a55, cape_gold: 0xffc23a };
 const HAT = { head_w_hat: 0x3a3a8c, head_w_starhat: 0x3d78e0 };
@@ -73,127 +61,32 @@ function tint(o, c, e, ei) {
   mat(o).forEach((m) => { if (/^LP_Glow/.test(m.name)) return; /* 빛나는 부분(눈·광선)은 색을 바꾸지 않음 */ m.color.setHex(c); if (e !== undefined) { m.emissive = new THREE.Color(e); m.emissiveIntensity = ei || 0.5; } });
 }
 
-// 무기 모양 (상점 아이템). r = 오른손, l = 왼손. m = weapons.glb 모델, p = 직접 만든 모양, own = 캐릭터에 원래 있는 부품
+// 무기 모양 (상점 아이템). r = 오른손, l = 왼손. m = hero_shop.glb 모델(build_heroes3d.py 의 shop), own = 캐릭터에 원래 있는 부품, flip = 앞이 -z (손 방향)
+const SH = [0, 0, 0.1];
 const SHAPES = {
-  wpn_k_axe: { r: { m: 'axe_1handed', s: 1.4 }, l: { m: 'shield_square', s: 1.25, pos: [0, 0.02, 0.16] } },
-  wpn_k_hammer: { r: { p: 'hammer', s: 1.05 }, l: { own: 'Round_Shield' } },
-  wpn_k_lance: { r: { p: 'lance', s: 0.95 }, l: { m: 'shield_round_barbarian', s: 1.25, pos: [0, 0.02, 0.16] } },
-  wpn_k_greataxe: { r: { m: 'axe_2handed', s: 1.05 } },
-  wpn_w_wand: { r: { p: 'starWand', s: 1.15 }, l: { own: 'Spellbook_open' } },
-  wpn_w_bone: { r: { m: 'Skeleton_Staff', s: 1.35 } },
-  wpn_w_orb: { r: { p: 'orbStaff', s: 1.05 } },
-  wpn_w_moon: { r: { p: 'moonStaff', s: 1.05 } },
-  wpn_a_bow: { r: { p: 'bow', s: 1.08, rot: [0, Math.PI, Math.PI / 2] } },
-  wpn_a_daggers: { r: { m: 'dagger', s: 1.4 }, l: { m: 'dagger', s: 1.4 } },
-  wpn_a_axes: { r: { m: 'axe_1handed', s: 1.1 }, l: { m: 'axe_1handed', s: 1.1 } },
-  wpn_a_spear: { r: { p: 'spear', s: 1.05, up: true } },
-  wpn_m_blade: { r: { m: 'Skeleton_Blade', s: 1.25 }, l: { m: 'Skeleton_Shield_Small_A', s: 1.4, pos: [0, 0, 0.05] } },
-  wpn_m_staff: { r: { m: 'Skeleton_Staff', s: 1.1 } },
-  wpn_m_greataxe: { r: { m: 'axe_2handed', s: 1.05 } },
-  wpn_m_scythe: { r: { p: 'scythe', s: 1.05 } },
-  wpn_r_twin: { r: { p: 'blaster', s: 1.15, up: false }, l: { p: 'blaster', s: 1.15 } },
-  wpn_r_hammer: { r: { p: 'hammer', s: 1.05 }, l: { own: 'Mech_Shield' } },
-  wpn_r_lance: { r: { p: 'lance', s: 0.95 }, l: { own: 'Mech_Shield' } },
-  wpn_r_cannon: { r: { p: 'cannon', s: 1.05 } },
+  wpn_k_axe: { r: { m: 'Axe', s: 1.15 }, l: { m: 'SquareShield', pos: SH } },
+  wpn_k_hammer: { r: { m: 'Hammer' }, l: { own: 'Round_Shield' } },
+  wpn_k_lance: { r: { m: 'Lance' }, l: { m: 'SunShield', pos: SH } },
+  wpn_k_greataxe: { r: { m: 'Greataxe' } },
+  wpn_w_wand: { r: { m: 'StarWand' }, l: { own: 'Spellbook_open' } },
+  wpn_w_bone: { r: { m: 'BoneStaff' } },
+  wpn_w_orb: { r: { m: 'OrbStaff' } },
+  wpn_w_moon: { r: { m: 'MoonStaff' } },
+  wpn_a_bow: { r: { m: 'Bow', rot: [0, Math.PI, Math.PI / 2] } },
+  wpn_a_daggers: { r: { m: 'Dagger', s: 1.1 }, l: { m: 'Dagger', s: 1.1 } },
+  wpn_a_axes: { r: { m: 'Axe', s: 0.78 }, l: { m: 'Axe', s: 0.78 } },
+  wpn_a_spear: { r: { m: 'Spear', up: true } },
+  wpn_m_blade: { r: { m: 'BoneBlade' }, l: { m: 'SpikeShield', pos: SH } },
+  wpn_m_staff: { r: { m: 'BoneStaff' } },
+  wpn_m_greataxe: { r: { m: 'Greataxe', s: 1.05 } },
+  wpn_m_scythe: { r: { m: 'Scythe' } },
+  wpn_r_twin: { r: { m: 'Blaster', s: 1.25, up: false }, l: { m: 'Blaster', s: 1.25 } },
+  wpn_r_hammer: { r: { m: 'Hammer' }, l: { own: 'Mech_Shield' } },
+  wpn_r_lance: { r: { m: 'Lance' }, l: { own: 'Mech_Shield' } },
+  wpn_r_cannon: { r: { m: 'Cannon', up: true } },
 };
-// 직접 만든 무기: 손잡이가 원점, 위로 +Y, 앞으로 +Z. userData.metal 부품만 단계 색을 입힘
-const PROC = (() => {
-  const M = (c, o = {}) => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.55, metalness: o.mt ?? 0.15, flatShading: true, emissive: o.e || 0, emissiveIntensity: o.ei || 0 }); return m; };
-  const part = (geo, mat, metal, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (metal) m.userData.metal = true; return m; };
-  const wood = () => M(0x7a4a2a), steel = () => M(0xc9d1db, { mt: 0.4, r: 0.4 }), gold = () => M(0xffc94a, { mt: 0.4, r: 0.35 });
-  return {
-    hammer() {
-      const g = new THREE.Group();
-      g.add(part(new THREE.CylinderGeometry(0.05, 0.055, 1.35, 8), wood(), false, 0, 0.45));
-      g.add(part(new THREE.BoxGeometry(0.62, 0.32, 0.32), steel(), true, 0, 1.1));
-      g.add(part(new THREE.BoxGeometry(0.66, 0.08, 0.36), gold(), false, 0, 1.1));
-      const sp = part(new THREE.ConeGeometry(0.09, 0.3, 6), steel(), true, -0.45, 1.1); sp.rotation.z = Math.PI / 2; g.add(sp);
-      g.add(part(new THREE.ConeGeometry(0.07, 0.25, 6), steel(), true, 0, 1.38));
-      g.add(part(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 8), gold(), false, 0, -0.2));
-      return g;
-    },
-    lance() {
-      const g = new THREE.Group();
-      g.add(part(new THREE.CylinderGeometry(0.04, 0.06, 2.0, 8), M(0xf1ebe0), false, 0, 0.5));
-      const v = part(new THREE.ConeGeometry(0.2, 0.42, 10), steel(), true, 0, 0.12); v.rotation.x = Math.PI; g.add(v);
-      g.add(part(new THREE.ConeGeometry(0.1, 0.5, 6), steel(), true, 0, 1.75));
-      [0.7, 1.1].forEach((y) => g.add(part(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 8), M(0x3d7be0), false, 0, y)));
-      return g;
-    },
-    bow() {
-      const g = new THREE.Group(); const inner = new THREE.Group();
-      const R = 0.78, a = 0.42 * Math.PI;
-      const arc = part(new THREE.TorusGeometry(R, 0.05, 6, 28, 2 * a), M(0x8a5a33), true, -R, 0); arc.rotation.z = -a; inner.add(arc);
-      const tx = R * Math.cos(a) - R, ty = R * Math.sin(a);
-      inner.add(part(new THREE.CylinderGeometry(0.008, 0.008, 2 * ty, 4), M(0xf5f5f5), false, tx, 0));
-      inner.add(part(new THREE.CylinderGeometry(0.065, 0.065, 0.22, 8), M(0x3b2a20), false, 0, 0));
-      [-1, 1].forEach((d) => inner.add(part(new THREE.ConeGeometry(0.06, 0.16, 6), gold(), false, tx + 0.02, d * ty)));
-      inner.rotation.y = -Math.PI / 2; g.add(inner);
-      return g;
-    },
-    orbStaff() {
-      const g = new THREE.Group();
-      g.add(part(new THREE.CylinderGeometry(0.05, 0.065, 1.9, 8), wood(), false, 0, 0.35));
-      g.add(part(new THREE.CylinderGeometry(0.1, 0.07, 0.12, 8), gold(), true, 0, 1.32));
-      for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const c = part(new THREE.ConeGeometry(0.04, 0.34, 5), gold(), true, Math.sin(a) * 0.13, 1.5, Math.cos(a) * 0.13); c.rotation.set(Math.cos(a) * 0.45, 0, -Math.sin(a) * 0.45); g.add(c); }
-      g.add(part(new THREE.IcosahedronGeometry(0.2, 1), M(0x8fe3ff, { e: 0x2a9dff, ei: 1.1, r: 0.2 }), false, 0, 1.58));
-      return g;
-    },
-    moonStaff() {
-      const g = new THREE.Group();
-      g.add(part(new THREE.CylinderGeometry(0.05, 0.065, 1.9, 8), M(0x2f3a6b), false, 0, 0.35));
-      const moon = part(new THREE.TorusGeometry(0.3, 0.06, 6, 24, Math.PI * 1.35), gold(), true, 0, 1.6); moon.rotation.z = -Math.PI * 0.175 - Math.PI / 2; g.add(moon);
-      g.add(part(new THREE.OctahedronGeometry(0.11), M(0xfff2b0, { e: 0xffc000, ei: 1.2 }), false, 0, 1.6));
-      g.add(part(new THREE.CylinderGeometry(0.09, 0.07, 0.1, 8), gold(), true, 0, 1.3));
-      return g;
-    },
-    starWand() {
-      const g = new THREE.Group();
-      g.add(part(new THREE.CylinderGeometry(0.035, 0.05, 1.05, 8), M(0xf3e6ff), false, 0, 0.32));
-      [0.05, 0.3, 0.55].forEach((y) => { const r = part(new THREE.TorusGeometry(0.052, 0.018, 6, 14), M(0xff8ac4), false, 0, y); r.rotation.x = Math.PI / 2 + 0.35; g.add(r); });
-      const sh = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.13 : 0.3; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); } sh.closePath();
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 1 }); geo.translate(0, 0, -0.035);
-      g.add(part(geo, M(0xffd76a, { mt: 0.3, r: 0.3, e: 0xffa000, ei: 0.55 }), true, 0, 1.08));
-      [-1, 1].forEach((d) => { const w = part(new THREE.SphereGeometry(0.13, 8, 6), M(0xffffff, { e: 0xffd0ee, ei: 0.35 }), false, d * 0.17, 0.8); w.scale.set(1.25, 0.7, 0.25); w.rotation.z = d * 0.6; g.add(w); });
-      return g;
-    },
-    spear() {
-      const g = new THREE.Group();
-      g.add(part(new THREE.CylinderGeometry(0.04, 0.05, 1.9, 8), M(0x8a5a33), false, 0, 0.45));
-      const tip = part(new THREE.OctahedronGeometry(0.16), steel(), true, 0, 1.55); tip.scale.set(0.8, 2.2, 0.35); g.add(tip);
-      [1.32, 1.24].forEach((y) => g.add(part(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 8), M(0x2fb08a), false, 0, y)));
-      const f = part(new THREE.ConeGeometry(0.06, 0.3, 4), M(0xe24b4a), false, 0.07, 1.2); f.rotation.z = 2.6; g.add(f);
-      return g;
-    },
-    blaster() { // 손에 드는 작은 광선총
-      const g = new THREE.Group();
-      g.add(part(new THREE.BoxGeometry(0.12, 0.32, 0.14), M(0x3a4352), false, 0, 0.1));
-      g.add(part(new THREE.BoxGeometry(0.2, 0.22, 0.62), M(0xeef1f5, { mt: 0.3, r: 0.4 }), true, 0, 0.3, 0.16));
-      g.add(part(new THREE.BoxGeometry(0.06, 0.06, 0.5), M(0x16a3a0), false, 0, 0.42, 0.16));
-      const br = part(new THREE.CylinderGeometry(0.06, 0.06, 0.28, 8), M(0xb9c3ce, { mt: 0.5, r: 0.3 }), true, 0, 0.3, 0.58); br.rotation.x = Math.PI / 2; g.add(br);
-      const mz = part(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 8), M(0x5ff4ff, { e: 0x2adfff, ei: 1.4 }), false, 0, 0.3, 0.73); mz.rotation.x = Math.PI / 2; g.add(mz);
-      return g;
-    },
-    cannon() { // 어깨에 메는 큰 광선포 (손잡이는 아래, 포신은 위로)
-      const g = new THREE.Group();
-      g.add(part(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8), M(0x3a4352), false, 0, 0.1));
-      g.add(part(new THREE.CylinderGeometry(0.22, 0.25, 1.1, 10), M(0xeef1f5, { mt: 0.35, r: 0.4 }), true, 0, 0.8));
-      [0.45, 0.8, 1.15].forEach((y) => g.add(part(new THREE.CylinderGeometry(0.26, 0.26, 0.07, 10), M(0x16a3a0), false, 0, y)));
-      g.add(part(new THREE.CylinderGeometry(0.17, 0.2, 0.12, 10), M(0x5ff4ff, { e: 0x2adfff, ei: 1.4 }), false, 0, 1.4));
-      g.add(part(new THREE.BoxGeometry(0.1, 0.3, 0.2), M(0xb9c3ce), true, 0, 0.75, 0.28));
-      return g;
-    },
-    scythe() {
-      const g = new THREE.Group();
-      g.add(part(new THREE.CylinderGeometry(0.05, 0.06, 2.1, 8), M(0x4a3a30), false, 0, 0.45));
-      const sh = new THREE.Shape(); sh.moveTo(0.04, 0.05); sh.quadraticCurveTo(-0.55, 0.42, -1.05, -0.1); sh.quadraticCurveTo(-0.55, 0.1, 0.04, -0.17); sh.closePath();
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }); geo.translate(0, 0, -0.025);
-      const blade = part(geo, M(0xd5dbe3, { mt: 0.5, r: 0.3 }), true, 0, 1.42); blade.rotation.y = Math.PI / 2; g.add(blade);
-      g.add(part(new THREE.CylinderGeometry(0.075, 0.075, 0.1, 8), M(0x8f9aa8), true, 0, 1.4));
-      return g;
-    },
-  };
-})();
+// 무기마다 다른 색 (없으면 직업 색): 별·달은 금빛, 뼈는 상아색, 구슬은 하늘빛
+const WCOL = { StarWand: { A: 0xffd34a, M: 0xf6e4ff, G: 0xff8ad0 }, MoonStaff: { A: 0xffd667, D: 0x3a4aa8, G: 0xfff0a0 }, OrbStaff: { M: 0x4a2f8c, G: 0x6fd8ff }, BoneStaff: { M: 0x6a4a3a, C: 0xf4e6c6, G: 0x9dff6a }, BoneBlade: { A: 0xe9dfc8, C: 0xf4e6c6, B: 0x7a2f2a, G: 0xff5a5a }, SpikeShield: { A: 0x7a4438, C: 0xf4e6c6 }, Scythe: { M: 0x43324a, G: 0xb46bff }, Bow: { A: 0x9a5a2c }, Spear: { M: 0xc23b34 }, SunShield: { M: 0x2f7be0 }, Greataxe: { M: 0x6b4028 }, Axe: { M: 0x6b4028 }, Hammer: { M: 0x5b3a2a } };
 
 // 머리 장식 (기본 도형으로 만들어 머리뼈에 붙임)
 // 휘어진 뿔: 점들을 따라 점점 가늘어지는 통
@@ -464,10 +357,11 @@ async function build(look) {
     if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = mat(o).length > 1 ? mat(o).map((m) => m.clone()) : mat(o)[0].clone(); }
     if (o.name) byName[o.name] = o;
   });
-  const tier = Math.max(0, Math.min(3, look.tier || 0));
-  const shape = SHAPES[look.shape] && P.handR ? SHAPES[look.shape] : null;
+  const tier = Math.max(0, Math.min(3, look.tier || 0)), hero = look.cls in HPAL || !(look.cls in PARTS), hcls = look.cls in HPAL ? look.cls : 'knight';
+  if (hero) root.traverse((o) => { if (o.isMesh) paint(hcls, o, look, tier); });
+  const shape = SHAPES[look.shape] && hero ? SHAPES[look.shape] : null;
   const show = new Set(shape ? [] : P.tiers[tier]);
-  const handR = byName[P.handR] && byName[P.handR].parent, handL = byName[P.handL] && byName[P.handL].parent;
+  const handR = byName.handslotr, handL = byName.handslotl;
   P.weapons.forEach((w) => { if (byName[w]) byName[w].visible = show.has(w); });
   const skin = SKIN[look.weapon]; const T = skin || TIER[tier];
   // 무기를 크게 (손잡이 기준으로 키움)
@@ -481,22 +375,23 @@ async function build(look) {
       const pt = shape[side]; if (!pt || !hand) return;
       if (pt.own) { if (byName[pt.own]) { byName[pt.own].visible = true; } return; }
       let obj = null;
-      if (pt.p && PROC[pt.p]) obj = PROC[pt.p]();
-      else if (pt.m && W) { const src = W.scene.getObjectByName(pt.m); if (src) { obj = src.clone(true); obj.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; o.frustumCulled = false; } }); } }
+      if (pt.m && W) { const src = W.scene.getObjectByName(pt.m); if (src) { obj = src.clone(true); obj.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.castShadow = true; o.frustumCulled = false; paint(hcls, o, look, tier); const c = (WCOL[pt.m] || {})[o.material.name.slice(-1)]; if (c !== undefined) { o.material.color.setHex(c); if (/G$/.test(o.material.name)) o.material.emissive.setHex(c); else if (/C$/.test(o.material.name)) { o.material.metalness = 0; o.material.emissiveIntensity = 0; } } } }); } }
       if (!obj) return;
       const rot = pt.rot || (side === 'r' && P.rRot) || [0, 0, 0];
       obj.position.set(...(pt.pos || [0, 0, 0])); obj.rotation.set(...rot); obj.scale.setScalar(pt.s || 1);
-      obj.userData.proc = !!pt.p; hand.add(obj); if (side === 'r') mains.push(obj); else { obj.name = pt.m || pt.p; offNode = obj; }
+      hand.add(obj); if (side === 'r') mains.push(obj); else { obj.name = pt.m; offNode = obj; }
     });
   }
   mains.forEach((node) => {
     node.traverse((o) => {
       if (!o.isMesh) return;
-      if (node.userData.proc) { if (o.userData.metal) mat(o).forEach((m) => { m.color.multiply(new THREE.Color(T.c)); if (T.e !== undefined) { m.emissive = new THREE.Color(T.e); m.emissiveIntensity = T.ei || 0.5; } }); }
-      else tint(o, T.c, T.e, T.ei);
+      if (hero && /^w_/.test(o.material.name)) { // 새 무기: 날(A)과 빛(G)만 단계·빛깔을 입힘
+        const m = o.material, k = m.name.slice(-1); if (k === 'A' && (skin || tier !== 1)) { m.color.multiply(new THREE.Color(skin || tier ? T.c : 0xe6c2a0)); if (T.e !== undefined) { m.emissive.setHex(T.e); m.emissiveIntensity = T.ei * 0.45; } if (!skin && !tier) { m.metalness = 0.08; m.roughness = 0.5; m.emissive.setHex(0xb8763c); m.emissiveIntensity = 0.32; } }
+        if (k === 'G' && skin) { m.color.setHex(T.glow); m.emissive.setHex(T.glow); m.emissiveIntensity = 1.3; }
+      } else tint(o, T.c, T.e, T.ei);
     });
     if (T.glow) { // 빛나는 테두리
-      const meshes = []; node.traverse((o) => { if (o.isMesh && !o.userData.glow) meshes.push(o); });
+      const meshes = []; node.traverse((o) => { if (o.isMesh && !o.userData.glow && !/^w_[^A]/.test(o.material.name)) meshes.push(o); });
       meshes.forEach((o) => {
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const c = o.geometry.boundingSphere.center, sz = o.geometry.boundingBox.getSize(new THREE.Vector3()), pad = o.geometry.boundingSphere.radius * 0.055; const k = new THREE.Vector3(1 + pad / Math.max(sz.x, pad), 1 + pad / Math.max(sz.y, pad), 1 + pad / Math.max(sz.z, pad));
@@ -506,33 +401,16 @@ async function build(look) {
     }
   });
   root.updateMatrixWorld(true);
-  // 지팡이 끝 수정 구슬, 높은 단계는 빛을 냄
-  if (!shape && P.orb && byName[P.orb] && byName[P.orb].visible) {
-    const st = byName[P.orb]; st.geometry.computeBoundingBox(); const bb = st.geometry.boundingBox; const top = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.max.y - (bb.max.y - bb.min.y) * 0.075, (bb.min.z + bb.max.z) / 2);
-    const sz = (bb.max.y - bb.min.y) * 0.085;
-    const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(sz, 1), new THREE.MeshStandardMaterial({ color: T.glow || 0x7fc8ff, emissive: T.glow || 0x3a8cff, emissiveIntensity: tier >= 2 || skin ? 1.2 : 0.6, roughness: 0.2 }));
-    orb.position.copy(top); orb.castShadow = true; st.add(orb);
-  }
   if (T.light) {
     const w = mains[0];
     if (w) { const L = new THREE.PointLight(T.glow, 3, 2.5); w.add(L); }
   }
-  if (byName[P.cape]) {
-    const c = CAPE_SHAPE[look.cape] ? null : CAPE[look.cape];
-    byName[P.cape].visible = P.capeDefault || !!c;
-    if (c) tint(byName[P.cape], c);
-  }
-  if (DYE_HUE[look.dye] && DYE_PARTS[look.cls]) root.traverse((o) => {
-    const part = o.isMesh && (DYE_PARTS[look.cls].test(o.name) ? o.name : o.parent && DYE_PARTS[look.cls].test(o.parent.name || '') ? o.parent.name : null);
-    if (part && !mat(o).some((m) => /^LP_Glow/.test(m.name))) dyeMesh(look.cls, o, look.dye);
-    if (part && look.dye === 'dye_gold') mat(o).forEach((m) => { if (!/^LP_Glow/.test(m.name)) { m.metalness = 0.45; m.roughness = 0.38; } });
-  });
-  if (HAT[look.head] && byName.Mage_Hat) tint(byName.Mage_Hat, HAT[look.head]);
+  if (hero && /^head_w_(star)?hat$/.test(look.head || '') && !DYE[look.dye] && byName.gear) mat(byName.gear).forEach((m) => { if (m.name === 'h_A') m.color.setHex(HAT[look.head]); });
   // 애니메이션 자세
   const mixer = new THREE.AnimationMixer(root);
   const pick = (n) => gltf.animations.find((a) => a.name === n);
   const sh0 = shape && shape.r; const upNode = mains[0];
-  const upOk = !!(upNode && !look.anim && (sh0 ? (sh0.up ?? (P.up && !/cannon|blaster|bow/.test(sh0.p || ''))) : P.up && !(P.noUp || []).includes(upNode.name)));
+  const upOk = !!(upNode && !look.anim && (sh0 ? (sh0.up ?? (P.up && !/Blaster|Bow/.test(sh0.m))) : P.up && !(P.noUp || []).includes(upNode.name)));
   const clip = pick(look.anim || (upOk ? 'Idle' : P.idle) || 'Idle') || pick(P.idle || 'Idle') || pick('Idle');
   const action = clip ? mixer.clipAction(clip) : null;
   if (action) { action.play(); mixer.update(look.t ?? 0.5); }
@@ -548,7 +426,7 @@ async function build(look) {
     upNode.quaternion.copy(rest); root.userData.hold = [{ node: upNode, rest, act }];
     // 왼손의 방패·책: 앞면이 보이게
     const left = shape ? (shape.l ? (shape.l.own ? byName[shape.l.own] : offNode) : null) : P.weapons.filter((w) => show.has(w) && !P.main.includes(w)).map((w) => byName[w])[0];
-    if (left && !/dagger|axe|blaster|Knife/i.test(left.name + (shape && shape.l ? (shape.l.m || shape.l.p || '') : ''))) {
+    if (left && !/dagger|axe|blaster|Knife/i.test(left.name + (shape && shape.l ? (shape.l.m || '') : ''))) {
       const a2 = left.quaternion.clone(); const book = /book/i.test(left.name);
       const world = new THREE.Quaternion().setFromEuler(new THREE.Euler(book ? -0.15 : 0, /open/.test(left.name) ? Math.PI + 0.2 : book ? -0.25 : 0.35, book ? -0.12 : 0));
       const r2 = left.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world); left.quaternion.copy(r2); root.userData.hold.push({ node: left, rest: r2, act: a2 });
@@ -565,16 +443,14 @@ async function build(look) {
     const hb = new THREE.Box3();
     [P.head, P.gear].forEach((n) => { if (n && byName[n]) hb.expandByObject(byName[n]); });
     const s = Math.max(0.2, hb.max.y - hb.min.y);
-    const own = byName[P.head] && !VAR && look.cls in DYE_PARTS ? new THREE.Box3().expandByObject(byName[P.head]) : null; // 모자·뿔을 뺀 머리
-    const gear = own && /knight|mech/.test(look.cls) && byName[P.gear] ? new THREE.Box3().expandByObject(byName[P.gear]) : own; // 투구를 쓴 캐릭터는 투구 크기
-    const wearR = own ? Math.min(gear.max.x - gear.min.x, gear.max.z - gear.min.z) / 2 * (look.cls === 'monster' ? 1.14 : 1.04) : 0;
-    const wearY = own ? own.max.y - wearR * (gear === own ? 1 : 0.94) : 0;
-    const wear = own ? headWear(headId, wearR, hb.max.y - wearY - (look.cls === 'wizard' ? wearR * 0.55 : 0)) : null;
+    const at = hero && !VAR ? HEADAT[hcls] : null;
+    if (at && byName.gear && !KEEP_GEAR.test(headId)) byName.gear.visible = false;
+    const wear = at ? headWear(headId, at[1], at[2] * (hcls === 'wizard' ? 1 : 0.9)) : null;
     const ex = wear || headExtras(headId, s * 0.75);
     const bone = byName.head || byName.Head;
     if (ex && bone) {
-      if (wear) ex.position.set((own.min.x + own.max.x) / 2, wearY, (own.min.z + own.max.z) / 2); else ex.position.set((hb.min.x + hb.max.x) / 2, hb.max.y - s * 0.1, (hb.min.z + hb.max.z) / 2);
-      root.add(ex); ex.updateMatrixWorld(true); bone.attach(ex);
+      if (wear) { ex.position.set(0, at[0] - 1.8, 0); bone.add(ex); } else ex.position.set((hb.min.x + hb.max.x) / 2, hb.max.y - s * 0.1, (hb.min.z + hb.max.z) / 2);
+      if (!wear) { root.add(ex); ex.updateMatrixWorld(true); bone.attach(ex); }
       ex.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     }
   }
@@ -585,21 +461,15 @@ async function build(look) {
   if (body.isEmpty()) body.setFromObject(root);
   const H = Math.max(0.5, body.max.y - Math.min(0, body.min.y));
   const ticks = [];
-  root.userData.H = H; root.userData.box = body.clone();
+  root.userData.H = H; root.userData.box = body.clone(); root.userData.cls = look.variant ? null : look.cls;
   if (root.userData.hold) { const hold = root.userData.hold; ticks.push((t, dt) => hold.forEach(({ node, rest, act }) => node.quaternion.slerp(root.userData.acting ? act : rest, dt ? Math.min(1, dt * 14) : 1))); }
   // 레벨 장식: Lv30 황금 어깨 갑옷, Lv50 빛의 날개
-  const deco = (look.cls in DYE_PARTS) && !look.variant;
-  if (deco && tier >= 2) ['l', 'r'].forEach((sd) => {
-    const b = byName['upperarm' + sd] || byName['upperarm.' + sd]; if (!b) return;
-    const p = b.getWorldPosition(new THREE.Vector3()), k = H * 0.085, d = p.x >= (body.min.x + body.max.x) / 2 ? 1 : -1, g = new THREE.Group();
-    const gm = new THREE.MeshStandardMaterial({ color: 0xffc23a, metalness: 0.6, roughness: 0.3, flatShading: true, emissive: 0x6a4200, emissiveIntensity: tier >= 3 ? 0.6 : 0.3 });
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(k, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), gm); cap.scale.y = 0.85; g.add(cap);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(k, k * 0.14, 6, 18), gm); rim.rotation.x = Math.PI / 2; g.add(rim);
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(k * 0.34), new THREE.MeshStandardMaterial({ color: CLASS_FX[look.cls], emissive: CLASS_FX[look.cls], emissiveIntensity: 0.9, roughness: 0.2 })); gem.position.set(0, k * 0.55, k * 0.72); g.add(gem);
-    if (tier >= 3) for (let i = 0; i < 3; i++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(k * 0.22, k * (1.1 - i * 0.2), 5), gm); sp.position.set(k * (0.15 + i * 0.36), k * (0.95 - i * 0.28), -k * 0.1); sp.rotation.z = -(0.25 + i * 0.4); g.add(sp); }
-    if (d < 0) g.scale.x = -1;
-    g.position.set(p.x + d * k * 0.18, p.y + k * 0.05, p.z); g.rotation.z = -d * 0.35; root.add(g); g.updateMatrixWorld(true); b.attach(g);
-    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  const deco = (look.cls in HPAL) && !look.variant;
+  if (deco && tier >= 2) [-1, 1].forEach((d) => { // 어깨 뒤에 떠 있는 수정
+    const col = (skin && skin.glow) || CLASS_FX[look.cls], g = new THREE.Group(); g.position.set(d * H * 0.27, H * 0.86, -H * 0.12); root.add(g);
+    const c = new THREE.Mesh(new THREE.OctahedronGeometry(H * 0.034), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1, roughness: 0.15, flatShading: true })); c.scale.set(0.7, 1.7, 0.7); g.add(c);
+    const o = new THREE.Mesh(new THREE.TorusGeometry(H * 0.045, H * 0.005, 6, 24), new THREE.MeshStandardMaterial({ color: 0xffc23a, metalness: 0.7, roughness: 0.3, emissive: 0x6a4200, emissiveIntensity: 0.4 })); g.add(o); const y0 = g.position.y;
+    ticks.push((t) => { g.position.y = y0 + Math.sin(t * 2 + d) * H * 0.012; c.rotation.y = t * 1.4; o.rotation.set(1.2, t * 0.9 * d, 0); });
   });
   if (deco && tier >= 3 && !look.crop) {
     const wc = new THREE.Color((skin && skin.glow) || CLASS_FX[look.cls]).lerp(new THREE.Color(0xffffff), 0.45);
@@ -617,14 +487,13 @@ async function build(look) {
   const CS = CAPE_SHAPE[look.cape];
   const chest = byName.chest || byName.spine;
   if (CS && chest) {
-    if (byName[P.cape]) byName[P.cape].visible = false;
     const cw = new THREE.Vector3(); chest.getWorldPosition(cw);
     const hw = new THREE.Vector3(); (byName.head || chest).getWorldPosition(hw);
     const topY = Math.max(cw.y + H * 0.05, hw.y - H * 0.04); // 어깨 높이
-    const W = (body.max.x - body.min.x) * 0.95, D = body.max.z - body.min.z;
+    const W = hero ? H * 0.34 : (body.max.x - body.min.x) * 0.95, D = hero ? H * 0.2 : body.max.z - body.min.z;
     const L = topY * 0.93 * CS.len;
     const cape = capeMesh(CS, W, L, D);
-    cape.position.set((body.min.x + body.max.x) / 2, topY, body.min.z + D * 0.12);
+    cape.position.set(hero ? cw.x : (body.min.x + body.max.x) / 2, topY, hero ? cw.z - H * 0.085 : body.min.z + D * 0.12);
     root.add(cape); cape.updateMatrixWorld(true); chest.attach(cape);
     if (CS.glow) { const L2 = new THREE.PointLight(0xffc94a, 1.5, H * 1.2); L2.position.set(0, -L * 0.4, -D * 0.6); cape.add(L2); }
   }
@@ -844,6 +713,7 @@ function visibleBox(root) {
   const box = new THREE.Box3(); root.updateMatrixWorld(true);
   const walk = (o) => {
     if (!o.visible || o.userData.glow) return;
+    if (o.isSkinnedMesh && root.userData.box) { box.union(root.userData.box.clone().applyMatrix4(root.matrixWorld)); return; }
     if (o.isMesh) { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); box.union(g.boundingBox.clone().applyMatrix4(o.matrixWorld)); }
     o.children.forEach(walk);
   };
@@ -853,11 +723,11 @@ function visibleBox(root) {
 function frame(cam, root, crop) {
   const box = visibleBox(root); const H = root.userData.H;
   if (H) {
-    if (crop) { const cy = H * 0.8; cam.position.set(0, cy + H * 0.02, H * 1.8); cam.lookAt(0, cy, 0); return; }
+    if (crop) { const [fy, fd] = FACEAT[root.userData.cls] || [0.86, 1.22], cy = H * fy; cam.position.set(0, cy + H * 0.02, H * fd); cam.lookAt(0, cy, 0); return; }
     const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), base = H * 2.95;
     const halfW = Math.max(Math.abs(box.min.x), Math.abs(box.max.x)) * 1.04, depth = Math.max(Math.abs(box.min.z), Math.abs(box.max.z)) * 0.6;
     const need = Math.max(halfW / (tanV * cam.aspect) + depth, (box.max.y * 1.03) / (1.72 * tanV)); // 머리 장식·무기 끝이 들어올 만큼만 조금 물러남
-    const d = Math.min(Math.max(base, need), base * (root.userData.pet ? 1.24 : 1.16)); const ty = 0.76 * d * tanV;
+    const d = Math.min(Math.max(base, need), base * 1.27); const ty = 0.76 * d * tanV;
     cam.position.set(0, ty + H * 0.1, d); cam.lookAt(0, ty, 0); return;
   }
   const h = box.max.y - box.min.y;
@@ -879,7 +749,17 @@ function mkRenderer(canvas) {
   r.shadowMap.enabled = true; r.setClearColor(0x000000, 0);
   return r;
 }
-function dispose(root) { root.traverse((o) => { if (o.isMesh) { mat(o).forEach((m) => m.dispose()); if (!o.isSkinnedMesh && o.geometry && o.geometry.type !== 'BufferGeometry') o.geometry.dispose(); } }); }
+// 다 쓴 캐릭터의 그래픽 메모리를 돌려줌. 불러온 모델 원본(shared)은 다음에 또 쓰니 그대로 둠.
+// 재질은 일부러 dispose 하지 않음: 셰이더까지 버려져 다음 그림마다 다시 컴파일하느라 화면이 멈춤 (셰이더는 종류가 몇 개뿐이라 쌓이지 않음)
+const keep = (g) => { g.scene.traverse((o) => { if (o.geometry) o.geometry.userData.shared = true; }); return g; };
+function dispose(root) {
+  root.traverse((o) => {
+    if (o.isLight && o.shadow) o.shadow.dispose();
+    if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
+    if (o.isInstancedMesh) o.dispose();
+    if (o.geometry && !o.isSprite && !o.geometry.userData.shared) o.geometry.dispose();
+  });
+}
 
 // 사진 찍기: 투명 배경 PNG 주소
 let snapR = null; const snapCanvas = document.createElement('canvas'); snapCanvas.__snap = true;
@@ -896,7 +776,7 @@ export function snapshot(look, { w = 400, h = 480 } = {}) {
     scene.add(c.root); if (fighter) frameFighter(cam, c, true); else frame(cam, c.root, look.crop);
     snapR.render(scene, cam);
     const url = snapCanvas.toDataURL('image/png');
-    scene.remove(c.root); dispose(c.root);
+    dispose(scene);
     return url;
   });
   chain = job.catch(() => {});

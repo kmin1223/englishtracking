@@ -66,7 +66,7 @@ export async function refreshFamilyAvatar() {
     save(INFO_KEY, state)
     if (!state.cls) { emit(); return }   // 가족앱에서 아직 캐릭터를 안 고름
     const look = await lookOf(state)
-    const key = JSON.stringify(look)
+    const key = 'v2' + JSON.stringify(look)   // 캐릭터 모델이 바뀌면 숫자를 올려 사진을 다시 찍음
     if (pic?.key === key) { emit(); return }
     const m = await import(/* @vite-ignore */ `${FAMILY}avatar3d/av3d.js`)
     if (!m.supported()) return

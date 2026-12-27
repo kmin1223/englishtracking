@@ -117,6 +117,7 @@
 - 상점: 머리 장식(캐릭터 전용)·무기 장식·망토·펫·배경·효과·염색·칭호(영어 단어) 59개, 한 사람이 모두 모으려면 별 약 470개. 가격이 정해져 있고 뽑기는 없어요.
   보상 아이템(황금 망토 Lv.20, 칭호 Legend Lv.50, 불사조 누적 100시간, 전설의 오라 한 달 목표 달성)은 저절로 받아요.
 - 아이템 목록과 가격은 `scripts/avatar_items.py` 한 곳에서 만들어요. 고친 뒤 실행하면 `web/avatar/items.json` 이 바뀌고, 출력된 SQL을 새 마이그레이션으로 넣어요.
+- **새 캐릭터 모델** (2026-12-28): 다섯 캐릭터와 상점 무기 18종을 블렌더로 새로 만들었어요(직접 만든 디자인). `scripts/build_heroes3d.py` 를 블렌더로 실행(knight|wizard|archer|monster|mech|shop) → `node scripts/merge_heroes.mjs <결과 폴더> web/avatar3d web/avatar3d` → `hero_*.glb`(각 약 1MB). 뼈대와 동작은 예전 KayKit `*.glb` 에서 가져오니 그 파일들은 지우지 마세요. 모델을 바꾸면 `phonics/src/lib/familyAvatar.js` 의 사진 키 숫자('v2')도 올려야 파닉스 사진이 바뀌어요.
 - 캐릭터는 3D예요: KayKit Adventurers(용사·마법사·궁수)와 Skeletons(해골 전사) 무료(CC0) 모델을 `web/avatar3d/*.glb` 로 줄여 넣었어요(대기·환호 동작만, 각 0.4~0.5MB). 모델 다시 만들기: `scripts/build_avatar3d.mjs`.
   - 그리기: `web/avatar3d/av3d.js` (three.js, `web/vendor/three` 에 포함). 아바타 화면의 큰 캐릭터는 움직이고 손가락으로 돌릴 수 있고, 작은 그림은 한 번 찍은 사진을 써요.
   - 무기 단계(나무·강철·황금·전설)·무기 장식·염색·망토는 3D 모델의 색과 부품으로, 머리 장식은 3D 도형으로 붙여요. 배경·효과·펫·칭호는 그림 그대로예요.
