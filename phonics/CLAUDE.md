@@ -29,7 +29,7 @@
 - **체계적 합성 파닉스** (NRP 메타분석 d=0.55 for early start): 글자→소리 학습 후 블렌딩
 - **SATPIN 순서** (Jolly Phonics): s→a→t→p→i→n… 배운 글자로 즉시 단어 조합 가능
 - **VC 2음소 먼저** (at, it) → CVC (sat, pin)
-- **소리내어 읽기** = orthographic mapping 촉진 (Ehri) → SpeakWord 카운트다운
+- **소리내어 읽기** = orthographic mapping 촉진 (Ehri) → SpeakWord 카운트다운. 새 단어 학습에만 (복습·몸풀기에서는 가족 요청으로 뺌, 2026-12-27)
 - **사이트 워드** (the, I, is...)는 복습날에만 소량, 보라색 "특별 단어" 카드로 구분
 
 ## 기술 스택

@@ -71,7 +71,7 @@ export default function ReviewScreen({ wordIds, practiceIds = [], profile, onCom
       </div>
 
       {phase === 'blend' && (
-        <BlendStep key={`b-${idx}`} wordId={wordId} onDone={handleBlendDone} />
+        <BlendStep review key={`b-${idx}`} wordId={wordId} onDone={handleBlendDone} />
       )}
       {phase === 'quiz' && (
         <WordQuiz

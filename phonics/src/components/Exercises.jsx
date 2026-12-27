@@ -169,8 +169,9 @@ export function SoundQuiz({ letter, allLetters, onDone, onWrong }) {
 }
 
 // ── 블렌딩: 글자가 하나씩 켜지며 음소 재생 → 단어 완성 ───────────────────────
+// review(복습)면 소리내어 읽는 3초 카운트다운 없이 단어 소리를 들려주고 바로 넘어감
 
-export function BlendStep({ wordId, onDone }) {
+export function BlendStep({ wordId, onDone, review = false }) {
   const word = words[wordId]
   const [activeIdx, setActiveIdx] = useState(-1)
   const [phase, setPhase] = useState('blend') // 'blend' | 'word' | 'countdown'
@@ -200,7 +201,9 @@ export function BlendStep({ wordId, onDone }) {
       setActiveIdx(-2) // 전체 하이라이트
       await playWord(wordId)
       if (cancelled) return
-      await delay(400)
+      await delay(review ? 900 : 400)
+      if (cancelled) return
+      if (review) { onDone(true); return }
       setPhase('countdown')
       setTimeLeft(3)
     }
@@ -397,9 +400,8 @@ export function SpeakWord({ wordId, onDone }) {
 
 // ── 사이트 워드: 통단어 플래시카드 ───────────────────────────────────────────
 
+// 복습에만 나와서 따라 읽기 없이 두 번 들려주고 넘어감
 export function SightWordStep({ word, ko, onDone }) {
-  const [phase, setPhase] = useState('show')
-  const [timeLeft, setTimeLeft] = useState(3)
 
   useEffect(() => {
     let cancelled = false
@@ -410,8 +412,8 @@ export function SightWordStep({ word, ko, onDone }) {
       await delay(300)
       await playWord(word)
       if (cancelled) return
-      setPhase('countdown')
-      setTimeLeft(3)
+      await delay(900)
+      if (!cancelled) onDone(true)
     }
     run()
     return () => {
@@ -420,25 +422,12 @@ export function SightWordStep({ word, ko, onDone }) {
     }
   }, [word])
 
-  useEffect(() => {
-    if (phase !== 'countdown') return
-    if (timeLeft <= 0) { onDone(true); return }
-    const t = setTimeout(() => setTimeLeft(n => n - 1), 1000)
-    return () => clearTimeout(t)
-  }, [phase, timeLeft])
-
   return (
     <div className="exercise-card sight-card">
       <div className="exercise-type-label">✨ 특별 단어 (통째로 외워요)</div>
-      <button className="speak-word sight" onClick={() => phase !== 'show' && playWord(word)}>{word}</button>
+      <button className="speak-word sight" onClick={() => playWord(word)}>{word}</button>
       <div className="speak-ko">{ko}</div>
-      {phase === 'show' && <div className="hint-text">🔊 잘 들어보세요</div>}
-      {phase === 'countdown' && (
-        <div className="countdown-area">
-          <div className="hint-text">따라 읽어보세요! 🎤</div>
-          <div className="countdown-num-big">{timeLeft}</div>
-        </div>
-      )}
+      <div className="hint-text">🔊 잘 들어보세요</div>
     </div>
   )
 }

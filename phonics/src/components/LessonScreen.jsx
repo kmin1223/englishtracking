@@ -170,7 +170,7 @@ export default function LessonScreen({ dayData, profile, onComplete, onBack }) {
         />
       )}
       {step.kind === 'blend' && (
-        <BlendStep key={stepIdx} wordId={step.word} onDone={handleStepDone} />
+        <BlendStep key={stepIdx} wordId={step.word} onDone={handleStepDone} review={!!step.warmup || dayData.type !== 'lesson'} />
       )}
       {step.kind === 'wordQuiz' && (
         <WordQuiz
