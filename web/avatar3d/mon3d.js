@@ -1,4 +1,4 @@
-// 몬스터 사냥의 몬스터 (드래곤 · 바위 골렘 · 마왕)
+// 몬스터 사냥의 몬스터 (드래곤 · 바위 골렘 · 마왕) — 도감 크게 보기와 전투가 함께 씀
 // 모양은 블렌더로 만든 mon_*.glb (scripts/build_monsters3d.py), 색·속성 장식·움직임은 여기서 입힘
 // monster(look, tex, gltf) → { root, size, len, pose(state, u, T, rage) }
 //   state: enter(등장) · idle · hit · attack · death,  u = 그 동작을 시작한 뒤 지난 초,  T = 전체 시간, rage 0~1 = 분노
