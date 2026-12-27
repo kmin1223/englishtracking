@@ -964,6 +964,9 @@ a.sch-file:active { opacity: .7; }
 .pr-mini { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
 .pr-mini li, .pr-row { overflow-wrap: anywhere; }
 .cdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.wh { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; font: inherit; font-size: 15px; line-height: 1.5; color: var(--fg); background: var(--seg-bg); border: 0; border-radius: 14px; padding: 12px 14px; cursor: pointer; overflow-wrap: anywhere; }
+.wh-memo { white-space: pre-line; color: var(--muted); }
+.qt-big .wh { font-size: 19px; }
 .qt-order { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .qt-rd { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 999px; color: #fff; background: var(--c, var(--tag0)); white-space: nowrap; }
 .qt-vlist .qt-v { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; padding: 3px 0; }
@@ -1189,13 +1192,19 @@ class LocalStore {
   async calSave(gid, ev) { return localCal('save', ev); }
   async calDelete(id) { return localCal('delete', { id }); }
   async calSearch(gid, q) { return localCal('search', { q }); }
+  async worshipLogSet(gid, day, song, ref) { const m = LS.get('qtn', {}); m[day] = { body: '', ...m[day], day, ...(song == null ? {} : { song: String(song).trim().slice(0, 200) }), ...(ref ? { ref } : {}) }; LS.set('qtn', m); return m[day]; }
+  async worshipHistory(gid, before, limit) {
+    const m = LS.get('qtn', {}); const pr = {}; LS.get('prayers', []).forEach((x) => { const k = ymd(new Date(x.created_at)); (pr[k] = pr[k] || []).push({ person: x.person, body: x.body }); });
+    const days = new Set([...Object.keys(m).filter((k) => m[k].song || m[k].body), ...Object.keys(pr)]);
+    return [...days].filter((k) => !before || k < before).sort().reverse().slice(0, limit).map((k) => ({ day: k, song: (m[k] && m[k].song) || '', ref: (m[k] && m[k].ref) || '', body: (m[k] && m[k].body) || '', prayers: pr[k] || [] }));
+  }
   async qtNoteGet(gid, day) { const m = LS.get('qtn', {}); return m[day] || { day, body: '' }; }
   async worshipGet() { return LS.get('worship', null); }
   async worshipSet(gid, w) { if (!w) { LS.del('worship'); return null; } LS.set('worship', w); return w; }
   async prayerList() { const cut = Date.now() - 14 * 86400000; return LS.get('prayers', []).filter((x) => !x.answered_at || Date.parse(x.answered_at) > cut); }
   async prayerAdd(gid, person, body) { const l = LS.get('prayers', []); l.push({ id: Date.now(), person: person || null, body: String(body).trim().slice(0, 200), answered_at: null, created_at: new Date().toISOString() }); LS.set('prayers', l.slice(-60)); return this.prayerList(); }
   async prayerDelete(id) { LS.set('prayers', LS.get('prayers', []).filter((x) => x.id !== id)); return this.prayerList(); }
-  async qtNoteSet(gid, day, body) { const m = LS.get('qtn', {}); m[day] = { day, body: String(body || '').trim().slice(0, 1000), at: new Date().toISOString(), by: '나' }; const ks = Object.keys(m).sort().reverse(); ks.slice(60).forEach((k) => delete m[k]); LS.set('qtn', m); return m[day]; }
+  async qtNoteSet(gid, day, body) { const m = LS.get('qtn', {}); m[day] = { ...m[day], day, body: String(body || '').trim().slice(0, 1000), at: new Date().toISOString(), by: '나' }; const ks = Object.keys(m).sort().reverse(); ks.slice(60).forEach((k) => delete m[k]); LS.set('qtn', m); return m[day]; }
   async calSeriesCreate(gid, ev, starts, durSec) { const sid = uuid(); starts.forEach((st) => localCal('save', { ...ev, id: null, start: st, end: durSec == null ? null : new Date(new Date(st).getTime() + durSec * 1000).toISOString(), series: sid })); return { series: sid, count: starts.length }; }
   async calSeriesUpdate(id, ev) { return localCal('seriesUpdate', { id, ev }); }
   async calSeriesDelete(id) { return localCal('seriesDelete', { id }); }
@@ -1316,6 +1325,8 @@ class SupaStore {
   async inboxReadKind(kind) { const { data, error } = await this.db.rpc('inbox_read_kind', { p_kind: kind }); if (error) throw error; return data; }
   async qtInfo(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'info' } }); if (error) throw error; return data; }
   async qtContent(day) { const { data, error } = await this.db.functions.invoke('qt', { body: { day, want: 'content' } }); if (error) throw error; return data; }
+  async worshipLogSet(gid, day, song, ref) { const { data, error } = await this.db.rpc('worship_log_set', { p_group: gid, p_day: day, p_song: song, p_ref: ref }); if (error) throw error; return data; }
+  async worshipHistory(gid, before, limit) { const { data, error } = await this.db.rpc('worship_history', { p_group: gid, p_before: before, p_limit: limit }); if (error) throw error; return data || []; }
   async qtNoteGet(gid, day) { const { data, error } = await this.db.rpc('qt_note_get', { p_group: gid, p_day: day }); if (error) throw error; return data; }
   async schoolFileUrls(paths) {
     const { data, error } = await this.db.storage.from('school-files').createSignedUrls(paths, 3600);
@@ -5116,6 +5127,7 @@ function qtParts(Q) {
 function qtReadNote() {
   const el = document.getElementById('qtNote'); if (el && S.qt) S.qt.draft = el.value;
   const pr = document.getElementById('prInput'); if (pr && S.qt) S.qt.prDraft = pr.value;
+  const sg = document.getElementById('sgInput'); if (sg && S.qt && S.qt.songDirty) S.qt.songDraft = sg.value;
   const E = S.qt && S.qt.wsEdit;
   if (E) { const wd = document.getElementById('wsDay'), tm = document.getElementById('wsTime'), al = document.getElementById('wsAlert'); if (wd) E.weekday = +wd.value; if (tm && tm.value) E.time = tm.value; if (al) E.alert = al.checked; }
 }
@@ -5124,9 +5136,54 @@ async function qtNoteSave() {
   const body = String(Q.draft ?? (Q.note && Q.note.body) ?? '').trim();
   if ([...body].length > 1000) { toast('메모는 1000자까지 쓸 수 있어요.'); return; }
   Q.saving = true; render();
-  try { const n = await S.store.qtNoteSet(calGid(), Q.day, body); if (S.qt === Q) { Q.note = n || { day: Q.day, body }; Q.draft = null; Q.dirty = false; Q.noteErr = ''; } toast('가족 메모를 남겼어요.'); }
+  try { const n = await S.store.qtNoteSet(calGid(), Q.day, body); if (S.qt === Q) { Q.note = n || { ...Q.note, day: Q.day, body }; Q.draft = null; Q.dirty = false; Q.noteErr = ''; } toast('가족 메모를 남겼어요.'); wsKeepRef(Q); }
   catch (e) { toast('메모를 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.'); }
   if (S.qt === Q) { Q.saving = false; render(); }
+}
+// 그날 본문 위치도 기록에 남김 (지난 예배 목록에 보여 줄 것). 실패해도 메모·기도 제목 저장에는 영향 없음
+const wsRef = (Q) => { const c = qtCacheGet(Q.day); return (c && c.ref) || (Q.content && Q.content.ref) || null; };
+function wsKeepRef(Q) { const ref = wsRef(Q); if (ref && Q.note && Q.note.ref !== ref) S.store.worshipLogSet(calGid(), Q.day, null, ref).then(() => {}, () => {}); }
+async function songSave() {
+  const Q = S.qt; if (!Q || Q.songBusy || !Q.note || Q.noteErr) return; qtReadNote();
+  const song = String(Q.songDraft ?? Q.note.song ?? '').replace(/\s+/g, ' ').trim();
+  Q.songBusy = true; render();
+  try {
+    const n = await S.store.worshipLogSet(calGid(), Q.day, song, wsRef(Q));
+    Q.note = { ...Q.note, song: (n && n.song) || '', ref: (n && n.ref) || '' }; Q.songDraft = null; Q.songDirty = false;
+    toast(song ? '🎵 찬양을 적었어요.' : '적은 찬양을 지웠어요.');
+  } catch (e) { toast('찬양을 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.'); }
+  Q.songBusy = false; if (S.qt === Q) render();
+}
+function viewSong() {
+  const Q = S.qt; const n = Q.note; const val = Q.songDraft ?? (n && n.song) ?? '';
+  return `<form id="sgForm" class="row" style="gap:6px;margin-top:8px" novalidate>
+      <input class="input" id="sgInput" style="min-width:0;flex:1" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="${n === null ? '불러오는 중…' : '부른 찬양 (예: 예수 사랑하심은)'}" value="${esc(val)}" aria-label="부른 찬양">
+      <button type="submit" id="sgSave" class="btn small primary" style="flex:none" ${!Q.songDirty || Q.songBusy || !n || Q.noteErr ? 'disabled' : ''}>${Q.songBusy ? '저장 중…' : '저장'}</button></form>`;
+}
+// 지난 예배: 찬양·메모·기도 제목을 적은 날 목록
+const WH_PAGE = 20;
+async function histLoad(more) {
+  const Q = S.qt; if (!Q) return; const H = Q.hist = Q.hist || { list: null, end: false, busy: false, err: false };
+  if (H.busy) return; H.busy = true; H.err = false; render();
+  try {
+    const last = more && H.list && H.list.length ? H.list[H.list.length - 1].day : null;
+    const l = await S.store.worshipHistory(calGid(), last, WH_PAGE);
+    H.list = more ? [...(H.list || []), ...l] : l; H.end = l.length < WH_PAGE;
+  } catch (e) { H.err = true; }
+  H.busy = false; if (S.qt === Q && Q.hist === H) render();
+}
+function viewHist() {
+  const H = S.qt.hist; const yr = new Date().getFullYear();
+  const card = (x) => { const d = new Date(`${x.day}T00:00:00`); const c = qtCacheGet(x.day); const ref = x.ref || (c && c.ref) || '';
+    return `<button type="button" class="wh" data-action="histOpen" data-day="${esc(x.day)}">
+      <span class="between"><b>${d.getFullYear() !== yr ? `${d.getFullYear()}년 ` : ''}${qtDayLabel(x.day)}</b><span class="eyebrow">열기 ›</span></span>
+      ${x.song ? `<span>🎵 ${esc(x.song)}</span>` : ''}${ref ? `<span>📖 ${esc(ref)}</span>` : ''}
+      ${x.prayers.length ? `<span>🙏 ${x.prayers.map((p) => `<b>${esc(qtPersonName(p.person))}</b> ${esc(p.body)}`).join(' · ')}</span>` : ''}
+      ${x.body ? `<span class="wh-memo">${esc(x.body)}</span>` : ''}</button>`; };
+  return `${H.list && H.list.length ? H.list.map(card).join('') : ''}
+    ${H.busy ? '<div class="eyebrow">불러오는 중…</div>' : H.err ? '<div class="eyebrow">지난 예배를 불러오지 못했어요. <button type="button" class="btn small ghost" data-action="histMore">다시 불러오기</button></div>'
+      : !H.list.length ? '<div class="empty">아직 적은 예배 기록이 없어요.<br>찬양이나 메모, 기도 제목을 적으면 여기에 모여요.</div>'
+      : H.end ? '' : '<button type="button" class="btn" data-action="histMore">더 보기</button>'}`;
 }
 function viewWsSetting() {
   const Q = S.qt; const W = S.worship && S.worship.gid === calGid() ? S.worship : null; const w = W && W.v; const E = Q.wsEdit;
@@ -5177,7 +5234,9 @@ function viewQT() {
   const t = n && n.at ? new Date(n.at) : null;
   const who = n && n.body && t ? `${esc(n.by || '가족')}님이 ${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}에 남겼어요` : '';
   return `<div class="modal cal-modal" role="dialog" aria-modal="true" aria-labelledby="qtTitle" data-action="qtClose"><div class="modal-card cal-sheet qt-sheet${big ? ' qt-big' : ''}" data-stop="1">
-    <div class="cal-sheet-head"><h2 id="qtTitle">가정 예배</h2>
+    ${Q.hist ? `<div class="cal-sheet-head"><div class="row" style="gap:8px"><button type="button" class="iconbtn" data-action="histClose" aria-label="예배 화면으로 돌아가기">${ICON.left}</button><h2 id="qtTitle">지난 예배</h2></div>
+      <button type="button" class="cal-sheet-x" data-action="qtClose" aria-label="닫기">${ICON.close}</button></div>
+    <div class="cal-sheet-body">${viewHist()}</div></div></div>` : `<div class="cal-sheet-head"><h2 id="qtTitle">가정 예배</h2>
       <div class="row" style="gap:6px"><button type="button" class="btn small ghost" data-action="qtBig" aria-pressed="${big}">${big ? '글자 보통' : '글자 크게'}</button>
       <button type="button" class="cal-sheet-x" data-action="qtClose" aria-label="닫기">${ICON.close}</button></div></div>
     <div class="cal-sheet-body">
@@ -5185,9 +5244,9 @@ function viewQT() {
         <div class="eyebrow" style="font-size:15px;text-align:center">${qtDayLabel(Q.day)}<br>매일성경 초등 고학년</div>
         <button type="button" class="iconbtn" data-action="qtDay" data-n="1" aria-label="다음날" ${Q.day >= qtToday() ? 'disabled' : ''}>›</button></div>
       ${viewWsSetting()}
-      <h3 id="qtWorship" style="margin:6px 0 0">가정 예배 순서</h3>
+      <div class="between" style="margin-top:6px"><h3 id="qtWorship" style="margin:0">가정 예배 순서</h3><button type="button" class="btn small" data-action="histShow">📜 지난 예배</button></div>
       <ol class="qt-steps qt-read">
-        <li><span class="qt-n">1</span><div><div class="qt-h">찬양</div><div class="qt-p">함께 찬양 한 곡으로 마음을 모아요.</div></div></li>
+        <li><span class="qt-n">1</span><div><div class="qt-h">찬양</div><div class="qt-p">함께 찬양 한 곡으로 마음을 모아요.</div>${viewSong()}</div></li>
         <li><span class="qt-n">2</span><div><div class="qt-h">말씀 읽기</div><div class="qt-p">돌아가며 한 절씩 소리 내어 읽어요.</div>
           ${c ? `<div class="qt-ref-big" style="margin-top:8px">${esc(c.ref || '')}</div>${c.title && !qtBadTitle(c.title) ? `<div class="qt-title-big">${esc(c.title)}</div>` : ''}` : ''}
           ${P.read}</div></li>
@@ -5205,7 +5264,7 @@ function viewQT() {
           <span class="row" style="gap:8px"><span class="eyebrow num" id="qtNoteCount">${[...val].length}/1000</span>
           <button type="button" class="btn small primary" id="qtNoteSaveBtn" data-action="qtNoteSave" ${Q.saving || !Q.dirty || n === null ? 'disabled' : ''}>${Q.saving ? '저장 중…' : '저장'}</button></span></div>
       </div>
-    </div></div></div>`;
+    </div></div></div>`}`;
 }
 
 function viewHomeCal() {
@@ -7502,8 +7561,12 @@ document.addEventListener('click', async (e) => {
     case 'qtOpen': qtOpen(el.dataset.day || null, el.dataset.go || null); break;
     case 'schoolOpen': { S.schoolSheet = { id: el.dataset.id || null }; const L = (S.school && S.school.list) || []; S.schoolUrlErr = false; { const n0 = el.dataset.id && L.find((x) => x.id === el.dataset.id); if (n0) schoolLoadFiles(n0); } markSchoolRead(); if (L.length) LS.set('schoolSeen', Math.max(schoolSeen(), ...L.map((x) => Date.parse(x.posted) || 0))); render(); const b = document.querySelector('.cal-sheet-body'); if (b) b.scrollTop = 0; break; }
     case 'schoolClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.schoolSheet = null; render(); break;
-    case 'qtClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; qtReadNote(); if (S.qt && S.qt.dirty && !confirm('저장하지 않은 메모가 있어요. 그냥 닫을까요?')) break; S.qt = null; render(); break;
-    case 'qtDay': { if (!S.qt) break; qtReadNote(); if (S.qt.dirty && !confirm('저장하지 않은 메모가 있어요. 다른 날로 갈까요?')) break; const d = new Date(`${S.qt.day}T00:00:00`); d.setDate(d.getDate() + (+el.dataset.n || 0)); qtOpen(ymd(d)); break; }
+    case 'qtClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; qtReadNote(); if (S.qt && (S.qt.dirty || S.qt.songDirty) && !confirm('저장하지 않은 찬양이나 메모가 있어요. 그냥 닫을까요?')) break; S.qt = null; render(); break;
+    case 'qtDay': { if (!S.qt) break; qtReadNote(); if ((S.qt.dirty || S.qt.songDirty) && !confirm('저장하지 않은 찬양이나 메모가 있어요. 다른 날로 갈까요?')) break; const d = new Date(`${S.qt.day}T00:00:00`); d.setDate(d.getDate() + (+el.dataset.n || 0)); qtOpen(ymd(d)); break; }
+    case 'histShow': if (S.qt) { qtReadNote(); S.qt.hist = null; histLoad(); const b = document.querySelector('.cal-sheet-body'); if (b) b.scrollTop = 0; } break;
+    case 'histMore': histLoad(true); break;
+    case 'histClose': if (S.qt) { S.qt.hist = null; render(); const b = document.querySelector('.cal-sheet-body'); if (b) b.scrollTop = 0; } break;
+    case 'histOpen': if (S.qt) { if ((S.qt.dirty || S.qt.songDirty) && !confirm('저장하지 않은 찬양이나 메모가 있어요. 다른 날로 갈까요?')) break; qtOpen(el.dataset.day); const b = document.querySelector('.cal-sheet-body'); if (b) b.scrollTop = 0; } break;
     case 'qtRetry': if (S.qt) { S.qt.contentErr = ''; delete qtLoading[S.qt.day]; qtLoadContent(S.qt.day); qtLoad(S.qt.day); render(); } break;
     case 'qtBig': LS.set('qtBig', !LS.get('qtBig', false)); qtReadNote(); render(); break;
     case 'qtRot': if (S.qt) { qtReadNote(); S.qt.rot = (S.qt.rot || 0) + 1; render(); } break;
@@ -7654,6 +7717,7 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('input', (e) => {
   if (e.target.id === 'calSearchInput' && S.calSearch) { S.calSearch.q = e.target.value; calSearchRun(); return; }
+  if (e.target.id === 'sgInput' && S.qt) { S.qt.songDraft = e.target.value; S.qt.songDirty = true; const b = document.getElementById('sgSave'); if (b) b.disabled = !S.qt.note || !!S.qt.noteErr || !!S.qt.songBusy; return; }
   if (e.target.id === 'qtNote' && S.qt) { S.qt.draft = e.target.value; S.qt.dirty = true; const b = document.getElementById('qtNoteSaveBtn'); if (b) b.disabled = false; const c = document.getElementById('qtNoteCount'); if (c) c.textContent = `${[...e.target.value].length}/1000`; return; }
   if (e.target.id === 'statusInput') { const el = document.getElementById('statusCount'); if (el) el.textContent = `${[...e.target.value].length}/${STATUS_MAX}`; }
   if (e.target.id === 'cheerMsg') { const el = document.getElementById('cheerCount'); if (el) el.textContent = `${[...e.target.value].length}/${MSG_MAX}`; }
@@ -7724,13 +7788,14 @@ document.addEventListener('change', async (e) => {
 
 document.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (e.target.id === 'sgForm') { songSave(); return; }
   if (e.target.id === 'prForm') {
     const Q = S.qt; if (!Q || Q.prBusy) return;
     const inp = document.getElementById('prInput'); const body = (inp ? inp.value : '').trim();
     if (!body) { inp && inp.focus(); return; }
     Q.prBusy = true; Q.prDraft = body; qtReadNote();
     const ok = await prayerDo((gid) => S.store.prayerAdd(gid, Q.prPerson, body));
-    Q.prBusy = false; if (ok) { Q.prDraft = ''; Q.prPerson = null; } render();
+    Q.prBusy = false; if (ok) { Q.prDraft = ''; Q.prPerson = null; wsKeepRef(Q); } render();
     return;
   }
   if (e.target.id === 'addForm') {
