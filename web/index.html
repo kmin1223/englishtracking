@@ -86,13 +86,19 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .ptk-t { display: inline-block; white-space: nowrap; }
 .ptk-t.in { animation: ptkIn .45s ease-out; }
 .ptk-t.run { animation: ptkRun var(--d) linear var(--l) both; }
-.ptk-n { flex: none; font-size: 12px; color: var(--muted); }
+.ptk-n { flex: none; font-size: 13px; color: var(--muted); }
 @keyframes ptkIn { from { transform: translateY(100%); opacity: 0; } }
 @keyframes ptkRun { from { transform: none; } to { transform: translateX(var(--x)); } }
 @media (prefers-reduced-motion: reduce) { .ptk { padding-block: 8px; } .ptk-t { white-space: normal; overflow-wrap: anywhere; } }
-.wx { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; padding: 0 4px; }
-.wx b { font-size: 17px; }
-.wx a { margin-left: auto; font-size: 11px; color: var(--muted); }
+.home-head { display: flex; flex-direction: column; }
+.home-head .title { min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+.home-day { display: flex; align-items: center; column-gap: 8px; font-size: 13px; color: var(--muted); }
+.home-day .hd-date { padding: 4px 0; white-space: nowrap; }
+.wx { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; column-gap: 5px; white-space: nowrap; color: var(--fg); }
+.wx-i { font-size: 17px; }
+.wx b { font-size: 15px; }
+.wx-r { color: var(--muted); }
+.wx-src { flex: none; display: inline-flex; align-items: center; min-height: 44px; margin-block: -8px; font-size: 13px; color: var(--muted); }
 .today-card { gap: 8px; }
 .tc-row { display: flex; align-items: center; gap: 14px; }
 .ring.mini { width: 72px; height: 72px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -104,16 +110,17 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .tc-go svg { width: 18px; height: 18px; }
 .tc-go.run { background: var(--surface); color: var(--fg); border: 1.5px solid var(--accent); }
 .tc-go .dot { width: 8px; height: 8px; border-radius: 50%; background: #e5484d; }
-.hc-more { all: unset; cursor: pointer; font-size: 13px; color: var(--muted, #6b7280); padding: 6px 2px 0; }
+.hc-more { all: unset; box-sizing: border-box; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--muted, #6b7280); min-height: 44px; display: flex; align-items: center; justify-content: center; border-top: 1px solid var(--line); margin-bottom: -10px; }
 .hc-more:focus-visible { outline: 2px solid var(--accent); border-radius: 6px; }
 .home-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.ht { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-align: left; cursor: pointer; min-height: 88px; font: inherit; }
+.ht { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); text-align: left; cursor: pointer; min-height: 62px; font: inherit; }
+.ht:last-child:nth-child(odd) { grid-column: span 2; }
+.ht-b { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ht:active { transform: scale(.98); }
 a.ht { text-decoration: none; }
-.ht-ico { font-size: 22px; line-height: 1; height: 34px; display: flex; align-items: center; }
-.ht-ico.av { overflow: hidden; border-radius: 10px; }
+.ht-ico { font-size: 22px; line-height: 1; flex: none; }
 .ht-t { font-weight: 700; font-size: 15px; }
-.ht-s { font-size: 12px; color: var(--muted, #6b7280); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ht-s { font-size: 13px; color: var(--muted, #6b7280); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .ht-s.ok { color: var(--good); }
 .ring { position: relative; width: 132px; height: 132px; flex-shrink: 0; }
 .ring svg { display: block; }
@@ -138,7 +145,7 @@ a.ht { text-decoration: none; }
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line);
   padding-bottom: max(8px, env(safe-area-inset-bottom, 0px)); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 .tabbar nav { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.tab { height: 64px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.tab { height: 64px; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; color: var(--muted); }
 .tab[aria-current="page"] { color: var(--accent); font-weight: 700; }
 
 /* segmented */
@@ -251,7 +258,10 @@ a.ht { text-decoration: none; }
   .cal-left { position: sticky; top: 16px; }
 }
 .cw.band { background: transparent; border: 1px solid var(--line); color: var(--muted); }
-.hc { gap: 8px; }
+.hc { gap: 2px; }
+.hc .hc-row { min-height: 44px; align-items: center; }
+.hc .hc-kit { margin-block: 6px; }
+.btn.small.tall { min-height: 44px; margin-block: -10px; margin-right: -10px; font-size: 14px; }
 .hc-row { display: flex; gap: 10px; align-items: baseline; text-align: left; border: 0; background: transparent; padding: 4px 0; font: inherit; color: inherit; width: 100%; cursor: pointer; }
 .hc-time { font-size: 13px; color: var(--muted); min-width: 86px; font-weight: 600; }
 .hc-t { font-size: 15px; font-weight: 600; min-width: 0; }
@@ -717,7 +727,7 @@ span.gg-dan { color: var(--muted); cursor: default; }
 /* 도감·기술 카드 */
 .dex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .ib-btn { position: relative; }
-.sch-who { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 1px 7px 1px 5px; border-radius: 999px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--fg); margin-top: 2px; vertical-align: 1px; }
+.sch-who { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; padding: 1px 7px 1px 5px; border-radius: 999px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--fg); margin-top: 2px; vertical-align: 1px; }
 .sch-who i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); display: inline-block; }
 .sch-filter { margin-bottom: 8px; }
 .ib-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #E24B4A; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
@@ -916,6 +926,8 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
   .home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
   .home > * { grid-column: 1 / -1; }
   .home > .hc, .home > .sch-home { grid-column: auto; }
+  .home > .home-tiles { order: 1; }
+  .home > .hc + .home-tiles:not(:has(+ .sch-home)) { grid-column: auto; }
   .home > .btn.big, .home > .running { order: 1; }
   .home > .notice { order: 2; }
 }
@@ -928,15 +940,15 @@ img.av3-char:not(.ready) { animation: av3pulse 1.2s ease-in-out infinite; }
 .qt-home .qt-title { margin-top: 2px; }
 .qt-home .qt-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .sch-home { display: flex; flex-direction: column; gap: 6px; }
-.sch-new { font-size: 11px; padding: 2px 8px; margin-left: 4px; vertical-align: 2px; }
+.sch-new { font-size: 13px; padding: 2px 8px; margin-left: 4px; vertical-align: 2px; }
 .sch-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; }
 .sch-row { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 2px; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
 .sch-list li:first-child .sch-row { border-top: 0; }
 .sch-row:focus-visible { outline: 2px solid var(--accent, #4f7cff); outline-offset: 2px; border-radius: 8px; }
-.sch-kind { flex: none; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(79,124,255,.12); color: #3a63d8; }
+.sch-kind { flex: none; font-size: 13px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(79,124,255,.12); color: #3a63d8; }
 .sch-kind.letter { background: rgba(255,153,0,.15); color: #b86a00; }
 .sch-t { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.sch-d { flex: none; font-size: 12px; }
+.sch-d { flex: none; font-size: 13px; }
 .sch-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ff4d4f; margin-right: 6px; vertical-align: 2px; }
 .sch-title { margin: 4px 0 8px; font-size: 18px; line-height: 1.4; }
 .sch-files { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
@@ -1146,10 +1158,10 @@ const ICON = {
   flame: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z"/></svg>',
   flag: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>',
   cal: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
-  home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M10 2h4"/></svg>',
+  home: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9"/><path d="M10 21v-6h4v6"/></svg>',
   stats: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>',
   group: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2 .6 3.5 2.8 3.5 6"/></svg>',
-  gear: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M4.9 4.9l2.1 2.1"/><path d="M17 17l2.1 2.1"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="M4.9 19.1L7 17"/><path d="M17 7l2.1-2.1"/></svg>',
+  gear: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
   down: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
   phone: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v4"/><path d="M10 9h4"/></svg>',
   pause: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
@@ -3195,14 +3207,6 @@ function viewHero() {
 function avAffordable(A) {
   return (S.avItems || []).filter((x) => x.price > 0 && (!x.cls || x.cls === A.cls) && !avOwned(x.id) && x.price <= A.stars).sort((a, b) => b.price - a.price);
 }
-// 홈 바로가기 아래 한 줄: 목표 아이템, 살 수 있는 아이템 수, 아니면 별 수
-function avTileSub(A) {
-  if (!S.avItems) return `별 ${A.stars}개`;
-  const w = avWish(A);
-  if (w) return A.stars >= w.price ? '🎯 살 수 있어요!' : `🎯 별 ${w.price - A.stars}개 더`;
-  const n = avAffordable(A).length;
-  return n ? `별 ${A.stars}개 · 살 것 ${n}개` : `별 ${A.stars}개`;
-}
 function avWishKey() { return 'avWish_' + ((S.store && S.store.uid) || 'local'); }
 function avWish(A) { const id = LS.get(avWishKey(), null); const it = id && avItem(id); return it && it.price > 0 && (!it.cls || it.cls === A.cls) && !avOwned(it.id) ? it : null; }
 // 내 캐릭터 화면: 별로 살 수 있는 게 있으면 상점으로 안내
@@ -4333,6 +4337,12 @@ function ring(pct) {
   </svg>`;
 }
 
+// 홈 인사말: 시간에 맞춰
+function homeHello(now) {
+  const h = now.getHours();
+  const hi = h >= 5 && h < 12 ? '좋은 아침이에요' : h >= 12 && h < 18 ? '좋은 오후예요' : h >= 18 && h < 22 ? '좋은 저녁이에요' : '편안한 밤 되세요';
+  return S.profile.name && S.profile.name !== '나' ? `${esc(S.profile.name)}님, ${hi}` : hi;
+}
 function viewHome() {
   const now = new Date();
   const mi = monthInfo(now);
@@ -4351,25 +4361,22 @@ function viewHome() {
     : `<button class="btn big primary" data-action="start">${ICON.play}<span>공부 시작</span></button>`;
   return `<div class="screen home">
     ${viewPrayerTicker()}
-    <div class="between">
-      <div style="display:flex;flex-direction:column;gap:2px">
-        <div class="eyebrow">${now.getMonth() + 1}월 ${now.getDate()}일 ${WEEKDAYS[now.getDay()]}요일</div>
-        <h1 class="title">${S.profile.name && S.profile.name !== '나' ? `${esc(S.profile.name)}님, 오늘도 한 걸음` : '오늘도 영어 한 걸음'}</h1>
-      </div>
-      <span style="display:flex;gap:6px;align-items:center;flex:none">${st > 0 ? `<span class="pill">${ICON.flame}<span>연속 ${st}일</span></span>` : ''}${S.store && S.store.inboxList ? `<button class="iconbtn ib-btn" data-action="inboxOpen" aria-label="알림${S.inbox && S.inbox.unread ? ` ${S.inbox.unread}개 안 읽음` : ''}">${ICON.bell}${S.inbox && S.inbox.unread ? `<span class="ib-badge">${S.inbox.unread > 99 ? '99+' : S.inbox.unread}</span>` : ''}</button>` : ''}<button class="iconbtn" data-action="tab" data-tab="settings" aria-label="설정">${ICON.gear}</button></span>
+    <div class="home-head"><div class="between">
+      <h1 class="title">${homeHello(now)}</h1>
+      <span style="display:flex;gap:6px;align-items:center;flex:none">${S.store && S.store.inboxList ? `<button class="iconbtn ib-btn" data-action="inboxOpen" aria-label="알림${S.inbox && S.inbox.unread ? ` ${S.inbox.unread}개 안 읽음` : ''}">${ICON.bell}${S.inbox && S.inbox.unread ? `<span class="ib-badge">${S.inbox.unread > 99 ? '99+' : S.inbox.unread}</span>` : ''}</button>` : ''}<button class="iconbtn" data-action="tab" data-tab="settings" aria-label="설정">${ICON.gear}</button></span>
     </div>
+    <div class="home-day"><span class="hd-date">${now.getMonth() + 1}월 ${now.getDate()}일 (${WEEKDAYS[now.getDay()]})</span>${viewWeather()}</div></div>
     ${S.profile.status ? `<button class="bubble big" data-action="statusEdit" aria-label="상태 메시지 바꾸기">${esc(S.profile.status)}</button>` : ''}
 
     ${cel}
     ${viewPending()}
     ${viewPushNudge()}
     ${viewCheersIn()}
-    ${viewWeather()}
     <div class="card today-card">
       <div class="tc-row">
         <button class="ring mini" data-action="tab" data-tab="stats" aria-label="오늘 목표의 ${Math.min(999, Math.floor(pct * 100))}%. 내 기록 보기">${ring(pct)}<span class="center"><span class="pct num">${Math.min(999, Math.floor(pct * 100))}%</span></span></button>
         <div class="tc-mid">
-          <div class="eyebrow">오늘 공부</div>
+          <div class="eyebrow" style="white-space:nowrap">${st > 0 ? `<span aria-label="오늘 공부, 연속 ${st}일째">오늘 · 🔥 ${st}일째</span>` : '오늘 공부'}</div>
           <div class="num tc-time">${fmtHM(today)}</div>
           <div class="eyebrow">${leftToday > 0 ? `목표까지 ${fmtHM(leftToday)}` : '오늘 목표 달성!'}</div>
         </div>
@@ -4381,8 +4388,8 @@ function viewHome() {
     </div>
     ${viewInstallHint()}
     ${viewHomeCal()}
-    ${viewHomeSchool()}
     ${viewHomeTiles(mi, today)}
+    ${viewHomeSchool()}
     ${modeNotice()}
   </div>`;
 }
@@ -4437,7 +4444,7 @@ function viewWeather() {
   const w = LS.get('weather', null); const now = Date.now();
   if (!w || now - w.at > WX_KEEP_MS || wxDay(w.at) !== wxDay(now)) return '';
   const [ico, txt] = wxLook(w.code, w.day); const deg = (x) => `${Math.round(x) || 0}°`;
-  return `<div class="wx" role="group" aria-label="동백동 오늘 날씨"><span style="font-size:22px" aria-hidden="true">${ico}</span><b class="num">${deg(w.t)}</b><span>${txt}</span><span class="eyebrow">최고 ${deg(w.hi)} · 최저 ${deg(w.lo)}${w.pop >= 20 ? ` · 비·눈 ${Math.round(w.pop)}%` : ''}</span><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">동백동${now - w.at > WX_FRESH_MS + 300000 ? ` ${hhmm(w.at)} 기준` : ''} · Open-Meteo</a></div>`;
+  return `<span class="wx" role="group" aria-label="동백동 오늘 날씨"><span class="wx-i" aria-hidden="true">${ico}</span><b class="num">${deg(w.t)}</b><span>${txt}</span><span class="num wx-r"><span class="sr-only">최고 </span>${deg(w.hi)}<span aria-hidden="true">/</span><span class="sr-only"> 최저 </span>${deg(w.lo)}</span>${w.pop >= 20 ? `<span class="wx-r">비·눈 ${Math.round(w.pop)}%</span>` : ''}${now - w.at > WX_FRESH_MS + 300000 ? `<span class="wx-r">${hhmm(w.at)} 기준</span>` : ''}</span><a class="wx-src" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" aria-label="날씨 출처 Open-Meteo">Open-Meteo</a>`;
 }
 setInterval(() => { if (S.screen === 'app' && S.tab === 'home' && document.visibilityState === 'visible') loadWeather(); }, 60000);
 
@@ -4922,7 +4929,7 @@ function viewHomeSchool() {
       <span class="sch-kind${n.kind === '가정통신문' ? ' letter' : ''}">${esc(n.kind)}</span>
       <span class="sch-t">${Date.parse(n.posted) > seen ? '<i class="sch-dot" aria-label="새 글"></i>' : ''}${esc(n.title || n.kind)}<span style="display:block">${schoolChip(schoolTag(n, K))}</span></span>
       <span class="eyebrow sch-d">${esc(schoolDate(n.posted))}</span></button></li>`).join(''); })()}</ul>
-    ${list.length > 3 ? `<button type="button" class="btn small ghost" data-action="schoolOpen" style="align-self:flex-start">전체 ${list.length}개 보기</button>` : ''}
+    ${list.length > 3 ? `<button type="button" class="btn small ghost" data-action="schoolOpen" style="align-self:flex-start;min-height:44px">전체 ${list.length}개 보기</button>` : ''}
   </div>`;
 }
 function viewSchoolSheet() {
@@ -4960,7 +4967,7 @@ function viewSchoolSheet() {
     <div class="cal-sheet-body">${body}</div></div></div>`;
 }
 
-// 홈 아래 바로가기 4칸: 큐티·예배, 구구단, 아바타, 이번 달 목표
+// 홈 아래 바로가기 4칸: 큐티·예배, 구구단, 파닉스, 이번 달 목표 (아바타는 아래 탭에 있어요)
 function viewHomeTiles(mi, today) {
   const t = [];
   if (!LS.get('qtOff', false)) {
@@ -4969,21 +4976,14 @@ function viewHomeTiles(mi, today) {
     const w = S.worship && S.worship.gid === calGid() ? S.worship.v : null;
     const pr = ((S.prayers && S.prayers.gid === calGid() && S.prayers.list) || []).filter((x) => !x.answered_at).length;
     const sub = [c && c.ref ? c.ref : '오늘 말씀', w ? `예배 ${wsWhenText(w)}` : '', pr ? `기도 ${pr}` : ''].filter(Boolean).join(' · ');
-    t.push(`<button class="ht" data-action="qtOpen"><span class="ht-ico" aria-hidden="true">📖</span><span class="ht-t">큐티·예배</span><span class="ht-s">${esc(sub)}</span></button>`);
+    t.push(`<button class="ht" data-action="qtOpen"><span class="ht-ico" aria-hidden="true">📖</span><span class="ht-b"><span class="ht-t">큐티·예배</span><span class="ht-s">${esc(sub)}</span></span></button>`);
   }
   const g = S.guguData ? Object.values(S.guguData.facts).filter(factMastered).length : null;
-  t.push(`<button class="ht" data-action="guguOpen"><span class="ht-ico" aria-hidden="true">🔢</span><span class="ht-t">구구단</span><span class="ht-s">${g === null ? '외우기 · 연습' : `외운 칸 ${g}/72`}</span></button>`);
+  t.push(`<button class="ht" data-action="guguOpen"><span class="ht-ico" aria-hidden="true">🔢</span><span class="ht-b"><span class="ht-t">구구단</span><span class="ht-s">${g === null ? '외우기 · 연습' : `외운 칸 ${g}/72`}</span></span></button>`);
   // 파닉스: 같은 사이트의 ./phonics/ 에 있는 별도 앱(React). 로그인은 가족앱과 공유돼요.
-  t.push(`<a class="ht" href="./phonics/"><span class="ht-ico" aria-hidden="true">🔤</span><span class="ht-t">파닉스</span><span class="ht-s">소리로 영어 읽기</span></a>`);
-  const A = S.avatar;
-  if (A && S.avItems) {
-    const c = A.cls ? avClass(A.cls) : null;
-    t.push(`<button class="ht" data-action="tab" data-tab="hero"><span class="ht-ico av" aria-hidden="true">${c ? avatarHTML(A, { width: 34, crop: true }) : '🛡️'}</span><span class="ht-t">${c ? `내 ${esc(c.ko)}` : '아바타'}</span><span class="ht-s">${c ? avTileSub(A) : '골라 보세요'}</span></button>`);
-  } else {
-    t.push(`<button class="ht" data-action="tab" data-tab="hero"><span class="ht-ico" aria-hidden="true">🛡️</span><span class="ht-t">아바타</span><span class="ht-s">상점 · 게임</span></button>`);
-  }
+  t.push(`<a class="ht" href="./phonics/"><span class="ht-ico" aria-hidden="true">🔤</span><span class="ht-b"><span class="ht-t">파닉스</span><span class="ht-s">소리로 영어 읽기</span></span></a>`);
   const p = Math.floor(mi.done / mi.goalSec * 100);
-  t.push(`<button class="ht" data-action="tab" data-tab="stats"><span class="ht-ico" aria-hidden="true">🎯</span><span class="ht-t">${mi.m + 1}월 목표 ${p}%</span><span class="ht-s ${mi.diff >= 0 ? 'ok' : ''}">${mi.diff >= 0 ? `${fmtHM(mi.diff)} 앞서요` : `${fmtHM(-mi.diff)} 남았어요`}</span></button>`);
+  t.push(`<button class="ht" data-action="tab" data-tab="stats"><span class="ht-ico" aria-hidden="true">🎯</span><span class="ht-b"><span class="ht-t">${mi.m + 1}월 목표 ${p}%</span><span class="ht-s ${mi.diff >= 0 ? 'ok' : ''}">${mi.diff >= 0 ? `${fmtHM(mi.diff)} 앞서요` : `${fmtHM(-mi.diff)} 남음`}</span></span></button>`);
   return `<div class="home-tiles">${t.join('')}</div>`;
 }
 // 이번 달 목표 카드: 기록 탭 맨 위에서 보여 줘요
@@ -5296,7 +5296,7 @@ function viewHomeCal() {
   const kitEv = t.concat(n).find((ev) => ev.kind === 'soccer' && wearOf(ev));
   const kit = kitEv ? { when: calEventsOn(today, [kitEv]).length ? '오늘' : '내일', wear: wearOf(kitEv) } : null;
   return `<div class="card hc">
-    <div class="between"><div style="font-weight:700">📅 오늘 가족 일정</div><button class="btn small ghost" data-action="tab" data-tab="cal">달력 ›</button></div>
+    <div class="between"><div style="font-weight:700">📅 오늘 가족 일정</div><button class="btn small ghost tall" data-action="tab" data-tab="cal">달력 ›</button></div>
     ${H.stale ? `<div class="eyebrow">연결이 안 돼서 ${staleText(H.stale)}에 받아 둔 일정이에요.</div>` : ''}
     ${t.length ? t.map((ev) => row(ev, today)).join('') : `<div class="eyebrow">오늘은 일정이 없어요.</div>`}
     ${kit ? `<div class="hc-kit">👕 ${kit.when} 축구 복장: ${esc(kit.wear)}</div>` : ''}
