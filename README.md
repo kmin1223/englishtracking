@@ -199,6 +199,15 @@
 - 밴드 축구 일정: 같은 스크립트가 기본 캘린더의 [온새미로] 일정(앞 7일 ~ 뒤 90일)을 장소·시간·복장과 함께 가져옵니다. 밴드 글이 바뀌거나 지워지면 앱에도 반영되고, 앱에서 정한 '누구'는 그대로 남습니다. 공유 캘린더 없이 밴드 일정만 받을 수도 있습니다.
 - 서버: supabase/migrations/20261218000000_family_calendar.sql (family_events, family_cal_keys 표와 cal_list, cal_save, cal_delete, cal_key_make, cal_key_drop, cal_import, cal_gcal_set, cal_sync_out, cal_sync_in, cal_sync_done 함수). 연결 키와 캘린더 주소는 그룹장만 보고, 언제든 새로 만들거나 끊을 수 있습니다.
 
+- 연결 코드가 예전 것이면 알림: 스크립트가 돌 때마다 자기 번호(cal_script_ver)를 서버에 알리고, 번호가 없거나 낮으면 방장의 일정 탭에 안내가 뜹니다. 가족이 다시 붙여 넣어야 할 만큼 CAL_SCRIPT 를 고쳤을 때만 web/index.html 의 CAL_SCRIPT_VER 를 1 올리세요.
+
+## 함께 체크하는 목록 (2026-12-27)
+
+홈의 '함께 체크하기'에서 장보기, 축구 준비물 같은 목록을 가족이 같이 적고 체크합니다. 쉼표로 여러 개를 한 번에 넣고, 준비물은 '체크 모두 풀기'로 다시 씁니다. 창을 열어 둔 동안 8초마다 다른 가족의 체크를 받아옵니다. 목록은 20개, 목록마다 100개까지입니다.
+
+- 서버: supabase/migrations/20261227060000_family_checks.sql (check_get, check_do)
+- 지난 예배는 '예배한 날'(찬양·기도 제목을 적은 날, 예배 요일에 메모를 적은 날)과 '큐티 메모'로 나눠 봅니다 (20261227050000_worship_history_kind.sql).
+
 ## 파일 구성
 
 | 경로 | 내용 |
