@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MON, MON_LEN, monFile, monster } from './mon3d.js';
 
 const BASE = new URL('./', import.meta.url).href;
 const loader = new GLTFLoader();
@@ -889,10 +890,10 @@ export function snapshot(look, { w = 400, h = 480 } = {}) {
     snapR.setPixelRatio(1); snapR.setSize(w, h, false);
     const { scene, cam } = stage(w, h);
     scene.environment = envFor(snapR); scene.environmentIntensity = 0.42;
-    const fighter = look.cls in FIGHTERS;
+    const fighter = look.cls in MON;
     const c = fighter ? await fighterPose(look) : await build(look);
     c.root.rotation.y = look.ry ?? (look.crop ? 0.3 : 0.45);
-    scene.add(c.root); if (fighter) frameFighter(cam, c.root); else frame(cam, c.root, look.crop);
+    scene.add(c.root); if (fighter) frameFighter(cam, c, true); else frame(cam, c.root, look.crop);
     snapR.render(scene, cam);
     const url = snapCanvas.toDataURL('image/png');
     scene.remove(c.root); dispose(c.root);
@@ -962,100 +963,74 @@ function loop() {
 }
 export function liveWake() { if (live.canvas && live.canvas.isConnected && !live.raf) { live.last = 0; loop(); } }
 
-// ── 움직이는 적 (Blender로 만든 로우폴리 모델): 가만히(반복) · 맞기(한 번 뒤 가만히) · 잡히기(한 번, 쓰러진 채) ──
-// 원본: blender/monsters_lp.blend (씬 MinionLP·RogueLP·MageLP, 같은 뼈대와 동작 Idle / Hit / Death)
-// top·s = 변종 머리 장식(왕관·불꽃 등)을 붙일 높이와 크기
-const FIGHTERS = { enemy_minion: { f: 'minion_lp', top: 1.41, s: 0.6 }, enemy_rogue: { f: 'rogue_lp', top: 1.5, s: 0.62 }, enemy_mage: { f: 'mage_lp', top: 1.92, s: 0.42 } };
-export function hasFighter(cls) { return cls in FIGHTERS; }
-const fg = { canvas: null, r: null, scene: null, cam: null, c: null, key: '', state: '', raf: 0, last: 0 };
+// ── 움직이는 몬스터 (mon3d.js): 등장 · 가만히(반복) · 맞기 · 반격 · 분노 · 쓰러짐 ──
+export function hasFighter(cls) { return cls in MON; }
+const MTEX = { dot: dotTex, star: starTex, ring: ringTex };
+const mkFighter = () => ({ canvas: null, r: null, scene: null, cam: null, c: null, key: '', state: '', at: 0, rage: 0, rageTo: 0, roarAt: -9, raf: 0, last: 0, T: 0, rot: 0, drag: null, spin: false });
+const fg = mkFighter();
 export function fighterCanvas() {
-  if (!fg.canvas) { fg.canvas = document.createElement('canvas'); fg.canvas.className = 'gm-fighter'; }
+  if (!fg.canvas) {
+    const cv = fg.canvas = document.createElement('canvas'); cv.className = 'gm-fighter';
+    // 도감에서 크게 볼 때: 손가락으로 돌리기, 톡 누르면 'av3tap'
+    cv.addEventListener('pointerdown', (e) => { if (!fg.spin) return; fg.drag = { x: e.clientX, r: fg.rot, at: performance.now(), far: 0 }; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', (e) => { const d = fg.drag; if (d) { d.far = Math.max(d.far, Math.abs(e.clientX - d.x)); fg.rot = d.r + (e.clientX - d.x) * 0.012; } });
+    cv.addEventListener('pointerup', () => { const d = fg.drag; fg.drag = null; if (d && d.far < 10 && performance.now() - d.at < 350) cv.dispatchEvent(new CustomEvent('av3tap')); });
+    cv.addEventListener('pointercancel', () => { fg.drag = null; });
+  }
   return fg.canvas;
 }
-async function buildFighter(look) {
-  const F = FIGHTERS[look.cls]; const gltf = await load(F.f);
-  const root = SkeletonUtils.clone(gltf.scene);
-  const byName = {};
-  root.traverse((o) => {
-    if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = mat(o).map((m) => m.clone()); if (o.material.length === 1) o.material = o.material[0]; }
-    if (o.name) byName[o.name] = o;
-  });
-  const VAR = VARIANT[look.variant];
-  if (VAR) {
-    root.traverse((o) => { if (o.isMesh) mat(o).forEach((m) => {
-      if (m.name === 'LP_Eye') { m.emissive = new THREE.Color(VAR.c); return; } // 눈은 변종 색으로 계속 빛나게
-      m.color.multiply(new THREE.Color(VAR.c)); m.emissive = new THREE.Color(VAR.e); m.emissiveIntensity = VAR.ei;
-    }); });
-    if (VAR.light) { const L = new THREE.PointLight(VAR.light, 2.5, 4); L.position.set(0, 1.5, 1); root.add(L); }
-    const head = byName.head;
-    const ex = VAR.head && head && headExtras(VAR.head, F.s);
-    if (ex) { ex.position.set(0, F.top, 0); root.add(ex); root.updateMatrixWorld(true); head.attach(ex); ex.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
-  }
-  const mixer = new THREE.AnimationMixer(root);
-  const clip = (n) => gltf.animations.find((a) => a.name === n);
-  const acts = {};
-  ['Idle', 'Hit', 'Death', 'Attack'].forEach((n) => { const c = clip(n); if (c) acts[n] = mixer.clipAction(c); });
-  [acts.Hit, acts.Attack].forEach((a) => { if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } });
-  if (acts.Death) { acts.Death.setLoop(THREE.LoopOnce, 1); acts.Death.clampWhenFinished = true; }
-  if (acts.Idle) { acts.Idle.play(); mixer.update(0); }
-  mixer.addEventListener('finished', (e) => { if (fg.c && fg.c.mixer === mixer && ((e.action === acts.Hit && fg.state === 'hit') || (e.action === acts.Attack && fg.state === 'attack'))) fighterPlay('idle', true); });
-  root.rotation.y = look.ry ?? -0.55;
-  return { root, mixer, acts };
+async function buildFighter(look) { const c = monster(look, MTEX, await load(monFile(look.cls))); c.root.rotation.y = look.ry ?? -0.55; return c; }
+function frameFighter(cam, c, whole) { // whole = 돌려 볼 때: 날개·주먹 끝까지 다 보이게
+  const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), { w: w0, wide, h, cy } = c.size, w = whole ? wide : w0;
+  const d = Math.max((h * 1.06) / (2 * tanV), (w * 1.12) / (2 * tanV * cam.aspect)) + 0.5; cam.position.set(0, cy + 0.12, d); cam.lookAt(0, cy, 0);
 }
-// frame()과 같지만 1.2배 뒤에서 찍음: 주인공 사진(큰 무기까지 넣어 찍음)과 크기를 맞춤
-function frameFighter(cam, root) {
-  const box = visibleBox(root); const hh = box.max.y - box.min.y; const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-  const d = hh * 2.55 * 1.2; const ty = box.min.y + 0.78 * d * tanV; cam.position.set(0, ty + hh * 0.1, d); cam.lookAt(0, ty, 0);
-}
-// 사진 한 장용 자세: 예전 KayKit 동작 이름을 새 동작으로 (Idle_Combat→Idle, Hit_A→Hit, Death_A→Death, 그 밖의 공격→Attack)
-const FIGHT_ANIM = { Idle_Combat: 'Idle', Idle: 'Idle', Hit_A: 'Hit', Death_A: 'Death' };
+// 사진 한 장용 자세 (움직이는 화면을 못 쓰는 기기, 도감 작은 그림)
 async function fighterPose(look) {
-  const c = await buildFighter(look);
-  const name = FIGHT_ANIM[look.anim] || (look.anim ? 'Attack' : 'Idle');
-  const a = c.acts[name] || c.acts.Idle;
-  Object.values(c.acts).forEach((x) => x.stop());
-  if (a) { a.reset(); a.play(); c.mixer.update(name === 'Attack' ? 0.42 : name === 'Death' ? 1.8 : look.t ?? 0.3); }
-  c.root.updateMatrixWorld(true);
-  return c;
+  const c = await buildFighter(look), a = look.anim || ''; const st = /^Hit/.test(a) ? 'hit' : /^Death/.test(a) ? 'death' : /^Idle/.test(a) || !a ? 'idle' : 'attack';
+  c.pose(st, { hit: 0.12, death: 1.7, attack: 0.62 }[st] || 0, 0.6, 0); c.root.updateMatrixWorld(true); return c;
 }
-// look = { cls, variant, ry }. 같은 모습이면 캔버스와 모델을 그대로 씀
-export async function fighterShow(look, w, h) {
-  const cv = fighterCanvas();
+// look = { cls, variant, ry }. 같은 모습이면 캔버스와 모델을 그대로 씀. enter = 처음 나올 때 등장 동작, spin = 손가락으로 돌리기
+export async function fighterShow(look, w, h, { enter = false, spin = false } = {}) {
+  const cv = fighterCanvas(); fg.spin = spin; cv.style.touchAction = spin ? 'pan-y' : 'none';
   if (!fg.r) fg.r = mkRenderer(cv);
   fg.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); fg.r.setSize(w, h, false);
   cv.style.width = w + 'px'; cv.style.height = h + 'px';
-  const key = JSON.stringify(look);
+  const key = JSON.stringify([look, enter]);
   if (key !== fg.key) {
     fg.key = key;
     const c = await buildFighter(look);
     if (key !== fg.key) { dispose(c.root); return; }
-    if (!fg.scene) { const st = stage(w, h); fg.scene = st.scene; fg.cam = st.cam; fg.scene.environment = envFor(fg.r); fg.scene.environmentIntensity = 0.42; }
+    if (!fg.scene) { const st = stage(w, h); fg.scene = st.scene; fg.cam = st.cam; fg.scene.environment = envFor(fg.r); fg.scene.environmentIntensity = 0.5; }
     if (fg.c) { fg.scene.remove(fg.c.root); dispose(fg.c.root); }
-    fg.c = c; fg.state = 'idle'; fg.scene.add(c.root);
-    fg.cam.aspect = w / h; fg.cam.updateProjectionMatrix(); frameFighter(fg.cam, c.root);
+    fg.c = c; fg.rot = look.ry ?? -0.55; fg.rage = fg.rageTo = 0; fg.roarAt = -9; fg.state = enter ? 'enter' : 'idle'; fg.at = fg.T; fg.scene.add(c.root); c.pose(fg.state, 0, fg.T, 0);
   }
+  if (fg.c) { fg.cam.aspect = w / h; frameFighter(fg.cam, fg.c, spin); fg.cam.updateProjectionMatrix(); }
   if (!fg.raf) { fg.last = 0; fgLoop(); }
 }
-// 'idle'은 맞기·반격 동작을 끊지 않음(끝나면 저절로 가만히로) · 'hit'·'attack'은 매번 처음부터 · 'death'는 무엇보다 먼저
-export function fighterPlay(state, force) {
-  const c = fg.c; if (!c) return;
-  const A = c.acts; const pick = (st) => ({ idle: A.Idle, hit: A.Hit, death: A.Death, attack: A.Attack }[st]);
-  const to = pick(state); if (!to) return;
-  if (state === 'idle' && !force && (fg.state === 'hit' || fg.state === 'attack')) return;
-  if (fg.state === 'death' && state === 'attack') return;
-  if (state === fg.state && state !== 'hit' && state !== 'attack') return;
-  const from = pick(fg.state);
-  fg.state = state;
-  to.reset(); to.play();
-  if (from && from !== to) from.crossFadeTo(to, state === 'death' ? 0.08 : 0.12, false);
-  else if (from === to) to.setEffectiveWeight(1);
+// 화면을 닫을 때: 다음에 같은 몬스터가 나와도 등장부터 다시
+export function fighterWake() { if (fg.c && !fg.raf && fg.canvas.isConnected) { fg.last = 0; fgLoop(); } }
+export function fighterReset() { fg.key = ''; }
+// 'idle'은 하던 동작을 끊지 않음(끝나면 저절로 가만히로) · 'hit'·'attack'·'enter'는 매번 처음부터 · 'death'는 무엇보다 먼저
+export function fighterPlay(state) {
+  if (!fg.c || (state === 'idle' && fg.state !== 'death') || (fg.state === 'death' && state !== 'idle')) return;
+  if (state === 'death') fg.rageTo = 0;
+  fg.state = state; fg.at = fg.T;
   if (!fg.raf && fg.canvas && fg.canvas.isConnected) { fg.last = 0; fgLoop(); }
 }
+// 체력이 얼마 안 남으면 분노: 한 번 포효하고 더 붉고 빠르게
+export function fighterRage(on) { if (!fg.c || !!fg.rageTo === !!on) return; fg.rageTo = on ? 1 : 0; if (on) fg.roarAt = fg.T + 0.75; }
+export function fighterState() { return { state: fg.state, rage: fg.rage, ready: !!fg.c }; }
 function fgLoop() {
   fg.raf = requestAnimationFrame(fgLoop);
   if (!fg.canvas.isConnected || document.visibilityState !== 'visible') { cancelAnimationFrame(fg.raf); fg.raf = 0; return; }
-  const now = performance.now(); const dt = fg.last ? Math.min(0.05, (now - fg.last) / 1000) : 0; fg.last = now;
-  if (fg.c) fg.c.mixer.update(dt);
+  const now = performance.now(); const dt = fg.last ? Math.min(0.05, (now - fg.last) / 1000) : 0; fg.last = now; fg.T += dt;
+  const c = fg.c;
+  if (c) {
+    if (fg.state !== 'death' && fg.state !== 'idle' && fg.T - fg.at >= MON_LEN[fg.state]) { fg.state = 'idle'; fg.at = fg.T; }
+    fg.rage += (fg.rageTo - fg.rage) * Math.min(1, dt * 3);
+    let st = fg.state, u = fg.T - fg.at; if (st === 'idle' && fg.T >= fg.roarAt && fg.T < fg.roarAt + 0.9) { st = 'enter'; u = 0.45 + (fg.T - fg.roarAt); if (u < 0.7) u = Math.max(u, 0.45); }
+    c.pose(st, u, fg.T, fg.rage); if (fg.spin && !fg.drag) fg.rot += dt * 0.25; c.root.rotation.y = fg.spin ? fg.rot : c.root.rotation.y;
+  }
   fg.r.render(fg.scene, fg.cam);
 }
 export function supported() {

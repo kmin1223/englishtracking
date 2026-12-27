@@ -576,11 +576,13 @@ div.cbubble { cursor: pointer; }
 .gm-name { font-weight: 700; font-size: 15px; } .gm-name span { font-weight: 400; opacity: .6; font-size: 12px; }
 .gm-hp { display: flex; gap: 3px; font-size: 17px; margin-top: 2px; } .gm-hp span { color: #444441; transition: color .3s, transform .3s; display: inline-flex; } .gm-hp span.on { color: #E24B4A; } .gm-hp svg { width: 17px; height: 16px; }
 .gm-lives svg { width: 13px; height: 12px; display: block; } .gm-lives span { display: inline-flex; }
-.gm-stage { position: relative; display: grid; grid-template-columns: 1fr 1fr; align-items: end; height: 190px; border-radius: 18px; background: radial-gradient(ellipse at 50% 100%, #1d3a66 0%, #0f2547 60%, #0b1a33 100%); overflow: hidden; }
+.gm-stage { position: relative; display: grid; grid-template-columns: 1fr 1fr; align-items: end; height: 236px; border-radius: 18px; background: radial-gradient(ellipse at 74% 62%, color-mix(in srgb, var(--mc, #6fb4ff) 30%, transparent) 0%, transparent 55%), radial-gradient(ellipse at 50% 100%, #1d3a66 0%, #0f2547 60%, #0b1a33 100%); overflow: hidden; }
 .gm-side { position: relative; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .gm-sprite { height: 180px; width: auto; display: block; } img.gm-sprite:not(.ready) { opacity: 0; }
 .gm-sprite.fallback { font-size: 90px; line-height: 180px; }
-.gm-sprite.gm-live { width: 150px; height: 180px; } .gm-fighter { display: block; touch-action: none; }
+.gm-sprite.gm-live { position: absolute; left: calc(50% - 168px); bottom: 0; width: 316px; height: 236px; }
+@media (max-height: 740px) { .gm-stage { height: 196px; } .gm-sprite.gm-live { left: calc(50% - 142px); width: 268px; height: 196px; } .gm-side .gm-sprite.hero { height: 160px; } }
+ .gm-fighter { display: block; touch-action: none; }
 .gm-stage.hit .gm-sprite.hero { animation: gmlunge .45s ease-out; }
 .gm-stage.hit .gm-sprite.enemy { animation: gmshake .45s ease-out; filter: drop-shadow(0 0 10px #E24B4A); }
 @keyframes gmlunge { 40% { transform: translateX(26px) scale(1.05); } }
@@ -712,18 +714,24 @@ span.gg-dan { color: var(--muted); cursor: default; }
 .gm-lives { position: absolute; left: 10px; bottom: 6px; display: flex; gap: 1px; align-items: center; font-size: 13px; color: #3a4d70; }
 .gm-lives small { color: #c9d6ee; font-size: 11px; margin-right: 4px; font-weight: 700; }
 .gm-lives span.on { color: #6fb4ff; text-shadow: 0 0 6px rgba(111,180,255,.7); }
-.gm-dmg.me { right: auto; left: 22%; color: #ff8a8a; }
-.gm-stage.def .gm-sprite.hero { animation: gmshake .45s .2s ease-out; filter: drop-shadow(0 0 10px #E24B4A); }
-.gm-stage.def .gm-sprite.enemy { animation: gmlungeL .5s ease-out; }
-@keyframes gmlungeL { 40% { transform: translateX(-26px) scale(1.05); } }
-.fx-claw { left: calc(18% + var(--o, 0px)); top: 25%; width: 5px; height: 0; background: linear-gradient(#fff, #ff4d4d); box-shadow: 0 0 10px #ff4d4d; border-radius: 3px; transform: rotate(25deg); animation: fxclaw .25s .2s ease-in forwards, fxfade .2s .55s forwards; }
-.fx-claw.c2 { --o: 16px; animation-delay: .25s, .6s; } .fx-claw.c3 { --o: 32px; animation-delay: .3s, .65s; }
-@keyframes fxclaw { to { height: 55%; } }
-.fx-bolt-in { left: 72%; top: 50%; width: 44px; height: 4px; background: linear-gradient(90deg, #e8e8e8 25%, #5a3a2a 25%); border-radius: 2px; animation: fxboltin .3s .15s ease-in forwards, fxfade .1s .45s forwards; }
-@keyframes fxboltin { to { left: 22%; } }
-.fx-dark { left: 75%; top: 50%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: radial-gradient(#fff, #a070ff 45%, #3b1f8a 70%, transparent 72%); box-shadow: 0 0 18px #7a5cff; animation: fxdark .35s .15s ease-in forwards, fxfade .1s .5s forwards; }
-@keyframes fxdark { to { left: 25%; top: 55%; } }
-.fx-burst.dark { left: 25%; background: radial-gradient(#fff, rgba(122,92,255,.85) 50%, transparent 70%); animation-delay: .48s; }
+.gm-dmg.me { right: auto; left: 22%; color: #ff8a8a; animation-delay: .76s; animation-fill-mode: both; }
+.gm-stage.def .gm-sprite.hero { animation: gmshake .45s .76s ease-out; }
+.gm-stage.quake { animation: gmquake .45s ease-out; }
+.gm-stage.rage { background: radial-gradient(ellipse at 74% 62%, rgba(255,60,30,.5) 0%, transparent 58%), radial-gradient(ellipse at 50% 100%, #4a1c2c 0%, #26112c 60%, #120a1c 100%); }
+.gm-ragemsg { position: absolute; left: 50%; top: 12px; z-index: 4; white-space: nowrap; font-weight: 800; font-size: 20px; color: #ffd0b0; text-shadow: 0 0 12px #ff3a1a, 0 2px 0 #5a0a00; pointer-events: none; animation: gmskill 2s ease-out forwards; }
+.gm-load { font-size: 13px; color: #c9d6ee; position: absolute; left: 0; right: 0; top: 45%; text-align: center; }
+/* 도감 크게 보기 */
+.dexv { background: rgba(5, 9, 20, .8); }
+.dexv-card { max-width: 440px; padding: 14px 14px 16px; background: #0d1a33; color: #F1EFE8; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.dexv-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+.dexv-top h2 { margin: 0; font-size: 20px; } .dexv-top small { color: #a9bbd8; font-size: 14px; font-weight: 400; }
+.dexv-stage { position: relative; width: 100%; height: min(400px, 50dvh); border-radius: 18px; overflow: hidden; background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--mc) 38%, transparent) 0%, transparent 62%), linear-gradient(#0a1430, #15264a); }
+.dexv-stage canvas { cursor: grab; }
+.dexv-hint { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 13px; color: #c9d6ee; pointer-events: none; }
+.dexv-nav { position: absolute; top: calc(50% - 24px); width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(0,0,0,.35); color: #fff; font-size: 26px; line-height: 1; cursor: pointer; z-index: 2; } .dexv-nav.p { left: 6px; } .dexv-nav.n { right: 6px; }
+.dexv-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; } .dexv-acts button { min-height: 48px; border-radius: 14px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-weight: 700; cursor: pointer; } .dexv-acts button.on { background: #c8361e; border-color: #ff8a5a; }
+.dexv-card p { margin: 0; font-size: 15px; line-height: 1.5; } .dexv-card .rec { color: #a9bbd8; font-size: 14px; }
+.dexv-x { width: 48px; height: 48px; flex: none; border: 0; border-radius: 14px; background: rgba(255,255,255,.1); color: #fff; display: grid; place-items: center; cursor: pointer; }
 /* 도감·기술 카드 */
 .dex-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .ib-btn { position: relative; }
@@ -751,15 +759,15 @@ span.gg-dan { color: var(--muted); cursor: default; }
 .wb-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--line); margin-right: 3px; vertical-align: -1px; }
 .wb-dot.known { background: rgba(93,202,165,.5); border-color: #5DCAA5; } .wb-dot.weak { border-color: #EF9F27; } .wb-dot.new { opacity: .55; }
 @media (min-width: 700px) { .dex-grid { grid-template-columns: repeat(6, 1fr); } }
-.dex-cell { position: relative; border: 0; border-radius: 12px; background: #0f2547; aspect-ratio: 3 / 3.6; padding: 0; overflow: hidden; cursor: pointer; }
+.dex-cell { position: relative; border: 0; border-radius: 12px; background: radial-gradient(circle at 50% 55%, #24447c, #0b1a36); aspect-ratio: 1; padding: 0; overflow: hidden; cursor: pointer; }
 .dex-cell img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .dex-cell img:not(.ready) { opacity: 0; }
 .dex-cell.lock img { filter: brightness(0) opacity(.55); }
 .dex-cell .q { position: absolute; inset: 0; display: grid; place-items: center; color: #8fa6c8; font-size: 22px; font-weight: 800; }
-.dex-cell .tag { position: absolute; left: 4px; right: 4px; bottom: 3px; font-size: 10px; color: #fff; text-align: center; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dex-cell .tag { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 4px 4px; background: linear-gradient(transparent, rgba(5,10,24,.85)); font-size: 12px; font-weight: 600; color: #fff; text-align: center; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dex-cell.rare { box-shadow: inset 0 0 0 2px #ffc94a; }
 .dex-cell.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
-.dex-cell .n { position: absolute; right: 4px; top: 3px; font-size: 10px; font-weight: 800; background: rgba(0,0,0,.45); color: #fff; border-radius: 6px; padding: 0 4px; }
+.dex-cell .n { position: absolute; right: 4px; top: 3px; font-size: 12px; font-weight: 800; background: rgba(0,0,0,.45); color: #fff; border-radius: 6px; padding: 0 4px; }
 .sk-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .sk { border-radius: 12px; background: var(--track); padding: 8px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; align-items: center; }
 .sk .i { font-size: 22px; } .sk .nm { font-size: 12px; font-weight: 700; } .sk .lv { font-size: 11px; color: var(--muted); }
@@ -3287,14 +3295,19 @@ async function loadAvGallery() {
    문제: 그림 보고 고르기(pick), 듣고 고르기(listen), 철자 맞추기(spell). 틀린 단어는 뒤에서 다시 나옴.
    게임 시간은 공부 시간에 넣지 않음. */
 const GM_LEVELS = [['easy', '쉬움', '1~2학년'], ['mid', '보통', '3~4학년'], ['hard', '어려움', '5~6학년']];
-const GM_ENEMY = { easy: ['enemy_minion', '해골 졸병', 'Skeleton Minion'], mid: ['enemy_rogue', '해골 도적', 'Skeleton Rogue'], hard: ['enemy_mage', '해골 마법사', 'Skeleton Mage'] };
+const GM_ENEMY = { easy: ['enemy_minion', '드래곤', 'Dragon'], mid: ['enemy_rogue', '골렘', 'Golem'], hard: ['enemy_mage', '마왕', 'Overlord'] };
 // 하트는 글자(❤) 대신 그림으로: 아이폰은 ❤를 늘 빨간 이모지로 그려서 색이 안 바뀜
 const GM_HEART = '<svg viewBox="0 0 24 22" aria-hidden="true"><path fill="currentColor" d="M12 21.4 10.6 20C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.6 11.5L12 21.4Z"/></svg>';
 const GM_LONG_WORD = 8; const GM_SPELL_FREE = 2; // 철자: 8글자 이상은 '긴 단어', 한 문제에서 틀린 글자 2번까지는 하트가 안 줄어요
 const GM_HP = 8; const GM_LIVES = 8; const GM_MAXQ = 30; // 몬스터 하트 8개, 내 하트 8개(틀리면 몬스터가 반격)
-const GM_EATK = { minion: ['1H_Melee_Attack_Chop', 0.5, 'claw'], rogue: ['1H_Ranged_Shoot', 0.3, 'bolt-in'], mage: ['Spellcast_Shoot', 0.45, 'dark'] };
-// 몬스터 도감: 기본 3종 × 변종 4가지 (서버 game_start가 정함)
-const DEX_BASE = [['minion', 'enemy_minion', '해골 졸병', 'Skeleton Minion', 'easy'], ['rogue', 'enemy_rogue', '해골 도적', 'Skeleton Rogue', 'mid'], ['mage', 'enemy_mage', '해골 마법사', 'Skeleton Mage', 'hard']];
+const GM_EATK = { minion: ['Attack', 0.5, 'breath'], rogue: ['Attack', 0.5, 'quake'], mage: ['Attack', 0.5, 'orbs'] };
+const GM_RAGE = 3; // 몬스터 하트가 이만큼 남으면 분노 (모습과 연출만 바뀌고 난이도는 그대로)
+// 속성 색: 무대 빛과 반격 효과
+const DEX_COL = { fire: '#ff7a2a', ice: '#7fdcff', shadow: '#b066ff', poison: '#a8f03a', gold: '#ffd24a' };
+const dexCol = (id) => { const [b, v] = String(id).split(':'); return DEX_COL[v] || { minion: '#ff9a3a', rogue: '#4fe8cc', mage: '#ff4f8a' }[b] || '#6fb4ff'; };
+const DEX_DESC = { minion: '넓은 날개로 하늘을 누비는 용이에요. 입에서 뜨거운 숨결을 내뿜어요.', rogue: '수정이 자라난 바위 거인이에요. 두 주먹으로 땅을 내리쳐 뒤흔들어요.', mage: '큰 뿔을 단 어둠의 지배자예요. 공중에 떠서 마법 구슬을 날려요.' };
+// 몬스터 도감 (minion·rogue·mage 는 서버에 저장된 예전 이름 그대로, 모습만 드래곤·골렘·마왕): 기본 3종 × 변종 4가지 (서버 game_start가 정함)
+const DEX_BASE = [['minion', 'enemy_minion', '드래곤', 'Dragon', 'easy'], ['rogue', 'enemy_rogue', '골렘', 'Golem', 'mid'], ['mage', 'enemy_mage', '마왕', 'Overlord', 'hard']];
 const DEX_VAR = [['normal', '', '', ''], ['fire', '불꽃 ', 'Fire ', '🔥'], ['ice', '얼음 ', 'Frost ', '❄️'], ['shadow', '그림자 ', 'Shadow ', '🌑'], ['poison', '독 ', 'Poison ', '🧪'], ['gold', '황금 ', 'Golden ', '👑']];
 // 체험 모드 몬스터 고르기 (서버 pick_monster와 같은 규칙): 앞 판과 다른 모양, 절반은 아직 못 잡은 몬스터에서
 const DEX_W = { normal: 45, fire: 15, ice: 15, shadow: 10, poison: 10, gold: 5 };
@@ -3549,6 +3562,24 @@ function gmBurst(x, y, col, power = 1) {
   gmP.list.push({ k: 'ring', x, y, r0: 6, r1: 60 + power * 30, sq: 0.55, w: 5 + power, col: '#ffffff', life: 0.42, t: 0, a: 0.9 });
   if (power >= 2) gmP.list.push({ k: 'ring', x, y: 0.93, r0: 10, r1: 120 + power * 30, sq: 0.22, w: 6, col, life: 0.6, t: 0, a: 0.8 });
 }
+// 몬스터의 반격: 드래곤 숨결 · 골렘 땅울림 · 마왕 마법 구슬 (0.5초쯤 나가서 0.76초에 맞음)
+function gmEnemyFx(g) {
+  gmFxStart(); const kind = GM_EATK[g.monster.split(':')[0]][2], col = dexCol(g.monster), at = (ms, f) => setTimeout(() => { if (S.game === g) f(); }, ms), R = () => Math.random() - 0.5, P = (o) => gmP.list.push({ t: 0, a: 1, g: 0, drag: 0, ...o });
+  if (GM_RM) return;
+  if (kind === 'breath') for (let i = 0; i < 15; i++) at(500 + i * 26, () => { for (let k = 0; k < 3; k++) P({ k: 'ember', x: 0.62, y: 0.46 + R() * 0.03, vx: -1.35 + R() * 0.3, vy: 0.3 + R() * 0.45, life: 0.34 + Math.random() * 0.14, s: 5 + Math.random() * 7, col: k ? col : '#fff2b0' }); });
+  else if (kind === 'quake') at(540, () => {
+    [0, 110, 220].forEach((d, i) => at(d, () => P({ k: 'ring', x: 0.66 - i * 0.18, y: 0.9, r0: 12, r1: 120, sq: 0.24, w: 9, col: i ? col : '#ffffff', life: 0.5 }))); P({ k: 'flash', x: 0.62, y: 0.9, s: 120, col, life: 0.3 });
+    for (let i = 0; i < 34; i++) P({ k: i % 3 ? 'ember' : 'spark', x: 0.6 + R() * 0.14, y: 0.88, vx: -0.35 - Math.random() * 1.5, vy: -0.5 - Math.random() * 1.7, g: 4.2, life: 0.5 + Math.random() * 0.35, s: 2 + Math.random() * 4, col: i % 4 ? col : '#d8cfc0' });
+    const st = document.querySelector('.gm-stage'); if (st) st.classList.add('quake');
+  });
+  else for (let n = 0; n < 3; n++) for (let i = 0; i < 9; i++) at(480 + n * 70 + i * 22, () => { const f = i / 8, x = 0.62 - 0.37 * f, y = 0.42 + (n - 1) * 0.2 * Math.sin(f * Math.PI) + 0.13 * f; P({ k: 'ember', x, y, vx: R() * 0.15, vy: R() * 0.15, life: 0.24, s: 11, col }); P({ k: 'spark', x, y, vx: 0.5 + Math.random() * 0.4, vy: R(), life: 0.25, s: 2, col: '#ffffff' }); });
+}
+// 하트가 조금 남으면 몬스터가 분노: 포효와 붉은 빛
+function gmRageStart(g) {
+  g.raged = true; const st = document.querySelector('.gm-stage'); if (!st) return;
+  st.classList.add('rage'); st.insertAdjacentHTML('beforeend', `<div class="gm-ragemsg" role="status">${esc(josa(g.enemy[1], '이', '가'))} 분노했어요!</div>`);
+  if (gmUseFighter(g.monster) && AV3) AV3.fighterRage(true); if (!GM_RM) setTimeout(() => { if (S.game === g) gmBurst(0.75, 0.5, '#ff4a2a', 2); }, 750);
+}
 // 게임 속 내 아바타 (펫은 빼고 크게)
 const gmTodayLeft = () => Math.max(0, ((S.avatar && S.avatar.gameDailyMax) || 5) - ((S.avatar && S.avatar.gamesToday) || 0));
 function gmHeroLook(extra = {}) { return { ...avLook(S.avatar), pet: null, ry: 0.6, ...extra }; }
@@ -3575,10 +3606,11 @@ function gmAnswer(ok) {
   } else {
     g.combo = 0; g.lives--; g.def = true; g.fxN = (g.fxN || 0) + 1;
     if (gmUseFighter(g.monster) && AV3) setTimeout(() => { if (S.game === g) AV3.fighterPlay('attack'); }, 0); // 몬스터 반격 동작 (다시 그린 뒤에)
-    setTimeout(() => { if (S.game === g) gmBurst(0.25, 0.55, '#ff5a5a', 1); }, 380);
+    gmEnemyFx(g);
+    setTimeout(() => { if (S.game !== g || !g.def) return; gmBurst(0.25, 0.55, dexCol(g.monster), 2); const h = document.querySelector('.gm-stage.def .gm-sprite.hero'), k = JSON.stringify(gmHeroLook({ anim: 'Hit_A', t: 0.22 })); if (h && av3Cache.get(k)) { h.src = av3Cache.get(k); h.dataset.av3 = k; } }, 760);
     try { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); } catch (e) {}
-    setTimeout(() => { if (S.game === g) { g.def = false; const st = document.querySelector('.gm-stage'); if (st) { st.classList.remove('def'); const h = st.querySelector('.gm-sprite.hero'); const k = JSON.stringify(gmHeroLook()); if (h && av3Cache.get(k)) { h.src = av3Cache.get(k); h.dataset.av3 = k; } const en = st.querySelector('img.gm-sprite.enemy'); const k2 = JSON.stringify(dexLook(g.monster)); if (en && av3Cache.get(k2)) { en.src = av3Cache.get(k2); en.dataset.av3 = k2; } } } }, 1100);
-    if (g.lives <= 0) setTimeout(() => { if (S.game === g) gmFinish(false); }, 1500);
+    setTimeout(() => { if (S.game === g) { g.def = false; const st = document.querySelector('.gm-stage'); if (st) { st.classList.remove('def'); const h = st.querySelector('.gm-sprite.hero'); const k = JSON.stringify(gmHeroLook()); if (h && av3Cache.get(k)) { h.src = av3Cache.get(k); h.dataset.av3 = k; } const en = st.querySelector('img.gm-sprite.enemy'); const k2 = JSON.stringify(dexLook(g.monster)); if (en && av3Cache.get(k2)) { en.src = av3Cache.get(k2); en.dataset.av3 = k2; } } } }, 1500);
+    if (g.lives <= 0) setTimeout(() => { if (S.game === g) gmFinish(false); }, 1900);
     g.phase = 'wrong'; beep('wrong'); speak();
     if (!g.missed.some((w) => w.en === q.w.en)) g.missed.push(q.w);
     if (q.kind === 'math') { g.queue.splice(Math.min(g.queue.length, g.idx + 3), 0, guguQ(q.w.a, q.w.b)); render(); return; } // 틀린 칸은 조금 뒤에 다시
@@ -3591,7 +3623,7 @@ function gmAnswer(ok) {
 function gmNext() {
   const g = S.game; if (!g) return;
   if (g.hp <= 0 || g.lives <= 0 || g.asked >= GM_MAXQ || g.idx + 1 >= g.queue.length) return gmFinish(g.hp <= 0);
-  g.idx++; g.phase = 'q'; g.pickedIdx = null; render(); gmShow();
+  g.idx++; g.phase = 'q'; g.pickedIdx = null; render(); gmShow(); if (g.hp <= GM_RAGE && !g.raged) gmRageStart(g);
 }
 async function gmFinish(won) {
   const g = S.game; if (!g || g.phase === 'done') return;
@@ -3626,20 +3658,21 @@ function gmSprite(look, cls) {
   const key = gmSpriteKey(look); const url = av3Cache.get(key);
   return `<img class="gm-sprite ${cls}${url ? ' ready' : ''}" data-av3="${esc(key)}" src="${url || AV3_BLANK}" alt="">`;
 }
-// 움직이는 적: Blender로 만든 로우폴리 모델(해골 졸병·도적·마법사, avatar3d/*_lp.glb). 못 불러오면 예전처럼 사진으로
-let GM_FIGHT_FAIL = false;
+// 움직이는 몬스터: 블렌더로 만든 모델(avatar3d/mon_*.glb)과 동작(mon3d.js). 못 불러오면 사진으로
+let GM_FIGHT_FAIL = false; let gmFighterG = null; // 지금 무대에 올라온 판
 const GM_FIGHTERS = ['enemy_minion', 'enemy_rogue', 'enemy_mage'];
 const gmUseFighter = (monster) => !AV3_FAIL && !GM_FIGHT_FAIL && GM_FIGHTERS.includes(dexInfo(monster).cls);
 const gmEnemyState = (g) => (g.phase === 'done' && g.won ? 'death' : 'idle');
-function gmEnemy(g, look) { return gmUseFighter(g.monster) ? '<div class="gm-sprite enemy gm-live" id="gmLive"></div>' : gmSprite(look, 'enemy'); }
+function gmEnemy(g, look) { return gmUseFighter(g.monster) ? `<div class="gm-sprite enemy gm-live" id="gmLive">${gmFighterG === g ? '' : '<span class="gm-load">몬스터가 다가와요…</span>'}</div>` : gmSprite(look, 'enemy'); }
 async function gmMountFighter() {
   const host = document.getElementById('gmLive'); const g = S.game; if (!host || !g) return;
   const m = await av3(); if (!host.isConnected || S.game !== g) return;
   if (!m || !m.hasFighter) { GM_FIGHT_FAIL = true; render(); return; }
-  const cv = m.fighterCanvas(); if (cv.parentElement !== host) host.appendChild(cv);
-  const d = dexInfo(g.monster);
-  try { await m.fighterShow({ cls: d.cls, variant: d.variant, ry: -0.55 }, 150, 180); } catch (e) { GM_FIGHT_FAIL = true; if (S.game === g) render(); return; }
-  if (S.game === g) m.fighterPlay(gmEnemyState(g));
+  const cv = m.fighterCanvas(), d = dexInfo(g.monster), first = gmFighterG !== g; if (first) m.fighterReset();
+  try { await m.fighterShow({ cls: d.cls, variant: d.variant, ry: -0.55 }, host.clientWidth, host.clientHeight, { enter: !GM_RM && g.phase !== 'done' }); } catch (e) { console.warn('[monster]', e); GM_FIGHT_FAIL = true; if (S.game === g) render(); return; }
+  const now = document.getElementById('gmLive'); if (S.game !== g || !now) return;
+  gmFighterG = g; const ld = now.querySelector('.gm-load'); if (ld) ld.remove(); if (cv.parentElement !== now) now.appendChild(cv);
+  m.fighterWake(); if (g.raged && g.phase !== 'done') m.fighterRage(true); m.fighterPlay(gmEnemyState(g));
 }
 
 // ===================== 구구단 (별 없음) =====================
@@ -4077,14 +4110,14 @@ function viewGame() {
   const hearts = Array.from({ length: GM_HP }, (_, i) => `<span class="${i < g.hp ? 'on' : ''}">${GM_HEART}</span>`).join('');
   const EA = GM_EATK[g.monster.split(':')[0]];
   const enemyLook = g.phase === 'done' && g.won ? dexLook(g.monster, 'Death_A', 1.6) : g.hit ? dexLook(g.monster, 'Hit_A', 0.22) : g.def ? dexLook(g.monster, EA[0], EA[1]) : dexLook(g.monster);
-  const heroLook = g.phase === 'done' && g.won ? gmHeroLook({ anim: 'Cheer', t: 0.8, ry: 0.4 }) : g.atk ? gmHeroLook({ anim: g.atk.anim, t: g.atk.t }) : g.def || (g.phase === 'done' && !g.won) ? gmHeroLook({ anim: 'Hit_A', t: 0.22 }) : gmHeroLook();
+  const heroLook = g.phase === 'done' && g.won ? gmHeroLook({ anim: 'Cheer', t: 0.8, ry: 0.4 }) : g.atk ? gmHeroLook({ anim: g.atk.anim, t: g.atk.t }) : (g.phase === 'done' && !g.won) ? gmHeroLook({ anim: 'Hit_A', t: 0.22 }) : gmHeroLook();
   const lives = Array.from({ length: GM_LIVES }, (_, i) => `<span class="${i < g.lives ? 'on' : ''}">${GM_HEART}</span>`).join('');
   const D = dexInfo(g.monster);
-  const stage = `<div class="gm-stage${g.hit ? ' hit' : ''}${g.atk ? ' atk k' + g.atk.k : ''}${g.def ? ' def' : ''}">
+  const stage = `<div style="--mc:${dexCol(g.monster)}" class="gm-stage${g.raged && g.phase !== 'done' ? ' rage' : ''}${g.hit ? ' hit' : ''}${g.atk ? ' atk k' + g.atk.k : ''}${g.def ? ' def' : ''}">
       <div class="gm-side">${gmSprite(heroLook, 'hero')}</div>
       <div class="gm-side enemy">${gmEnemy(g, enemyLook)}${g.hit ? `<span class="gm-dmg">-1</span>` : ''}</div>
       ${g.atk ? gmFx(g.atk, g.fxN) : ''}
-      ${g.def ? `<div class="gm-fx fx-${EA[2]}" data-n="${g.fxN}" aria-hidden="true">${EA[2] === 'claw' ? '<span class="fx-claw"></span><span class="fx-claw c2"></span><span class="fx-claw c3"></span>' : EA[2] === 'bolt-in' ? '<span class="fx-bolt-in"></span>' : '<span class="fx-dark"></span><span class="fx-burst dark"></span>'}</div><span class="gm-dmg me">-1</span>` : ''}
+      ${g.def ? '<span class="gm-dmg me">-1</span>' : ''}
       ${g.combo >= 2 && g.phase !== 'done' ? `<span class="gm-combo" aria-label="${g.combo}연속">${g.combo} <small lang="en">COMBO</small></span>` : ''}
       ${g.phase !== 'done' ? `<div class="gm-lives" role="img" aria-label="내 하트 ${g.lives} / ${GM_LIVES}"><small>나</small>${lives}</div>` : ''}
     </div>`;
@@ -4207,22 +4240,47 @@ function viewDex(A) {
   const cells = DEX_VAR.map((v) => DEX_BASE.map((b) => {
     const id = `${b[0]}:${v[0]}`; const D = dexInfo(id); const r = dex[id] || { seen: 0, won: 0 };
     const look = dexLook(id, 'Idle_Combat', 0.3, -0.4); const key = JSON.stringify(look);
-    if (r.seen) { if (!av3Cache.get(key)) av3Request(key, look, 180, 216); }
+    if (r.seen) { if (!av3Cache.get(key)) av3Request(key, look, 260, 260); }
     const url = av3Cache.get(key);
     const img = r.seen ? `<img class="${url ? 'ready' : ''}" data-av3="${esc(key)}" src="${url || AV3_BLANK}" alt="">` : '<span class="q">?</span>';
     return `<button class="dex-cell${r.won ? '' : ' lock'}${D.rare && r.won ? ' rare' : ''}${S.dexSel === id ? ' sel' : ''}" data-action="dexSel" data-id="${id}" aria-label="${r.won ? esc(D.ko) + ' ' + r.won + '번 잡음' : r.seen ? '만났지만 못 잡은 몬스터' : '아직 못 만난 몬스터'}">${img}${r.won ? `<span class="n">×${r.won}</span><span class="tag">${D.icon} ${esc(D.ko)}</span>` : r.seen ? '<span class="tag">놓쳤어요</span>' : ''}</button>`;
   }).join('')).join('');
-  let detail = '<div class="eyebrow" style="font-size:12px">칸을 누르면 자세히 볼 수 있어요. 아직 못 잡은 몬스터가 더 자주 나오고, 👑 황금 몬스터는 아주 드물게 나와요.</div>';
+  let detail = '<div class="eyebrow" style="font-size:12px">잡은 몬스터를 누르면 크게 움직이는 모습을 볼 수 있어요. 아직 못 잡은 몬스터가 더 자주 나오고, 👑 황금 몬스터는 아주 드물게 나와요.</div>';
   if (sel) {
     const r = dex[sel.id] || { seen: 0, won: 0 };
-    detail = `<div class="pz-today" style="font-size:13px">${r.won ? `${sel.icon} <b>${esc(sel.ko)}</b> <span lang="en">${esc(sel.en)}</span> · ${r.won}번 잡음 · 처음 잡은 날 ${esc(String(r.first || '').slice(5).replace('-', '/'))}`
-      : r.seen ? `아직 못 잡았어요. 어느 난이도에서든 다시 만날 수 있어요 (만난 횟수 ${r.seen}번)` : `아직 만나지 못한 몬스터예요. 어느 난이도에서든 나와요${sel.rare ? ' (아주 드물게)' : ''}`}</div>`;
+    detail = `<div class="pz-today" style="font-size:13px">${r.seen ? `아직 못 잡았어요. 어느 난이도에서든 다시 만날 수 있어요 (만난 횟수 ${r.seen}번)` : `아직 만나지 못한 몬스터예요. 어느 난이도에서든 나와요${sel.rare ? ' (아주 드물게)' : ''}`}</div>`;
   }
   return `<div class="card" style="gap:10px">
     <div class="between"><span style="font-weight:700">📖 몬스터 도감</span><span class="eyebrow">${caught} / ${DEX_BASE.length * DEX_VAR.length}종</span></div>
     <div class="dex-grid">${cells}</div>
     ${detail}
   </div>`;
+}
+
+// 도감에서 잡은 몬스터 크게 보기: 움직이고, 손가락으로 돌리고, 버튼으로 동작
+const dexCaught = () => { const dex = (S.avatar && S.avatar.dex) || {}; return DEX_VAR.flatMap((v) => DEX_BASE.map((b) => `${b[0]}:${v[0]}`)).filter((id) => dex[id] && dex[id].won); };
+function viewDexBig() {
+  const id = S.dexView, D = dexInfo(id), r = ((S.avatar && S.avatar.dex) || {})[id]; if (!r) return '';
+  const many = dexCaught().length > 1;
+  return `<div class="modal dexv" role="dialog" aria-modal="true" aria-labelledby="dexvT" data-action="dexClose"><div class="modal-card dexv-card" data-stop="1" style="--mc:${dexCol(id)}">
+    <div class="dexv-top"><h2 id="dexvT">${D.icon} ${esc(D.ko)} <small lang="en">${esc(D.en)}</small>${D.rare ? ' <span class="gm-rare">RARE</span>' : ''}</h2><button class="dexv-x" data-action="dexClose" aria-label="닫기">${ICON.close}</button></div>
+    <div class="dexv-stage" id="dexLive">${AV3_FAIL || GM_FIGHT_FAIL ? '<span class="gm-load">이 기기에서는 움직이는 모습을 볼 수 없어요.</span>' : dexReady === id ? '' : '<span class="gm-load">불러오는 중…</span>'}
+      ${many ? '<button class="dexv-nav p" data-action="dexMove" data-d="-1" aria-label="이전 몬스터">‹</button><button class="dexv-nav n" data-action="dexMove" data-d="1" aria-label="다음 몬스터">›</button>' : ''}
+      <span class="dexv-hint">옆으로 밀면 돌아가요</span></div>
+    <div class="dexv-acts"><button data-action="dexAct" data-act="enter">포효</button><button data-action="dexAct" data-act="attack">공격</button><button class="${S.dexRage ? 'on' : ''}" data-action="dexAct" data-act="rage" aria-pressed="${!!S.dexRage}">분노</button></div>
+    <p>${DEX_DESC[id.split(':')[0]]}</p>
+    <div class="rec">${r.won}번 잡음${r.first ? ` · 처음 잡은 날 ${esc(String(r.first).slice(5).replace('-', '/'))}` : ''}</div>
+  </div></div>`;
+}
+let dexReady = null;
+async function dexMount() {
+  const id = S.dexView, m = await av3(); if (!m || S.dexView !== id) { if (!m && S.dexView) render(); return; }
+  const host0 = document.getElementById('dexLive'); if (!host0) return; const d = dexInfo(id), cv = m.fighterCanvas(); if (dexReady !== id) { m.fighterReset(); gmFighterG = null; }
+  if (!cv.__tap) { cv.__tap = true; cv.addEventListener('av3tap', () => { if (S.dexView) m.fighterPlay('hit'); }); }
+  try { await m.fighterShow({ cls: d.cls, variant: d.variant, ry: -0.4 }, host0.clientWidth, host0.clientHeight, { enter: !GM_RM, spin: true }); } catch (e) { console.warn('[monster]', e); if (S.dexView === id) { const l = document.querySelector('#dexLive .gm-load'); if (l) l.textContent = '몬스터를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.'; } return; }
+  const host = document.getElementById('dexLive'); if (S.dexView !== id || !host) return;
+  dexReady = id; const l = host.querySelector('.gm-load'); if (l) l.remove(); if (cv.parentElement !== host) host.prepend(cv);
+  m.fighterWake(); m.fighterRage(!!S.dexRage);
 }
 
 /* ---------------- 렌더링 ---------------- */
@@ -4260,6 +4318,7 @@ function render() {
     if (S.game) html += viewGame();
     if (S.qt) html += viewQT();
     if (S.schoolSheet && !S.qt) html += viewSchoolSheet();
+    if (S.dexView && !S.game) html += viewDexBig();
     if (S.calEdit && S.tab === 'cal') html += viewCalEdit();
     else if (S.calDaySheet && S.tab === 'cal' && S.calData) html += viewCalDay();
     else if (S.calSearch && S.tab === 'cal') html += viewCalSearch();
@@ -4273,8 +4332,9 @@ function render() {
   if (chatAudio && chatAudio.id) chatAudioPaint();
   if (document.getElementById('avLive')) av3MountLive();
   if (document.getElementById('gmLive')) gmMountFighter();
+  if (document.getElementById('dexLive')) dexMount();
   if (S.tab === 'cal' && S.screen === 'app') calCompactCheck();
-  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.fileView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.game || S.gugu || (S.calEdit && S.tab === 'cal') || (S.calDaySheet && S.tab === 'cal') || S.qt ? 'hidden' : '';
+  document.body.style.overflow = (S.timer && (S.timerOpen || S.askStill)) || S.pickTag || S.photoView || S.fileView || S.artView || S.memberArt || S.memberAv || S.avClassSheet || S.avGalleryOpen || S.dexView || S.game || S.gugu || (S.calEdit && S.tab === 'cal') || (S.calDaySheet && S.tab === 'cal') || S.qt ? 'hidden' : '';
 }
 
 function viewLogin() {
@@ -7677,7 +7737,10 @@ document.addEventListener('click', async (e) => {
     case 'guguNext': { const P = S.gugu && S.gugu.p; if (!P) break; P.i++; P.ans = null; if (P.i >= P.qs.length) guguEndPractice(); else render(); break; }
     case 'gmStartGugu': gmStartGugu(); break;
     case 'gmPickNum': { const q = gmCur(); if (!q || S.game.phase !== 'q') break; S.game.pickedIdx = el.dataset.n; gmAnswer(Number(el.dataset.n) === q.w.p); break; }
-    case 'dexSel': S.dexSel = S.dexSel === el.dataset.id ? null : el.dataset.id; render(); break;
+    case 'dexSel': { const id = el.dataset.id, r = ((S.avatar && S.avatar.dex) || {})[id]; if (r && r.won) { S.dexSel = null; S.dexView = id; S.dexRage = false; dexReady = null; } else S.dexSel = S.dexSel === id ? null : id; render(); break; }
+    case 'dexClose': if (e.target.closest('[data-stop]') && el.classList.contains('modal')) break; S.dexView = null; dexReady = null; render(); break;
+    case 'dexMove': { const L = dexCaught(); S.dexView = L[(L.indexOf(S.dexView) + Number(el.dataset.d) + L.length) % L.length]; S.dexRage = false; dexReady = null; render(); break; }
+    case 'dexAct': { if (!AV3 || dexReady !== S.dexView) break; if (el.dataset.act === 'rage') { S.dexRage = !S.dexRage; el.classList.toggle('on', S.dexRage); el.setAttribute('aria-pressed', S.dexRage); AV3.fighterRage(S.dexRage); } else AV3.fighterPlay(el.dataset.act); break; }
     case 'badgeOpen': S.badgeOpen = S.badgeOpen === el.dataset.k ? null : el.dataset.k; render(); break;
     case 'avBuy': {
       const it = avItem(el.dataset.item); if (!it || !S.avatar) break;
