@@ -669,6 +669,9 @@ span.gg-dan { color: var(--muted); cursor: default; }
 .gg-cell.l { background: var(--bar-soft); color: var(--fg); } .gg-cell.x { background: #F09595; color: #501313; } .gg-cell.m { background: var(--accent); color: var(--on-accent); }
 .gg-board.small .gg-row { grid-template-columns: 30px repeat(9, minmax(0, 1fr)); gap: 2px; } .gg-board.small .gg-cell { border-radius: 3px; aspect-ratio: 1.6; }
 .gg-tabs { flex-wrap: nowrap; overflow-x: auto; }
+/* 시작·멈추기: 줄 목록 위에 두고, 아래로 내려도 화면 위에 붙어 있게 */
+.gg-play { position: sticky; top: calc(env(safe-area-inset-top) + 8px); z-index: 2; background: var(--bg); border-radius: 16px; box-shadow: 0 0 0 6px var(--bg); }
+.gg-play .btn { width: 100%; }
 .gg-lines { display: flex; flex-direction: column; gap: 6px; }
 .gg-line { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 14px; padding: 12px 16px; font: inherit; cursor: pointer; }
 .gg-line .eq { font-size: 22px; font-variant-numeric: tabular-nums; } .gg-line .ch { color: var(--muted); font-size: 15px; }
@@ -3732,9 +3735,9 @@ function viewGugu() {
       ${modeSeg}
       <p class="eyebrow" style="margin:0;font-size:13px">${help}</p>
       ${mode === 'recall' ? `<button class="btn primary" data-action="guguRecall" data-a="${a}">🔀 ${a}단 섞어서 떠올리기 시작</button>` : `${tempoChips}
+      <div class="gg-play"><button class="btn primary" data-action="guguPlay">${G.playing || G.waiting ? '⏹ 멈추기' : mode === 'blank' ? '▶ 답 비우고 부르기 시작' : '▶ 박자 맞춰 시작'}</button></div>
       <div class="gg-lines">${lines}</div>
       <div class="row" style="gap:8px;flex-wrap:wrap">
-        <button class="btn primary" data-action="guguPlay">${G.playing || G.waiting ? '⏹ 멈추기' : mode === 'blank' ? '▶ 답 비우고 부르기 시작' : '▶ 박자 맞춰 시작'}</button>
         <button class="btn" data-action="guguPractice" data-a="${a}">✏️ ${a}단 확인 문제</button>
       </div>
       <p class="eyebrow" style="margin:0;font-size:12px">줄을 누르면 그 줄만 읽어 줘요.</p>`}
