@@ -81,6 +81,15 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .iconbtn { width: 48px; height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); display: inline-flex; align-items: center; justify-content: center; }
 
 .ring-card { flex-direction: row; align-items: center; gap: 20px; }
+.ptk { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--accent-soft); color: var(--fg, inherit); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.ptk-w { flex: 1; min-width: 0; overflow: hidden; }
+.ptk-t { display: inline-block; white-space: nowrap; }
+.ptk-t.in { animation: ptkIn .45s ease-out; }
+.ptk-t.run { animation: ptkRun var(--d) linear var(--l) both; }
+.ptk-n { flex: none; font-size: 12px; color: var(--muted); }
+@keyframes ptkIn { from { transform: translateY(100%); opacity: 0; } }
+@keyframes ptkRun { from { transform: none; } to { transform: translateX(var(--x)); } }
+@media (prefers-reduced-motion: reduce) { .ptk { padding-block: 8px; } .ptk-t { white-space: normal; overflow-wrap: anywhere; } }
 .wx { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; padding: 0 4px; }
 .wx b { font-size: 17px; }
 .wx a { margin-left: auto; font-size: 11px; color: var(--muted); }
@@ -4312,6 +4321,7 @@ function viewHome() {
     ? `<button class="running" data-action="openTimer"><span class="row"><span class="dot"></span><span>${S.timer.segStart ? '공부 중' : '일시정지'} · <span class="num" id="miniClock">${fmtClock(liveSec() * 1000)}</span></span></span><span style="font-weight:700">이어서 보기</span></button>`
     : `<button class="btn big primary" data-action="start">${ICON.play}<span>공부 시작</span></button>`;
   return `<div class="screen home">
+    ${viewPrayerTicker()}
     <div class="between">
       <div style="display:flex;flex-direction:column;gap:2px">
         <div class="eyebrow">${now.getMonth() + 1}월 ${now.getDate()}일 ${WEEKDAYS[now.getDay()]}요일</div>
@@ -4966,6 +4976,40 @@ function viewMonthCard() {
       <div class="cheer">${ICON.flag}<div>${cheer(mi, today)}${extra ? `<div style="margin-top:4px">${extra}</div>` : ''}</div></div>
     </div>`;
 }
+/* ----- 홈 맨 위: 최근 7일 기도 제목을 한 줄에 하나씩 -----
+   6초마다 다음으로. 한 줄을 넘는 제목은 2초 멈췄다가 옆으로 한 번 흘러 끝까지 보여 준 뒤 넘어감 */
+const PTK_MS = 6000, PTK_HOLD = 2000, PTK_PX = 45; // 45px/초
+let ptk = { id: null, at: 0, run: 0 }; // 지금 보이는 제목, 나온 시각, 흐르는 시간(ms)
+function ptkList() {
+  const cut = Date.now() - 7 * 86400000;
+  return ((S.prayers && S.prayers.gid === calGid() && S.prayers.list) || []).filter((x) => !x.answered_at && Date.parse(x.created_at) > cut);
+}
+function viewPrayerTicker() {
+  const l = ptkList(); if (!l.length) return '';
+  let i = l.findIndex((x) => x.id === ptk.id);
+  if (i < 0) { i = 0; ptk = { id: l[0].id, at: Date.now(), run: 0 }; }
+  const x = l[i];
+  setTimeout(ptkFit, 0);
+  return `<button class="ptk" id="ptk" data-action="qtOpen" data-go="prayer" aria-label="이번 주 기도 제목 ${l.length}개 보기"><span aria-hidden="true">🙏</span><span class="ptk-w"><span class="ptk-t"><b>${esc(qtPersonName(x.person))}</b> ${esc(x.body)}</span></span>${l.length > 1 ? `<span class="ptk-n num">${i + 1}/${l.length}</span>` : ''}</button>`;
+}
+// 글자가 넘치면 흐르게. 다른 일로 화면을 다시 그려도 흐르던 자리에서 이어짐
+function ptkFit() {
+  const el = document.querySelector('#ptk .ptk-t'); if (!el || calReduce()) return;
+  const over = el.offsetWidth - el.parentElement.clientWidth;
+  ptk.run = over > 0 ? over / PTK_PX * 1000 : 0;
+  if (over <= 0) return;
+  el.style.setProperty('--x', `${-over}px`); el.style.setProperty('--d', `${ptk.run}ms`); el.style.setProperty('--l', `${PTK_HOLD - (Date.now() - ptk.at)}ms`);
+  if (!el.classList.contains('in')) el.classList.add('run');
+}
+setInterval(() => {
+  const box = document.getElementById('ptk'); if (!box || document.visibilityState !== 'visible') return;
+  const l = ptkList();
+  if (l.length < 2 || Date.now() - ptk.at < Math.max(PTK_MS, ptk.run ? PTK_HOLD * 2 + ptk.run : 0)) return;
+  ptk = { id: l[(l.findIndex((x) => x.id === ptk.id) + 1) % l.length].id, at: Date.now(), run: 0 };
+  box.outerHTML = viewPrayerTicker(); // 이 줄만 바꿈
+  const el = document.querySelector('#ptk .ptk-t');
+  if (el) { el.classList.add('in'); el.addEventListener('animationend', () => { el.classList.remove('in'); ptkFit(); }, { once: true }); }
+}, 500);
 function viewHomeWorship() {
   const w = S.worship && S.worship.gid === calGid() ? S.worship.v : null;
   const open = ((S.prayers && S.prayers.gid === calGid() && S.prayers.list) || []).filter((x) => !x.answered_at);
@@ -4997,6 +5041,7 @@ async function qtOpen(day, go) {
   qtLoadContent(day);
   render();
   if (go === 'worship') setTimeout(() => { const el = document.getElementById('qtWorship'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }, 60);
+  if (go === 'prayer') setTimeout(() => { const el = document.querySelector('.pr-box'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }, 60);
   qtLoad(day);
   try {
     const n = await S.store.qtNoteGet(calGid(), day);
