@@ -81,6 +81,9 @@ h1, h2 { text-wrap: balance; margin: 0; }
 .iconbtn { width: 48px; height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); display: inline-flex; align-items: center; justify-content: center; }
 
 .ring-card { flex-direction: row; align-items: center; gap: 20px; }
+.wx { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; padding: 0 4px; }
+.wx b { font-size: 17px; }
+.wx a { margin-left: auto; font-size: 11px; color: var(--muted); }
 .today-card { gap: 8px; }
 .tc-row { display: flex; align-items: center; gap: 14px; }
 .ring.mini { width: 72px; height: 72px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -1798,7 +1801,7 @@ async function loadData() {
   const [profile, goals, sessions] = await Promise.all([S.store.getProfile(), S.store.getGoals(), S.store.listSessions(from, to)]);
   S.profile = profile; S.goals = goals; S.sessions = sessions;
   S.loadedAt = Date.now();
-  loadAvatar(); loadAvGallery();
+  loadAvatar(); loadAvGallery(); loadWeather();
   if (S.starHist || S.tab === 'stats') loadStarHist(true);
 }
 
@@ -4324,6 +4327,7 @@ function viewHome() {
     ${viewPending()}
     ${viewPushNudge()}
     ${viewCheersIn()}
+    ${viewWeather()}
     <div class="card today-card">
       <div class="tc-row">
         <button class="ring mini" data-action="tab" data-tab="stats" aria-label="오늘 목표의 ${Math.min(999, Math.floor(pct * 100))}%. 내 기록 보기">${ring(pct)}<span class="center"><span class="pct num">${Math.min(999, Math.floor(pct * 100))}%</span></span></button>
@@ -4356,6 +4360,50 @@ function viewPending() {
     <button class="btn small" data-action="syncNow" ${syncing ? 'disabled' : ''}>${syncing ? '올리는 중…' : '지금 올리기'}</button>
   </div>`;
 }
+/* ----- 오늘 날씨 (용인시 기흥구 동백동, Open-Meteo: 키 없이 쓰는 무료 날씨) -----
+   위치는 고정값이라 기기 위치나 로그인 정보는 보내지 않음. 30분마다 새로 받고,
+   연결이 끊기면 마지막 값을 받은 시각과 함께 보여 주다가 3시간이 지나거나 날이 바뀌면 숨김 */
+const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=37.28&longitude=127.15&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1';
+const WX_FRESH_MS = 30 * 60000, WX_KEEP_MS = 3 * 3600000;
+const wxDay = (ms) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10); // 한국 날짜
+function wxLook(code, day) {
+  if (code === 0) return [day ? '☀️' : '🌙', '맑음'];
+  if (code <= 2) return [day ? '🌤️' : '🌙', '구름 조금'];
+  if (code === 3) return ['☁️', '흐림'];
+  if (code === 45 || code === 48) return ['🌫️', '안개'];
+  if (code >= 51 && code <= 57) return ['🌦️', '이슬비'];
+  if (code >= 61 && code <= 67) return ['🌧️', '비'];
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['🌨️', '눈'];
+  if (code >= 80 && code <= 82) return ['🌧️', '소나기'];
+  if (code >= 95) return ['⛈️', '천둥번개'];
+  return ['🌡️', ''];
+}
+let wxBusy = false, wxTried = 0;
+async function loadWeather() {
+  const old = LS.get('weather', null);
+  if (wxBusy || navigator.onLine === false || Date.now() - wxTried < 60000) return;
+  if (old && wxDay(old.at) === wxDay(Date.now()) && Date.now() - old.at < WX_FRESH_MS) return;
+  wxBusy = true; wxTried = Date.now();
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(WX_URL, { signal: ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!r.ok) throw new Error('weather ' + r.status);
+    const d = await r.json(); const c = d.current, y = d.daily;
+    const w = { at: Date.now(), t: c.temperature_2m, code: c.weather_code, day: !!c.is_day, hi: y.temperature_2m_max[0], lo: y.temperature_2m_min[0], pop: y.precipitation_probability_max[0] };
+    if (![w.t, w.code, w.hi, w.lo].every(Number.isFinite)) throw new Error('weather data');
+    LS.set('weather', w);
+    if (S.screen === 'app' && S.tab === 'home' && !typing()) render();
+  } catch (e) { console.warn('[weather]', e); }
+  finally { clearTimeout(timer); wxBusy = false; }
+}
+function viewWeather() {
+  const w = LS.get('weather', null); const now = Date.now();
+  if (!w || now - w.at > WX_KEEP_MS || wxDay(w.at) !== wxDay(now)) return '';
+  const [ico, txt] = wxLook(w.code, w.day); const deg = (x) => `${Math.round(x) || 0}°`;
+  return `<div class="wx" role="group" aria-label="동백동 오늘 날씨"><span style="font-size:22px" aria-hidden="true">${ico}</span><b class="num">${deg(w.t)}</b><span>${txt}</span><span class="eyebrow">최고 ${deg(w.hi)} · 최저 ${deg(w.lo)}${w.pop >= 20 ? ` · 비·눈 ${Math.round(w.pop)}%` : ''}</span><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">동백동${now - w.at > WX_FRESH_MS + 300000 ? ` ${hhmm(w.at)} 기준` : ''} · Open-Meteo</a></div>`;
+}
+setInterval(() => { if (S.screen === 'app' && S.tab === 'home' && document.visibilityState === 'visible') loadWeather(); }, 60000);
+
 function modeNotice() {
   if (S.store && S.store.kind === 'local') return `<p class="notice">${ICON.info}<span>체험 모드예요. 기록은 이 브라우저에만 저장돼요.</span></p>`;
   if (S.offline) return `<p class="notice">${ICON.info}<span>서버에 연결되지 않았어요. 타이머는 그대로 쓸 수 있고, 기록은 기기에 저장했다가 연결되면 자동으로 올릴게요.</span></p>`;
