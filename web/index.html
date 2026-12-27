@@ -335,6 +335,9 @@ label.f { display: flex; flex-direction: column; gap: 6px; font-size: 13px; colo
 .google { background: #fff; border-color: #DADCE0; color: #1F1F1F; }
 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 30; background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 12px; font-size: 14px; max-width: calc(100% - 32px); box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.pend { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 14px 16px; }
+.pend .btn { flex: none; }
+.pend-n { flex: none; min-width: 32px; height: 32px; padding: 0 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .notice { font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: flex-start; line-height: 1.5; }
 .empty { text-align: center; padding: 24px 8px; color: var(--muted); font-size: 14px; line-height: 1.6; }
 /* 한글 시간 표기: 단어 중간에서 줄바꿈하지 않기 */
@@ -1058,7 +1061,6 @@ const nextBonusIn = (tag, sec, start) => { if (tag === '파닉스') return BONUS
 const DAILY_LIMIT = { '듀오링고': 30 * 60, '그레이프시드': 45 * 60, '파닉스': 60 * 60 };
 const limitMin = (tag) => fmtKo(DAILY_LIMIT[tag] || 0);
 const isLimitTag = (tag) => tag in DAILY_LIMIT;
-const LIMIT_ERR = /read_limit|duo_limit|daily_limit|not_allowed|bad_time/;
 const limitText = (m) => (/duo_limit|daily_limit/.test(String(m)) ? '하루 제한을 넘었어요. 듀오링고는 30분, 그레이프시드는 45분, 파닉스는 1시간까지 기록할 수 있어요.' : '기록하지 못했어요.');
 const TAG_NOTE = { '소리내어 읽기': '30분 읽으면 보너스 +30분! 30분이 되면 자동으로 끝나요', '아빠랑 공부': '한 만큼 보너스 (1시간 → +1시간)', '영어대화': '절반만큼 보너스 (1시간 → +30분)', '파닉스': '20분마다 보너스 +10분' };
 // 오늘 이 종류를 몇 초 더 할 수 있는지 (진행 중 타이머 제외)
@@ -1080,7 +1082,7 @@ const MIN_SAVE_SEC = 60;
 /* ---------------- 작은 도구들 ---------------- */
 const LS = {
   get(k, d) { try { const v = localStorage.getItem('eh_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('eh_' + k, JSON.stringify(v)); } catch (e) {} },
+  set(k, v) { try { localStorage.setItem('eh_' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem('eh_' + k); } catch (e) {} },
 };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1204,10 +1206,34 @@ class LocalStore {
 }
 
 /* ---------------- 저장소: Supabase(서버) ---------------- */
+// 연결이 끊겼거나 답이 없으면 오래 기다리지 않고 오류로 돌려줌 (토큰이 만료된 채 끊겨 있으면 라이브러리가 30초씩 붙잡음)
+const NET_WAIT_MS = 8000;
+function net(q) {
+  if (navigator.onLine === false) return Promise.resolve({ data: null, error: { message: 'offline' } });
+  let timer;
+  return Promise.race([
+    Promise.resolve(q).catch((e) => ({ data: null, error: e || { message: 'network' } })),
+    new Promise((ok) => { timer = setTimeout(() => ok({ data: null, error: { message: 'timeout' } }), NET_WAIT_MS); }),
+  ]).finally(() => clearTimeout(timer));
+}
 class SupaStore {
-  constructor(client, user) { this.kind = 'supabase'; this.db = client; this.user = user; this.uid = user.id; }
-  pending() { return LS.get('pending_' + this.uid, []); }
-  setPending(list) { LS.set('pending_' + this.uid, list); }
+  constructor(client, user) { this.kind = 'supabase'; this.db = client; this.user = user; this.uid = user.id; this.savedLog = []; }
+  // 아직 서버에 안 올라간 기록. 기기 저장 공간이 꽉 차면 목록 캐시를 비우고, 그래도 안 되면 앱이 켜져 있는 동안 메모리에 둠
+  pending() { return this.memPending || LS.get('pending_' + this.uid, []); }
+  setPending(list) {
+    const key = 'pending_' + this.uid;
+    let ok = LS.set(key, list);
+    if (!ok) { LS.del('cache_' + this.uid); ok = LS.set(key, list); }
+    this.memPending = ok ? null : list;
+  }
+  // 로그인 확인이 된 때만 요청. 토큰을 못 받은 채 보내면 서버가 '빈 목록'을 줘서 기기에 둔 기록·목표를 지우게 됨
+  async q(make) {
+    if (navigator.onLine === false) return net();
+    const { data } = await net(this.db.auth.getSession());
+    if (!data || !data.session) return { data: null, error: { message: 'no_session' } };
+    return net(make());
+  }
+  dropPending(id) { this.setPending(this.pending().filter((x) => x.id !== id)); }
   toRow(s) { return { id: s.id, user_id: this.uid, started_at: new Date(s.start).toISOString(), ended_at: new Date(s.end).toISOString(), duration_sec: s.sec - (s.bonus || 0), tag: s.tag || null, source: s.source }; }
   fromRow(r) { return { id: r.id, start: Date.parse(r.started_at), end: Date.parse(r.ended_at), sec: r.duration_sec + (r.bonus_sec || 0), bonus: r.bonus_sec || 0, tag: r.tag, source: r.source, edited: !!r.edited_by }; }
 
@@ -1215,8 +1241,9 @@ class SupaStore {
     const meta = this.user.user_metadata || {};
     const fallback = meta.name || meta.full_name || meta.nickname || meta.preferred_username || '나';
     // select('*'): 아직 실행하지 않은 SQL 파일이 있어 없는 열이 있어도 실패하지 않게
-    const { data, error } = await this.db.from('profiles').select('*').eq('id', this.uid).maybeSingle();
-    if (error || !data) return { name: fallback, wakeLock: true, startedOn: null, notifyStudy: true, status: '' };
+    let { data, error } = await this.q(() => this.db.from('profiles').select('*').eq('id', this.uid).maybeSingle());
+    if (data) LS.set('profile_' + this.uid, data); else if (error) data = LS.get('profile_' + this.uid, null);
+    if (!data) return { name: fallback, wakeLock: true, startedOn: null, notifyStudy: true, status: '' };
     return { name: data.display_name || fallback, wakeLock: data.wake_lock !== false, startedOn: data.started_on || null, notifyStudy: data.notify_study !== false, status: data.status_message || '', remindHour: 'remind_hour' in data ? data.remind_hour : undefined, chatNotify: 'chat_notify' in data ? data.chat_notify : undefined, calAlert: 'cal_alert' in data ? data.cal_alert !== false : undefined, calBrief: 'cal_brief' in data ? data.cal_brief !== false : undefined, schoolAlert: 'school_alert' in data ? data.school_alert !== false : undefined, calUnassigned: 'cal_unassigned' in data ? data.cal_unassigned === true : undefined };
   }
   async saveProfile(p) {
@@ -1447,7 +1474,7 @@ class SupaStore {
     return data;
   }
   async getGoals() {
-    const { data, error } = await this.db.from('goals').select('effective_month, monthly_hours').order('effective_month');
+    const { data, error } = await this.q(() => this.db.from('goals').select('effective_month, monthly_hours').order('effective_month'));
     if (error) { return LS.get('goals_' + this.uid, []); }
     const goals = data.map((g) => ({ month: g.effective_month.slice(0, 7), hours: Number(g.monthly_hours) }));
     LS.set('goals_' + this.uid, goals);
@@ -1460,19 +1487,26 @@ class SupaStore {
   }
   async listSessions(fromMs, toMs) {
     const out = [];
+    const n0 = this.savedLog.length;
+    // 목록을 받는 사이에 올라간 기록은 받은 목록에도 대기 목록에도 없을 수 있어 채워 넣음
+    const fill = () => { const ids = new Set(out.map((s) => s.id)); this.savedLog.slice(n0).forEach((s) => { if (!ids.has(s.id) && s.start >= fromMs && s.start < toMs) out.push(s); }); };
     try {
       const size = 1000;
       for (let page = 0; page < 50; page++) {
-        const { data, error } = await this.db.from('study_sessions')
+        const { data, error } = await this.q(() => this.db.from('study_sessions')
           .select('*')
           .gte('started_at', new Date(fromMs).toISOString()).lt('started_at', new Date(toMs).toISOString())
-          .order('started_at').range(page * size, page * size + size - 1);
+          .order('started_at').range(page * size, page * size + size - 1));
         if (error) throw error;
         out.push(...data.map((r) => this.fromRow(r)));
         if (data.length < size) break;
       }
-      LS.set('cache_' + this.uid, out);
+      fill();
+      // 다른 기간의 캐시는 남겨 둠 (지난 기록을 본 뒤에도 연결 없이 최근 기록이 보이게)
+      LS.set('cache_' + this.uid, [...LS.get('cache_' + this.uid, []).filter((s) => s.start < fromMs || s.start >= toMs), ...out]);
+      S.offline = false;
     } catch (e) {
+      out.length = 0;
       out.push(...LS.get('cache_' + this.uid, []).filter((s) => s.start >= fromMs && s.start < toMs));
       S.offline = true;
     }
@@ -1480,40 +1514,84 @@ class SupaStore {
     this.pending().forEach((s) => { if (!ids.has(s.id) && s.start >= fromMs && s.start < toMs) out.push(s); });
     return out;
   }
-  // 규칙 위반(서버가 거절)은 다시 보내지 않고 알려줌. 연결 문제만 나중에 다시 보냄
+  // 기기에 먼저 저장 (같은 id는 한 번만). 올리는 건 sendPending
+  queue(s) { if (!this.pending().some((x) => x.id === s.id)) this.setPending([...this.pending(), s]); }
+  // 저장하고 바로 올려 봄. 결과: { status: 'saved' | 'trimmed' | 'exists' | 'limit' | 'invalid', … }, 아직 못 올렸으면 null
   async addSession(s) {
-    const { error } = await this.db.from('study_sessions').upsert(this.toRow(s));
-    if (!error) return null;
-    if (LIMIT_ERR.test(String(error.message))) return error.message;
-    this.setPending([...this.pending(), s]); S.offline = true;
-    return null;
+    this.queue(s);
+    const r = (await this.sendPending()).find((x) => x.id === s.id);
+    return r ? r.res : null;
   }
   async deleteSession(id) {
-    this.setPending(this.pending().filter((s) => s.id !== id));
-    const { error } = await this.db.from('study_sessions').delete().eq('id', id);
-    if (error) throw error;
-  }
-  async flushPending() {
-    const list = this.pending();
-    if (!list.length) return 0;
-    const { error } = await this.db.from('study_sessions').upsert(list.map((s) => this.toRow(s)));
-    if (error) {
-      if (!LIMIT_ERR.test(String(error.message))) return -1;
-      // 규칙에 걸린 기록만 빼고 하나씩 다시 올림
-      const keep = [];
-      for (const s of list) {
-        const r = await this.db.from('study_sessions').upsert(this.toRow(s));
-        if (r.error && !LIMIT_ERR.test(String(r.error.message))) keep.push(s);
-      }
-      this.setPending(keep);
-      if (keep.length) return -1;
-      S.offline = false;
-      return list.length;
+    if (this.sending) await this.sending;
+    const p = this.pending().find((s) => s.id === id);
+    // 한 번이라도 보내 봤으면 답만 못 받고 서버에는 들어갔을 수 있어 서버에서도 지움
+    if (!p || p.tried) {
+      const { error } = await this.q(() => this.db.from('study_sessions').delete().eq('id', id));
+      if (error) throw error;
     }
-    this.setPending([]);
-    S.offline = false;
-    return list.length;
+    if (p) this.dropPending(id);
+    LS.set('cache_' + this.uid, LS.get('cache_' + this.uid, []).filter((s) => s.id !== id));
   }
+  // 대기 중인 기록을 한 건씩 올림. 한 번에 하나만 돌고, 보내는 중에 들어온 기록도 이어서 보냄.
+  // 같은 id는 서버(record_session)가 한 번만 저장하므로 답을 못 받아 다시 보내도 두 번 들어가지 않음
+  sendPending() {
+    if (!this.sending) this.sending = this.sendAll().finally(() => { this.sending = null; });
+    return this.sending;
+  }
+  async sendAll() {
+    const done = []; const tried = new Set();
+    for (;;) {
+      const s = this.pending().find((x) => !tried.has(x.id));
+      if (!s) break;
+      tried.add(s.id);
+      if (navigator.onLine === false) { S.offline = true; break; }
+      if (!s.tried) this.setPending(this.pending().map((x) => (x.id === s.id ? { ...x, tried: true } : x)));
+      const row = this.toRow(s);
+      const { data, error } = await this.q(() => this.db.rpc('record_session', { p_id: row.id, p_start: row.started_at, p_end: row.ended_at, p_sec: row.duration_sec, p_tag: row.tag, p_source: row.source }));
+      if (error || !data) {
+        // 이 기록만의 문제(기기 시계가 앞서서 '아직 오지 않은 시각' 등)면 남겨 두고 다음 기록으로. 나머지는 연결 문제로 보고 나중에 다시
+        if (error && /^(22|23|P0)/.test(String(error.code || ''))) { console.warn('[record]', error); continue; }
+        S.offline = true; break;
+      }
+      S.offline = false;
+      if (data.start) {
+        const saved = { ...s, start: Date.parse(data.start), end: Date.parse(data.end), sec: data.sec + data.bonus, bonus: data.bonus, edited: !!data.edited };
+        delete saved.tried;
+        LS.set('cache_' + this.uid, [...LS.get('cache_' + this.uid, []).filter((x) => x.id !== s.id), saved]);
+        this.savedLog.push(saved);
+        data.saved = saved;
+      }
+      this.dropPending(s.id);
+      done.push({ id: s.id, tag: s.tag, res: data });
+      // 화면에 보이는 기록도 서버가 계산한 값으로
+      const i = S.sessions.findIndex((x) => x.id === s.id);
+      if (data.saved) { if (i >= 0) S.sessions[i] = data.saved; } else if (i >= 0) S.sessions.splice(i, 1);
+    }
+    return done;
+  }
+}
+const pendingCount = () => (S.store && S.store.pending ? S.store.pending().length : 0);
+const isPending = (id) => !!(S.store && S.store.pending && S.store.pending().some((x) => x.id === id));
+// 대기 중인 기록 올리기: 앱을 열 때, 다시 연결될 때, 화면으로 돌아올 때, 켜 둔 동안 30초마다
+let syncing = false;
+async function syncPending({ reload = false, manual = false } = {}) {
+  const store = S.store;
+  if (syncing || !store || !store.sendPending || store.sending) return;
+  const had = pendingCount();
+  if (!had && !reload) return;
+  syncing = true; if (manual) render();
+  try {
+    const done = await store.sendPending();
+    if (S.store !== store) return;
+    const ok = done.filter((x) => x.res.saved).length;
+    const cut = done.filter((x) => x.res.status === 'trimmed').length;
+    const lost = done.filter((x) => !x.res.saved).length;
+    if (done.length) toast([ok ? `기다리던 기록 ${ok}개를 서버에 올렸어요.` : '', cut ? `${cut}개는 그날 하루 한도에 맞춰 줄였어요.` : '', lost ? `${lost}개는 그날 하루 한도를 이미 채워서 저장하지 않았어요.` : ''].filter(Boolean).join(' '));
+    else if (manual) toast('아직 연결되지 않았어요. 연결되면 자동으로 올릴게요.');
+    if ((done.length || reload) && S.screen === 'app' && navigator.onLine !== false) await loadData();
+  } catch (e) { console.warn('[sync]', e); }
+  finally { syncing = false; if (S.screen === 'app' && !typing()) render(); }
 }
 
 /* ---------------- 상태 ---------------- */
@@ -1738,26 +1816,45 @@ async function loadData() {
   } catch (e) {}
 })();
 
+function savedUser() {
+  try {
+    const ref = new URL(CONFIG.SUPABASE_URL).hostname.split('.')[0];
+    const v = JSON.parse(localStorage.getItem(`sb-${ref}-auth-token`));
+    return v && v.refresh_token && v.user && v.user.id ? v.user : null;
+  } catch (e) { return null; }
+}
 async function boot() {
-  const configured = CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY && window.supabase;
+  const configured = CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY;
+  // 라이브러리를 못 받았을 때 체험 모드로 열면 기록이 서버로 못 가는 곳에 쌓이므로, 연결되면 다시 엶
+  if (configured && !window.supabase) {
+    window.addEventListener('online', () => location.reload());
+    document.getElementById('app').innerHTML = '<div class="screen plain"><div class="empty">인터넷에 연결한 뒤 다시 열어 주세요.</div></div>';
+    return;
+  }
   if (!configured) {
     S.store = new LocalStore();
     await afterAuth();
     return;
   }
   S.client = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
-  const { data } = await S.client.auth.getSession();
-  if (data.session) { S.store = new SupaStore(S.client, data.session.user); await afterAuth(); }
+  // 연결이 끊긴 채 토큰이 만료돼 있으면 getSession이 오래 걸리고 빈 값을 줌
+  // → 이 기기에 남아 있는 로그인 정보로 먼저 열고, 연결되면 라이브러리가 토큰을 새로 받음
+  const { data } = await Promise.race([
+    S.client.auth.getSession(),
+    new Promise((ok) => setTimeout(() => ok({ data: { session: null } }), navigator.onLine === false ? 300 : 5000)),
+  ]);
+  const user = (data.session && data.session.user) || savedUser();
+  if (user) { S.store = new SupaStore(S.client, user); await afterAuth(); }
   else { S.screen = 'login'; render(); }
   S.client.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_IN' && session && (!S.store || S.store.uid !== session.user.id)) { S.store = new SupaStore(S.client, session.user); afterAuth(); }
+    if (event === 'TOKEN_REFRESHED') setTimeout(() => syncPending(), 0); // 콜백 안에서 바로 요청하면 라이브러리 잠금에 걸림
     if (event === 'SIGNED_OUT') { S.store = null; S.screen = 'login'; render(); }
   });
 }
 
 async function afterAuth() {
   S.screen = 'loading'; render();
-  try { if (S.store.flushPending) await S.store.flushPending(); } catch (e) {}
   await loadData();
   S.startedOn = LS.get(startKey(), null);
   studyingSent = undefined;
@@ -1780,6 +1877,7 @@ async function afterAuth() {
   S.draftGoal = S.goals.length ? goalFor(ymKey(new Date())) : 100;
   render();
   syncWakeLock();
+  syncPending();
 }
 
 /* ---------------- 화면 꺼짐 방지 ---------------- */
@@ -1830,6 +1928,7 @@ document.addEventListener('visibilitychange', async () => {
   syncWakeLock();
   if (document.visibilityState !== 'visible') return;
   tick();
+  if (S.screen === 'app') await syncPending(); // 아래에서 목록을 다시 받기 전에 먼저 올림
   if (S.screen === 'app' && (S.tab === 'group' || S.tab === 'chat')) refreshBoard();
   if (S.screen === 'app') { loadCheers(); loadInbox(); }
   if (S.screen === 'app' && Date.now() - ((S.calHome && S.calHome.at) || 0) > 60000) { loadCalHome(); if (S.tab === 'cal' && !S.calEdit) loadCal(true); }
@@ -1871,7 +1970,8 @@ function startTimer(tag) {
   const cap = capFor(tag);
   if (cap !== null && cap < MIN_SAVE_SEC) { toast(`오늘 ${tag}는 ${limitMin(tag)}을 다 했어요. 다른 공부를 골라 주세요.`); return; }
   const now = Date.now();
-  S.timer = { startedAt: now, segStart: now, accMs: 0, tag, cap, checkFrom: now };
+  // id를 시작할 때 정해 둠: 창 두 개에서 끝내거나 저장 도중 앱이 꺼져 다시 끝내도 같은 기록 하나
+  S.timer = { id: uuid(), startedAt: now, segStart: now, accMs: 0, tag, cap, checkFrom: now };
   if (tag === '소리내어 읽기') { try { gmAudio = gmAudio || new (window.AudioContext || window.webkitAudioContext)(); gmAudio.resume(); } catch (e) {} } // 끝날 때 소리를 낼 수 있게 지금(누른 순간) 준비
   S.pickTag = null; S.timerOpen = true; S.confirmCancel = false;
   saveTimer(); render(); syncWakeLock();
@@ -1915,21 +2015,26 @@ async function stopTimer() {
   // 제한 시간(소리내어 20분, 듀오링고 남은 시간)을 넘었으면 그 시각에 끝난 걸로 기록
   const capped = t.cap && sec >= t.cap;
   if (capped) { end -= (sec - t.cap) * 1000; sec = t.cap; }
+  if (sec < MIN_SAVE_SEC) { S.timer = null; saveTimer(); S.timerOpen = false; toast('1분 미만이라 저장하지 않았어요.'); render(); syncWakeLock(); return; }
+  let bonus = bonusFor(t.tag, sec, t.start);
+  const s = { id: t.id || uuid(), start: t.startedAt, end, sec: sec + bonus, bonus, tag: t.tag || null, source: 'timer' };
+  // 기기에 먼저 저장한 다음에 타이머를 지움 → 어느 순간에 꺼져도 기록이 남음
+  if (S.store.queue) S.store.queue(s);
   S.timer = null; saveTimer(); S.timerOpen = false;
-  if (sec < MIN_SAVE_SEC) { toast('1분 미만이라 저장하지 않았어요.'); render(); syncWakeLock(); return; }
-  const bonus = bonusFor(t.tag, sec, t.start);
-  const s = { id: uuid(), start: t.startedAt, end, sec: sec + bonus, bonus, tag: t.tag || null, source: 'timer' };
-  S.sessions.push(s);
+  if (!S.sessions.some((x) => x.id === s.id)) S.sessions.push(s);
   const won = checkMilestones();
   if (won) S.tab = 'home';
   render(); syncWakeLock();
-  const err = await S.store.addSession(s);
-  if (err) { S.sessions = S.sessions.filter((x) => x.id !== s.id); render(); toast(limitText(err)); return; }
+  const res = await S.store.addSession(s);
+  if (S.screen === 'app' && !typing()) render();
+  if (res && !res.saved) { toast(limitText(res.status === 'limit' ? 'daily_limit' : res.status)); return; }
+  const wait = isPending(s.id);
+  if (res) { sec = res.sec; bonus = res.bonus; } // 서버가 계산한 값
   if (capped && t.tag === '소리내어 읽기') readDone(sec, bonus);
   const capTxt = capped ? (isLimitTag(t.tag) ? `${t.tag} 오늘 ${limitMin(t.tag)}을 채워서 끝났어요. ` : t.tag === '소리내어 읽기' ? '30분 소리내어 읽기 완료! ' : '20분이 되어 자동으로 끝났어요. ') : '';
   const bonusTxt = bonus ? ` 보너스 +${fmtKo(bonus)}!` : '';
-  const msg = S.offline ? `${capTxt}${fmtKo(sec)} 기록했어요.${bonusTxt} 연결되면 서버에 저장할게요.` : `${capTxt}${fmtKo(sec)} 기록했어요.${bonusTxt}`;
-  if (!(capped && t.tag === '소리내어 읽기') || S.offline) toast(msg); // 읽기 완료는 큰 카드로 보여 줌
+  const msg = wait ? `${capTxt}${fmtKo(sec)} 기록을 기기에 저장했어요.${bonusTxt} 연결되면 자동으로 올릴게요.` : `${capTxt}${fmtKo(sec)} 기록했어요.${bonusTxt}`;
+  if (!(capped && t.tag === '소리내어 읽기') || wait) toast(msg); // 읽기 완료는 큰 카드로 보여 줌
   // 별·레벨을 새로 받았는지 확인 (축하 화면은 loadAvatar 가 띄움)
   await loadAvatar();
 }
@@ -4216,6 +4321,7 @@ function viewHome() {
     ${S.profile.status ? `<button class="bubble big" data-action="statusEdit" aria-label="상태 메시지 바꾸기">${esc(S.profile.status)}</button>` : ''}
 
     ${cel}
+    ${viewPending()}
     ${viewPushNudge()}
     ${viewCheersIn()}
     <div class="card today-card">
@@ -4240,9 +4346,19 @@ function viewHome() {
   </div>`;
 }
 
+// 아직 안 올라간 기록 수
+function viewPending() {
+  const n = pendingCount();
+  if (!n) return '';
+  return `<div class="card pend" role="status">
+    <span class="pend-n num" aria-hidden="true">${n}</span>
+    <div style="flex:1;min-width:0"><div style="font-weight:700">아직 안 올라간 기록 ${n}개</div><div class="eyebrow">기기에 저장돼 있어요. 연결되면 자동으로 올려요. 보너스는 올릴 때 확정돼요.</div></div>
+    <button class="btn small" data-action="syncNow" ${syncing ? 'disabled' : ''}>${syncing ? '올리는 중…' : '지금 올리기'}</button>
+  </div>`;
+}
 function modeNotice() {
   if (S.store && S.store.kind === 'local') return `<p class="notice">${ICON.info}<span>체험 모드예요. 기록은 이 브라우저에만 저장돼요.</span></p>`;
-  if (S.offline) return `<p class="notice">${ICON.info}<span>서버에 연결되지 않았어요. 기록은 폰에 보관했다가 연결되면 자동으로 올릴게요.</span></p>`;
+  if (S.offline) return `<p class="notice">${ICON.info}<span>서버에 연결되지 않았어요. 타이머는 그대로 쓸 수 있고, 기록은 기기에 저장했다가 연결되면 자동으로 올릴게요.</span></p>`;
   return '';
 }
 
@@ -5527,6 +5643,7 @@ function viewTimer() {
       <div class="clock num" id="clock" role="timer">${fmtClock(liveSec() * 1000)}</div>
       ${t.tag ? `<div class="ttag"><i style="background:${TAG_COLOR[t.tag] || 'var(--tag0)'}" aria-hidden="true"></i>${esc(t.tag)}</div>` : ''}
     </div>
+    ${S.offline || pendingCount() ? `<div class="confirm" role="status">${S.offline ? '연결이 끊겨 있어도 계속 잴 수 있어요. 기록은 기기에 저장했다가 연결되면 올려요.' : ''}${pendingCount() ? ` 아직 안 올라간 기록 ${pendingCount()}개` : ''}</div>` : ''}
     ${!running && t.autoPaused ? `<div class="confirm" role="status">확인이 없어서 ${hhmm(t.autoPaused)}에 자동으로 멈췄어요. 공부를 마쳤다면 '종료하고 저장', 이어서 하려면 '계속하기'를 누르세요.</div>` : ''}
     <div class="tcard">
       <div class="between" style="align-items:baseline"><span class="tmuted" style="font-size:14px">오늘 합계</span><span class="num" style="font-size:18px;font-weight:600"><span id="tToday">${fmtHM(today)}</span> <span class="tmuted" style="font-weight:500">/ ${fmtHM(mi.dailySec)}</span></span></div>
@@ -5884,6 +6001,7 @@ function viewStats() {
   return `<div class="screen">
     <h1 class="title">기록</h1>
     ${recSeg()}
+    ${viewPending()}
     ${viewMonthCard()}
     <div class="seg" role="tablist" aria-label="기간">${ranges.map(([k, l]) => `<button role="tab" aria-selected="${S.statsRange === k}" data-action="range" data-range="${k}">${l}</button>`).join('')}</div>
     ${body}
@@ -5895,7 +6013,7 @@ function viewStats() {
 function sessionRow(s) {
   const confirming = S.confirmDelete === s.id;
   return `<div class="sess">
-    <div class="meta"><span>${hhmm(s.start)} – ${hhmm(s.end)}${s.tag ? ` · ${esc(s.tag)}` : ''}</span>${editedLabel(s) ? `<span class="tagchip"${s.edited ? ' style="color:var(--accent-ink)"' : ''}>${editedLabel(s)}</span>` : ''}${s.bonus ? `<span class="bonuschip">🎁 보너스 +${fmtKo(s.bonus)}</span>` : ''}</div>
+    <div class="meta"><span>${hhmm(s.start)} – ${hhmm(s.end)}${s.tag ? ` · ${esc(s.tag)}` : ''}</span>${editedLabel(s) ? `<span class="tagchip"${s.edited ? ' style="color:var(--accent-ink)"' : ''}>${editedLabel(s)}</span>` : ''}${s.bonus ? `<span class="bonuschip">🎁 보너스 +${fmtKo(s.bonus)}</span>` : ''}${isPending(s.id) ? '<span class="tagchip">아직 안 올라감</span>' : ''}</div>
     <div class="row">
       <span class="num" style="font-weight:600">${fmtHM(s.sec)}</span>
       ${confirming
@@ -7196,6 +7314,7 @@ document.addEventListener('click', async (e) => {
     case 'dayMove': { const d = addDays(new Date(S.dayCursor + 'T00:00:00'), Number(el.dataset.d)); if (d <= new Date()) { S.dayCursor = ymd(d); S.adding = false; render(); } break; }
     case 'addOpen': S.adding = true; S.addError = ''; render(); document.getElementById('addStart')?.focus(); break;
     case 'addClose': S.adding = false; render(); break;
+    case 'syncNow': syncPending({ manual: true }); break;
     case 'delAsk': S.confirmDelete = el.dataset.id; render(); break;
     case 'delNo': S.confirmDelete = null; render(); break;
     case 'delYes': {
@@ -7542,9 +7661,10 @@ document.addEventListener('submit', async (e) => {
     S.sessions.push(s); S.adding = false; S.addError = ''; S.dayCursor = date;
     if (checkMilestones()) toast(S.celebrate.text);
     render();
-    const err = await S.store.addSession(s);
-    if (err) { S.sessions = S.sessions.filter((x) => x.id !== s.id); render(); toast(limitText(err)); return; }
-    toast(`${fmtKo(s.sec)} 기록을 추가했어요.`);
+    const res = await S.store.addSession(s);
+    if (!typing()) render();
+    if (res && !res.saved) { toast(limitText(res.status === 'limit' ? 'daily_limit' : res.status)); return; }
+    toast(isPending(s.id) ? `${fmtKo(s.sec)} 기록을 기기에 저장했어요. 연결되면 자동으로 올릴게요.` : `${fmtKo(res ? res.sec + res.bonus : s.sec)} 기록을 추가했어요.`);
   }
   if (e.target.id === 'calForm') { calSubmit(); return; }
   if (e.target.id === 'calGcalForm') { calGcalSave(); return; }
@@ -7589,9 +7709,11 @@ document.addEventListener('submit', async (e) => {
   }
 });
 
-window.addEventListener('online', async () => {
-  if (S.store && S.store.flushPending) { const n = await S.store.flushPending(); if (n > 0) { toast(`대기 중이던 기록 ${n}개를 서버에 올렸어요.`); render(); } }
-});
+window.addEventListener('online', () => { if (S.screen === 'app') { syncWakeLock(); syncPending({ reload: true }); } });
+window.addEventListener('offline', () => { if (S.store && S.store.kind === 'supabase') { S.offline = true; if (S.screen === 'app' && !typing()) render(); } });
+window.addEventListener('pageshow', (e) => { if (e.persisted && S.screen === 'app') syncPending(); });
+// 와이파이는 잡혔는데 인터넷이 안 되던 경우처럼 '연결됨' 신호가 안 올 때도 올라가게
+setInterval(() => { if (S.screen === 'app' && document.visibilityState === 'visible' && pendingCount()) syncPending(); }, 30000);
 window.addEventListener('storage', (e) => { if (e.key === 'eh_timer') { S.timer = LS.get('timer', null); render(); syncWakeLock(); } });
 
 // 새 버전 받기: 앱을 열거나 다시 앞으로 가져올 때마다 새 버전이 있는지 확인하고,
