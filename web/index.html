@@ -261,6 +261,9 @@ a.ht { text-decoration: none; }
 .up-row { padding: 6px 0; border-top: 1px solid var(--line); }
 .up-row:first-of-type { border-top: 0; }
 .input:disabled { opacity: .65; }
+/* 아이폰은 날짜·시간 칸에 자기 너비를 써서 옆으로 넘침 → 모양을 지우고 칸에 맞춤 */
+input.input[type="date"], input.input[type="time"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; height: 48px; line-height: 46px; text-align: left; }
+input.input::-webkit-date-and-time-value { text-align: left; }
 .stardays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .stardays div { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--track); border-radius: 10px; padding: 6px 0; }
 .stardays div.fut { background: transparent; }
@@ -2569,16 +2572,27 @@ const AV_HEAD = {
 const AV_LEVEL_SEC = (lv) => Math.ceil(0.4 * (lv - 1) * (lv - 1) * 3600);
 const avLevelOf = (secs) => Math.min(99, Math.floor(Math.sqrt(Math.max(0, secs) / 3600 / 0.4)) + 1);
 
+// 배경 그림: 200×240. 색 번짐(gradient) 이름은 그림마다 달라야 해서 번호를 붙임
+let avBgN = 0;
+const avBg = (sky, draw, floor = ['#0C447C', '#062447']) => () => {
+  const id = 'abg' + (++avBgN);
+  const g = (n, stops, r) => `<${r ? 'radialGradient' : 'linearGradient'} id="${id}${n}" ${r ? '' : 'x1="0" y1="0" x2="0" y2="1"'}>${stops.map((c, i) => { const [col, op] = c.split('@'); return `<stop offset="${i / (stops.length - 1)}" stop-color="${col}" stop-opacity="${op || 1}"/>`; }).join('')}</${r ? 'radialGradient' : 'linearGradient'}>`;
+  const defs = []; const fill = (n, stops, r) => { defs.push(g(n, stops, r)); return `url(#${id}${n})`; };
+  const body = draw(fill);
+  return `<defs>${g('sky', sky)}${g('fl', floor)}${defs.join('')}<clipPath id="${id}c"><rect width="200" height="240" rx="16"/></clipPath></defs><g clip-path="url(#${id}c)"><rect width="200" height="240" fill="url(#${id}sky)"/>${body}${floor[0] === 'none' ? '' : `<ellipse cx="100" cy="228" rx="118" ry="30" fill="url(#${id}fl)"/>`}</g>`;
+};
+const avDots = (n, seed, y0, y1, r, col, op = 0.8) => { let s = ''; for (let i = 0; i < n; i++) { const a = Math.abs(Math.sin((i + 1) * seed) * 9301) % 1, b = Math.abs(Math.sin((i + 1) * seed * 1.7) * 4973) % 1, c = Math.abs(Math.sin((i + 3) * seed) * 233) % 1; s += `<circle cx="${(a * 200).toFixed(1)}" cy="${(y0 + b * (y1 - y0)).toFixed(1)}" r="${(r * (0.5 + c)).toFixed(1)}" opacity="${(op * (0.5 + c / 2)).toFixed(2)}"/>`; } return `<g fill="${col}">${s}</g>`; };
+const avPines = (y, h, col, off) => { let s = ''; for (let x = -10 + off; x < 215; x += h * 0.42) { const k = h * (0.8 + 0.35 * Math.abs(Math.sin(x * 3.1))); s += `<path d="M${x} ${y} l${k * 0.24} ${-k * 0.42} h${-k * 0.09} l${k * 0.17} ${-k * 0.3} h${-k * 0.07} l${k * 0.13} ${-k * 0.28} l${k * 0.13} ${k * 0.28} h${-k * 0.07} l${k * 0.17} ${k * 0.3} h${-k * 0.09} l${k * 0.24} ${k * 0.42} Z"/>`; } return `<g fill="${col}">${s}</g>`; };
 const AV_BG = {
-  bg_night: () => `<rect width="200" height="240" rx="16" fill="#042C53"/><circle cx="166" cy="30" r="10" fill="#F1EFE8" opacity=".9"/><g fill="#fff" opacity=".65"><circle cx="30" cy="40" r="1.5"/><circle cx="60" cy="20" r="1.2"/><circle cx="140" cy="60" r="1.2"/><circle cx="20" cy="110" r="1.4"/><circle cx="182" cy="120" r="1.3"/><circle cx="110" cy="14" r="1"/></g><ellipse cx="100" cy="222" rx="84" ry="12" fill="#0C447C"/>`,
-  bg_forest: () => `<rect width="200" height="240" rx="16" fill="#173404"/><g fill="#27500A"><path d="M0 170 L22 70 L44 170 Z"/><path d="M150 170 L176 60 L200 170 Z"/><path d="M30 190 L60 90 L90 190 Z"/><path d="M118 190 L144 100 L170 190 Z"/></g><g fill="#3B6D11"><path d="M-6 200 L16 120 L38 200 Z"/><path d="M168 200 L190 118 L212 200 Z"/></g><g fill="#FAC775"><circle cx="40" cy="140" r="1.6"/><circle cx="160" cy="150" r="1.6"/><circle cx="70" cy="60" r="1.2"/><circle cx="130" cy="80" r="1.4"/></g><path d="M0 214 Q100 196 200 214 L200 224 Q200 240 184 240 L16 240 Q0 240 0 224 Z" fill="#27500A"/>`,
-  bg_desert: () => `<rect width="200" height="240" rx="16" fill="#FAC775"/><circle cx="150" cy="48" r="20" fill="#FAEEDA"/><path d="M0 170 Q60 140 120 168 T200 160 L200 224 Q200 240 184 240 L16 240 Q0 240 0 224 Z" fill="#EF9F27"/><path d="M0 200 Q70 178 140 200 T200 196 L200 224 Q200 240 184 240 L16 240 Q0 240 0 224 Z" fill="#BA7517"/>`,
-  bg_castle: () => `<rect width="200" height="240" rx="16" fill="#26215C"/><circle cx="40" cy="36" r="9" fill="#F09595" opacity=".8"/><path d="M110 200 L110 90 L120 90 L120 80 L130 80 L130 90 L140 90 L140 60 L150 46 L160 60 L160 90 L170 90 L170 80 L180 80 L180 90 L190 90 L190 200 Z" fill="#3C3489"/><path d="M10 200 L10 120 L18 120 L18 112 L26 112 L26 120 L34 120 L34 100 L42 90 L50 100 L50 200 Z" fill="#3C3489"/><g fill="#FAC775"><rect x="148" y="70" width="4" height="7"/><rect x="125" y="110" width="4" height="7"/><rect x="172" y="110" width="4" height="7"/><rect x="40" y="110" width="4" height="7"/></g><ellipse cx="100" cy="222" rx="90" ry="12" fill="#444441"/>`,
-  bg_ocean: () => `<rect width="200" height="240" rx="16" fill="#185FA5"/><path d="M0 60 Q40 40 80 56 Q120 40 160 54 Q190 44 200 52 L200 0 L0 0 Z" fill="#0C447C" opacity=".6"/><path d="M140 20 L132 44 L142 42 L134 66" stroke="#FAC775" stroke-width="2.5" fill="none"/><path d="M0 160 L200 160 L200 224 Q200 240 184 240 L16 240 Q0 240 0 224 Z" fill="#0C447C"/><g stroke="#85B7EB" stroke-width="2" fill="none"><path d="M10 176 Q24 168 38 176 T66 176"/><path d="M130 184 Q144 176 158 184 T186 184"/><path d="M60 200 Q74 192 88 200 T116 200"/></g><ellipse cx="100" cy="222" rx="70" ry="10" fill="#042C53"/>`,
-  bg_snow: () => `<rect width="200" height="240" rx="16" fill="#B5D4F4"/><path d="M-10 180 L50 70 L110 180 Z" fill="#F1EFE8"/><path d="M70 180 L140 50 L210 180 Z" fill="#D3D1C7"/><path d="M140 50 L124 80 L134 76 L140 88 L148 74 L156 80 Z" fill="#fff"/><path d="M50 70 L38 92 L48 88 L56 96 L62 90 Z" fill="#fff"/><g fill="#fff"><circle cx="30" cy="30" r="2"/><circle cx="90" cy="20" r="1.6"/><circle cx="170" cy="30" r="2"/><circle cx="20" cy="120" r="1.6"/><circle cx="184" cy="110" r="1.8"/></g><path d="M0 200 Q100 184 200 200 L200 224 Q200 240 184 240 L16 240 Q0 240 0 224 Z" fill="#F1EFE8"/>`,
-  bg_volcano: () => `<rect width="200" height="240" rx="16" fill="#4A1B0C"/><path d="M40 200 L90 70 L110 70 L160 200 Z" fill="#712B13"/><path d="M90 70 L110 70 L104 96 L112 120 L100 110 L94 130 L92 100 Z" fill="#EF9F27"/><path d="M92 70 Q100 40 108 70 Z" fill="#E24B4A" opacity=".8"/><g fill="#FAC775"><circle cx="70" cy="50" r="1.6"/><circle cx="130" cy="40" r="1.4"/><circle cx="150" cy="80" r="1.6"/><circle cx="50" cy="90" r="1.2"/></g><ellipse cx="100" cy="222" rx="90" ry="12" fill="#712B13"/>`,
-  bg_throne: () => `<rect width="200" height="240" rx="16" fill="#4A1B0C"/><rect x="14" y="20" width="18" height="200" fill="#854F0B"/><rect x="168" y="20" width="18" height="200" fill="#854F0B"/><rect x="10" y="16" width="26" height="8" fill="#BA7517"/><rect x="164" y="16" width="26" height="8" fill="#BA7517"/><path d="M62 200 L62 60 Q62 34 100 30 Q138 34 138 60 L138 200 Z" fill="#BA7517"/><path d="M72 196 L72 66 Q74 46 100 42 Q126 46 128 66 L128 196 Z" fill="#A32D2D"/><g fill="#FAC775"><circle cx="100" cy="36" r="5"/><circle cx="64" cy="64" r="4"/><circle cx="136" cy="64" r="4"/></g><path d="M80 240 L86 200 L114 200 L120 240 Z" fill="#A32D2D"/><ellipse cx="100" cy="222" rx="86" ry="12" fill="#712B13"/>`,
-  bg_space: () => `<rect width="200" height="240" rx="16" fill="#26215C"/><g fill="#fff"><circle cx="20" cy="30" r="1.4"/><circle cx="60" cy="16" r="1"/><circle cx="100" cy="40" r="1.2"/><circle cx="180" cy="20" r="1.4"/><circle cx="30" cy="100" r="1"/><circle cx="186" cy="96" r="1.2"/><circle cx="12" cy="160" r="1"/><circle cx="190" cy="170" r="1.2"/><circle cx="140" cy="12" r="1"/></g><circle cx="156" cy="52" r="18" fill="#D85A30"/><ellipse cx="156" cy="52" rx="30" ry="7" fill="none" stroke="#FAC775" stroke-width="2.5"/><circle cx="34" cy="60" r="6" fill="#5DCAA5"/><ellipse cx="100" cy="222" rx="80" ry="12" fill="#888780"/><g fill="#5F5E5A"><ellipse cx="70" cy="222" rx="8" ry="3"/><ellipse cx="128" cy="226" rx="6" ry="2"/></g>`,
+  bg_night: avBg(['#050B2E', '#123A7A', '#3B6FB8'], (f) => `${avDots(34, 1.31, 4, 150, 1.1, '#fff')}<circle cx="164" cy="36" r="30" fill="${f('m', ['#FFF6D6@.55', '#FFF6D6@0'], 1)}"/><circle cx="164" cy="36" r="13" fill="#FFF3CF"/><circle cx="160" cy="33" r="2.4" fill="#E8D9A8"/><circle cx="168" cy="40" r="3" fill="#E8D9A8"/><path d="M24 28 L52 18" stroke="#fff" stroke-width="1.4" opacity=".7" stroke-linecap="round"/><path d="M0 200 Q30 160 62 184 T126 176 T200 186 V240 H0 Z" fill="#0E2C5E"/><path d="M0 214 Q40 190 90 206 T200 202 V240 H0 Z" fill="#0A214A"/>`, ['#2A6BB5', '#0B2F63']),
+  bg_forest: avBg(['#06231F', '#12533B', '#4E9A55'], (f) => `<circle cx="100" cy="92" r="82" fill="${f('g', ['#E9FFB8@.5', '#E9FFB8@0'], 1)}"/><g fill="#EFFFC8" opacity=".13"><path d="M86 0 L30 240 H70 L100 0 Z"/><path d="M118 0 L118 240 H166 L132 0 Z"/></g>${avPines(196, 92, '#1E6A45', 0)}${avPines(212, 118, '#114A33', 14)}<g fill="#08301F"><path d="M-6 240 L4 40 Q10 30 16 40 L24 240 Z"/><path d="M178 240 L186 30 Q192 20 198 30 L210 240 Z"/></g>${avDots(16, 2.17, 70, 200, 1.9, '#FFF08A', 1)}<g transform="translate(26 214)"><path d="M-3 0 h6 v10 h-6 Z" fill="#F3E6CF"/><path d="M-11 1 Q0 -14 11 1 Z" fill="#E2483F"/><circle cx="-3" cy="-4" r="1.6" fill="#fff"/><circle cx="4" cy="-3" r="1.3" fill="#fff"/></g>`, ['#4C9A45', '#1C5A30']),
+  bg_desert: avBg(['#F2734A', '#FBB45C', '#FFE6A6'], (f) => `<circle cx="144" cy="78" r="52" fill="${f('s', ['#FFF8DC@.8', '#FFF8DC@0'], 1)}"/><circle cx="144" cy="78" r="20" fill="#FFF7D8"/><path d="M8 168 L54 104 L100 168 Z" fill="#D98A43"/><path d="M54 104 L100 168 H66 Z" fill="#B96A30"/><path d="M76 168 L104 130 L132 168 Z" fill="#E09A52"/><path d="M104 130 L132 168 H112 Z" fill="#C27638"/><path d="M0 172 Q50 150 104 170 T200 160 V240 H0 Z" fill="#E8A04A"/><path d="M0 194 Q60 172 120 194 T200 186 V240 H0 Z" fill="#D2832F"/><g fill="#3F8A4C"><path d="M172 206 V160 Q172 153 178 153 Q184 153 184 160 V206 Z"/><path d="M172 188 Q160 188 160 176 V172 Q160 168 164 168 Q167 168 167 172 V178 Q167 181 172 181 Z"/><path d="M184 182 Q195 182 195 170 V166 Q195 162 191.500 162 Q188 162 188 166 V171 Q188 175 184 175 Z"/></g>`, ['#F2BC62', '#B9691F']),
+  bg_castle: avBg(['#140A35', '#46207A', '#B0457F'], (f) => `<circle cx="46" cy="46" r="40" fill="${f('m', ['#FF9DA6@.6', '#FF9DA6@0'], 1)}"/><circle cx="46" cy="46" r="15" fill="#FFC1B4"/>${avDots(16, 1.93, 4, 90, 1, '#fff')}<g fill="#2A1457"><path d="M108 214 V104 h7 v-8 h7 v8 h7 v-8 h7 v8 h6 V66 l12 -26 12 26 v38 h6 v-8 h7 v8 h7 v-8 h7 v8 h7 V214 Z"/><path d="M6 214 V132 l13 -24 13 24 v18 h6 v-7 h6 v7 h6 v-7 h6 v7 h6 V214 Z"/></g><path d="M154 40 V26 l14 5 -14 5" stroke="#FF5A6E" fill="#FF5A6E"/><g fill="#FFD26A"><path d="M149 84 q5 -9 10 0 v12 h-10 Z"/><path d="M120 126 q4 -7 8 0 v10 h-8 Z"/><path d="M178 126 q4 -7 8 0 v10 h-8 Z"/><path d="M15 144 q4 -7 8 0 v10 h-8 Z"/><path d="M144 214 v-28 q12 -16 24 0 v28 Z" opacity=".85"/></g><g fill="none" stroke="#120830" stroke-width="2.200" stroke-linecap="round"><path d="M74 66 q5 -6 9 0 q4 -6 9 0"/><path d="M92 86 q4 -5 7 0 q3 -5 7 0"/></g>`, ['#6B4A9E', '#2A1650']),
+  bg_ocean: avBg(['#0B1836', '#234F86', '#5BA0C4'], (f) => `<g fill="#0A1530" opacity=".75"><ellipse cx="40" cy="26" rx="58" ry="22"/><ellipse cx="116" cy="16" rx="66" ry="24"/><ellipse cx="184" cy="32" rx="46" ry="20"/></g><path d="M150 36 L138 66 L150 64 L134 104 L164 58 L151 60 L162 36 Z" fill="#FFF3A8"/><path d="M150 36 L138 66 L150 64 L134 104" stroke="#fff" stroke-width="1" fill="none"/><g><path d="M28 146 h42 l-8 14 h-26 Z" fill="#5A3420"/><path d="M49 146 V100" stroke="#3A2013" stroke-width="2.500"/><path d="M52 104 Q70 122 52 140 Z M46 108 Q32 124 46 140 Z" fill="#F6EBD2"/></g><path d="M0 158 Q18 146 36 158 T74 158 T112 158 T150 158 T200 156 V240 H0 Z" fill="${f('w', ['#2C7FB4', '#0E4A7E'])}"/><path d="M0 180 Q22 164 46 180 T92 180 T138 180 T200 178 V240 H0 Z" fill="#1A5F98"/><g fill="none" stroke="#D8F3FF" stroke-width="2" stroke-linecap="round" opacity=".85"><path d="M8 178 Q22 165 38 176"/><path d="M100 178 Q114 166 130 177"/><path d="M160 178 Q174 168 188 176"/></g>`, ['#3D94C4', '#0B3E6E']),
+  bg_snow: avBg(['#274B8F', '#7FB2E5', '#E4F3FF'], (f) => `<path d="M-10 70 Q50 10 110 52 T210 30 V64 Q150 84 100 78 T-10 104 Z" fill="${f('a', ['#7CFFD0@.55', '#7CFFD0@0'])}"/><path d="M-20 200 L44 84 L108 200 Z" fill="#8FB1DA"/><path d="M44 84 L108 200 H60 L50 140 Z" fill="#6F94C4"/><path d="M44 84 L24 120 L36 114 L44 128 L54 114 L64 120 Z" fill="#fff"/><path d="M66 204 L142 62 L222 204 Z" fill="#A9C6E8"/><path d="M142 62 L222 204 H158 L148 130 Z" fill="#7FA3D0"/><path d="M142 62 L116 110 L131 102 L142 120 L154 102 L170 111 Z" fill="#fff"/>${avPines(212, 42, '#3E6B8E', 4)}${avDots(34, 2.71, 4, 220, 1.900, '#fff', 0.95)}`, ['#FFFFFF', '#BAD9F2']),
+  bg_volcano: avBg(['#1A0508', '#6A1712', '#E0561E'], (f) => `<g fill="#2A0C0C" opacity=".85"><ellipse cx="76" cy="30" rx="34" ry="17"/><ellipse cx="112" cy="20" rx="42" ry="20"/><ellipse cx="146" cy="36" rx="30" ry="14"/></g><circle cx="102" cy="74" r="52" fill="${f('g', ['#FFC04A@.9', '#FF5A1A@0'], 1)}"/><path d="M8 214 L82 78 Q102 88 122 78 L196 214 Z" fill="#3A1010"/><path d="M122 78 L196 214 H128 L112 120 Z" fill="#2A0A0C"/><path d="M82 78 Q102 88 122 78 L117 92 Q121 126 112 150 Q110 122 105 106 Q103 140 94 172 Q95 130 91 104 Q87 118 82 128 Q86 98 82 78 Z" fill="${f('l', ['#FFE27A', '#FF7A1A', '#D92A12'])}"/><path d="M90 76 Q86 48 96 52 Q98 28 106 48 Q116 42 114 76 Q102 84 90 76 Z" fill="#FFB03A"/><g fill="#FFD26A"><circle cx="66" cy="52" r="2.500"/><circle cx="138" cy="56" r="3"/><circle cx="58" cy="88" r="1.800"/><circle cx="154" cy="86" r="2"/><circle cx="126" cy="34" r="1.800"/></g><path d="M0 222 Q24 200 44 214 T92 218 V240 H0 Z M200 218 Q172 202 150 216 V240 H200 Z" fill="#FF6A1E"/>${avDots(18, 3.3, 60, 220, 1.500, '#FFB44A', 1)}`, ['#5A1E18', '#220808']),
+  bg_space: avBg(['#070318', '#2A1160', '#6A2A9A'], (f) => `<ellipse cx="60" cy="96" rx="92" ry="52" fill="${f('n', ['#FF6AD0@.5', '#7A3AFF@0'], 1)}"/><ellipse cx="160" cy="150" rx="70" ry="46" fill="${f('n2', ['#3AD6FF@.45', '#3A6AFF@0'], 1)}"/>${avDots(48, 1.77, 2, 210, 1.100, '#fff', 0.95)}<ellipse cx="152" cy="54" rx="40" ry="9" fill="none" stroke="#FFD98A" stroke-width="3" transform="rotate(-16 152 54)" opacity=".5"/><circle cx="152" cy="54" r="22" fill="${f('p', ['#FFB05A', '#E0483A'])}"/><path d="M131 48 Q152 56 173 46 M132 60 Q152 68 172 60" stroke="#FFD9A0" stroke-width="2.400" fill="none" opacity=".6"/><path d="M114 65 A40 9 -16 0 0 190 43" stroke="#FFE3A8" stroke-width="3" fill="none"/><circle cx="32" cy="40" r="9" fill="${f('q', ['#8AF0D0', '#2A8AA0'])}"/><path d="M20 128 L62 108" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".8"/><circle cx="20" cy="128" r="2.200" fill="#fff"/>`, ['#A99BC9', '#4B3E74']),
+  bg_throne: avBg(['#3A0A14', '#7A1420', '#B02A2A'], (f) => { const G = f('g', ['#FFE59A', '#E2A02E', '#9A5A12']); return `<path d="M50 214 V66 Q50 22 100 18 Q150 22 150 66 V214 Z" fill="${f('w', ['#FFE9A8', '#F2A640'])}"/><g stroke="#B4701C" stroke-width="2.200" fill="none"><path d="M50 66 Q50 22 100 18 Q150 22 150 66 V214 H50 Z"/><path d="M100 18 V130 M50 88 H150 M66 34 L134 88 M134 34 L66 88"/></g><path d="M70 214 V94 Q70 66 100 62 Q130 66 130 94 V214 Z" fill="${G}"/><path d="M78 208 V98 Q78 76 100 73 Q122 76 122 98 V208 Z" fill="#B3202E"/><path d="M82 66 L86 44 L94 56 L100 38 L106 56 L114 44 L118 66 Z" fill="${G}"/><circle cx="100" cy="58" r="3.600" fill="#3FD0FF"/><g fill="${G}"><rect x="12" y="22" width="20" height="200" rx="3"/><rect x="168" y="22" width="20" height="200" rx="3"/><rect x="7" y="14" width="30" height="11" rx="3"/><rect x="163" y="14" width="30" height="11" rx="3"/></g><path d="M36 14 Q46 80 36 130 Q58 90 62 14 Z M164 14 Q154 80 164 130 Q142 90 138 14 Z" fill="#8A1020"/><path d="M76 240 L88 196 H112 L124 240 Z" fill="#C2283A"/>${avDots(14, 2.3, 30, 200, 1.700, '#FFF0B0', 1)}`; }, ['#D89A3A', '#7A4212']),
 };
 
 const AV_PET = {
@@ -2710,7 +2724,7 @@ function avLook(a, extra = {}) {
   const mine = (id) => (id && (avItem(id) || {}).cls === cls ? id : null); // 이 캐릭터 전용 아이템만
   const glow = eq.glow || (/^weapon_/.test(eq.weapon || '') ? eq.weapon : null); // 예전 저장값 호환
   return { cls, tier: avTier((a && a.level) || 1), shape: mine(eq.weapon), weapon: glow, dye: eq.dye || null, cape: eq.cape || null,
-    head: mine(eq.head), pet: eq.pet || null, ...extra };
+    head: mine(eq.head), pet: eq.pet || null, fxi: extra.crop ? null : eq.fx || null, ...extra };
 }
 async function av3Request(key, look, w, h) {
   if (av3Pending.has(key)) return;
@@ -2730,9 +2744,9 @@ function avatarHTML(a, o = {}) {
   const width = o.width || 220; const crop = !!o.crop; const h = crop ? width : Math.round(width * 1.2);
   const eq = (a && a.equip) || {}; const lv = (a && a.level) || 1;
   const vb = crop ? '50 18 100 100' : '0 0 200 240';
-  const back = `<svg class="av3-layer" viewBox="${vb}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${(AV_BG[eq.bg] || AV_BG.bg_night)()}${AV_FX_BACK[eq.fx] ? AV_FX_BACK[eq.fx]() : ''}</svg>`;
-  const front = `<svg class="av3-layer" viewBox="${vb}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${avTier(lv) >= 3 || eq.fx === 'fx_sparkle' ? AV_SPARK : ''}</svg>`; // 펫은 3D로 그림
-  const look = avLook(a, { crop, anim: o.anim, t: o.t });
+  const back = `<svg class="av3-layer" viewBox="${vb}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${(AV_BG[eq.bg] || AV_BG.bg_night)()}${crop && AV_FX_BACK[eq.fx] ? AV_FX_BACK[eq.fx]() : ''}</svg>`;
+  const front = `<svg class="av3-layer" viewBox="${vb}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${crop && eq.fx === 'fx_sparkle' ? AV_SPARK : ''}</svg>`; // 펫은 3D로 그림
+  const look = avLook(a, { crop, anim: o.anim, t: o.t, ry: o.ry });
   let mid;
   if (o.live) mid = `<div class="av3-char" id="avLive"></div>`;
   else {
@@ -3117,11 +3131,12 @@ function viewClassPick(sheet) {
     <div class="between" style="width:100%"><h2 id="avcTitle" class="title" style="font-size:19px;text-align:left">캐릭터 바꾸기</h2><button class="iconbtn" data-action="avClassClose" aria-label="닫기">${ICON.close}</button></div>${body}</div></div>`;
 }
 
+const avShowRy = (slot) => (slot === 'cape' ? 2.65 : undefined); // 망토는 등 쪽을 보여 줘야 모양이 보임
 function avItemCard(it, A) {
   const owned = avOwned(it.id); const on = (A.equip || {})[it.slot] === it.id || (!A.equip[it.slot] && it.price === 0);
   const preview = it.slot === 'title'
     ? `<div class="av-titleprev" lang="en">${esc(it.en)}</div>`
-    : avatarHTML({ ...A, equip: { ...A.equip, [it.slot]: it.id } }, { width: 120, fluid: true, label: it.ko });
+    : avatarHTML({ ...A, equip: { ...A.equip, [it.slot]: it.id } }, { width: 120, fluid: true, label: it.ko, ry: avShowRy(it.slot) });
   let action;
   if (owned) action = on ? `<button class="btn small" data-action="avEquip" data-slot="${it.slot}" data-item="" ${it.price === 0 ? 'disabled' : ''}>${it.price === 0 ? '기본' : '벗기'}</button>` : `<button class="btn small primary" data-action="avEquip" data-slot="${it.slot}" data-item="${it.id}">입기</button>`;
   else if (it.price == null) action = `<span class="av-lock">🔒 ${esc(it.unlockKo || '보상')}</span>`;
@@ -3204,7 +3219,7 @@ function viewAvWish(A) {
   if (!w) return `<div class="card av-wish empty"><span style="font-weight:700">🎯 갖고 싶은 것</span><span class="eyebrow" style="font-size:13px">아래 아이템에서 🎯를 누르면 목표로 정해져요. 별을 얼마나 모았는지 여기와 홈에서 보여 줘요.</span></div>`;
   const pct = Math.min(100, (A.stars / w.price) * 100);
   return `<div class="card av-wish">
-    <div class="av-wish-pic">${w.slot === 'title' ? `<div class="av-titleprev" lang="en">${esc(w.en)}</div>` : avatarHTML({ ...A, equip: { ...A.equip, [w.slot]: w.id } }, { width: 88, fluid: true, label: w.ko })}</div>
+    <div class="av-wish-pic">${w.slot === 'title' ? `<div class="av-titleprev" lang="en">${esc(w.en)}</div>` : avatarHTML({ ...A, equip: { ...A.equip, [w.slot]: w.id } }, { width: 88, fluid: true, label: w.ko, ry: avShowRy(w.slot) })}</div>
     <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1">
       <div class="between"><span style="font-weight:700">🎯 ${esc(w.ko)}</span><button class="iconbtn" style="width:30px;height:30px" data-action="avWish" data-item="" aria-label="목표 지우기">${ICON.close}</button></div>
       <div class="av-xp"><div style="width:${pct.toFixed(0)}%;background:linear-gradient(90deg,#FAC775,#EF9F27)"></div></div>
@@ -3222,7 +3237,7 @@ function viewAvAffordable(A, can) {
 }
 function viewAvShop(A) {
   const slot = S.avSlot || 'head';
-  const items = S.avItems.filter((x) => x.slot === slot && (!x.cls || x.cls === A.cls));
+  const items = S.avItems.filter((x) => x.slot === slot && (!x.cls || x.cls === A.cls)).sort((a, b) => (a.price ?? 999) - (b.price ?? 999)); // 싼 것부터, 보상은 맨 뒤
   return `<div class="card" style="gap:12px">
     <div class="between"><span style="font-weight:700">옷장과 상점</span><span class="eyebrow">별 ${A.stars}개</span></div>
     <div class="pz-chips" role="tablist">${AV_SLOTS.map(([id, ko]) => `<button class="chip" role="tab" data-action="avSlot" data-slot="${id}" aria-pressed="${id === slot}">${ko}</button>`).join('')}</div>
@@ -5428,8 +5443,21 @@ function syncSharedCalendar_() {
   const nextDay = function (s) { const d = day(s); d.setDate(d.getDate() + 1); return d; };
 
   // 1) 앱에서 만들고 고치고 지운 것을 캘린더로
-  const tagged = {};
-  cal.getEvents(from, to).forEach(function (e) { const t = e.getTag('famAppId'); if (t) tagged[t] = e; });
+  const tagged = {}, byId = {};
+  cal.getEvents(from, to).forEach(function (e) { const t = e.getTag('famAppId'); if (t) tagged[t] = e; byId[e.getId()] = e; });
+  // 아이폰에서 만든 일정은 getEventById 로 못 찾아서 목록에서 찾음. 그래도 없으면 앞뒤로 넓게 한 번 더
+  let wide = null;
+  const find = function (id) {
+    if (!id) return null;
+    if (byId[id]) return byId[id];
+    const g = cal.getEventById(id); if (g) return g;
+    if (!wide) {
+      wide = {};
+      const a = new Date(), b = new Date(); a.setDate(a.getDate() - 200); b.setDate(b.getDate() + 400);
+      cal.getEvents(a, b).forEach(function (e) { wide[e.getId()] = e; });
+    }
+    return wide[id] || null;
+  };
   const results = [];
   (out.events || []).forEach(function (op) {
     try {
@@ -5443,16 +5471,16 @@ function syncSharedCalendar_() {
         }
         results.push({ id: op.id, op: 'create', ok: true, ext: ev.getId(), v: op.v });
       } else if (op.op === 'update') {
-        const ev = cal.getEventById(op.ext);
-        if (!ev) { results.push({ id: op.id, op: 'update', gone: true }); return; }
+        const ev = find(op.ext);
+        if (!ev) { results.push({ id: op.id, op: 'update', gone: true, checked: true }); return; }
         ev.setTitle(op.title); ev.setLocation(op.place || ''); ev.setDescription(op.note || '');
         if (op.allDay) { if (op.endDate > op.startDate) ev.setAllDayDates(day(op.startDate), nextDay(op.endDate)); else ev.setAllDayDate(day(op.startDate)); }
         else ev.setTime(new Date(op.start), new Date(op.end || op.start));
-        results.push({ id: op.id, op: 'update', ok: true, v: op.v });
+        results.push({ id: op.id, op: 'update', ok: true, v: op.v, checked: true });
       } else if (op.op === 'delete') {
-        const ev = op.ext ? cal.getEventById(op.ext) : null;
+        const ev = find(op.ext);
         if (ev) ev.deleteEvent();
-        results.push({ id: op.id, op: 'delete', ok: true });
+        results.push({ id: op.id, op: 'delete', ok: true, checked: true });
       }
     } catch (e) {
       Logger.log('보내지 못함 ' + op.op + ' ' + op.title + ': ' + e);
@@ -5460,7 +5488,7 @@ function syncSharedCalendar_() {
   });
   if (results.length) {
     const done = familyApp_('cal_sync_done', { p_key: FAMILY_APP.key, p_results: results });
-    (done && done.orphans || []).forEach(function (id) { const ev = cal.getEventById(id); if (ev) ev.deleteEvent(); });
+    (done && done.orphans || []).forEach(function (id) { const ev = find(id); if (ev) ev.deleteEvent(); });
     Logger.log('캘린더로: ' + JSON.stringify(done));
   }
 

@@ -14,12 +14,12 @@ ITEMS = [
     ("bg_volcano", "bg", "불의 화산", "a fire volcano", 8, None),
     ("bg_space", "bg", "우주 너머", "outer space", 12, None),
     # 망토
-    ("cape_crimson", "cape", "진홍 긴 망토", "a crimson cape", 5, None),
-    ("cape_royal", "cape", "왕실 털 망토", "a royal blue cape", 5, None),
-    ("cape_emerald", "cape", "숲의 잎사귀 망토", "an emerald cape", 5, None),
-    ("cape_violet", "cape", "별이 박힌 망토", "a violet cape", 6, None),
-    ("cape_shadow", "cape", "찢어진 그림자 망토", "a shadow cape", 7, None),
-    ("cape_gold", "cape", "황금 날개 망토", "a golden cape", None, "lv20"),
+    ("cape_crimson", "cape", "진홍 긴 망토", "a long crimson cape", 5, None),
+    ("cape_royal", "cape", "왕실 털 망토", "a royal fur cape", 5, None),
+    ("cape_emerald", "cape", "숲의 잎사귀 망토", "a leaf cape", 5, None),
+    ("cape_violet", "cape", "별이 박힌 망토", "a starry cape", 6, None),
+    ("cape_shadow", "cape", "찢어진 그림자 망토", "a torn shadow cape", 7, None),
+    ("cape_gold", "cape", "황금 날개 망토", "a golden wing cape", None, "lv20"),
     # 펫
     ("pet_slime", "pet", "슬라임", "a slime", 4, None),
     ("pet_owl", "pet", "지혜의 부엉이", "a wise owl", 6, None),
@@ -55,15 +55,15 @@ ITEMS = [
     ("bg_throne", "bg", "황금 왕좌의 방", "the golden throne room", 40, None),
     ("pet_stardragon", "pet", "별빛 용", "a starlight dragon", 40, None),
     # 무기 빛 (모든 캐릭터, 지금 든 무기를 빛나게. id는 예전 그대로)
-    ("weapon_flame", "glow", "불꽃 무기 빛", "a flame glow", 30, None),
-    ("weapon_frost", "glow", "얼음 무기 빛", "a frost glow", 30, None),
-    ("weapon_shadow", "glow", "그림자 무기 빛", "a shadow glow", 30, None),
-    ("weapon_star", "glow", "별빛 무기 빛", "a starlight glow", 50, None),
+    ("weapon_flame", "glow", "타오르는 불꽃", "a flame glow", 30, None),
+    ("weapon_frost", "glow", "차가운 얼음", "a frost glow", 30, None),
+    ("weapon_shadow", "glow", "보랏빛 그림자", "a shadow glow", 30, None),
+    ("weapon_star", "glow", "눈부신 별빛", "a starlight glow", 50, None),
     # 무기 모양 (캐릭터 전용, 레벨 단계 색은 그대로 입힘)
     ("wpn_k_axe", "weapon", "전투 도끼와 네모 방패", "a battle axe", 10, None, "knight"),
     ("wpn_k_hammer", "weapon", "전쟁 망치", "a war hammer", 14, None, "knight"),
     ("wpn_k_lance", "weapon", "기사의 창과 둥근 방패", "a knight's lance", 18, None, "knight"),
-    ("wpn_k_greataxe", "weapon", "바바리안 큰 도끼", "a great axe", 22, None, "knight"),
+    ("wpn_k_greataxe", "weapon", "거인의 큰 도끼", "a great axe", 22, None, "knight"),
     ("wpn_w_wand", "weapon", "요정 마법봉과 펼친 책", "a fairy wand", 10, None, "wizard"),
     ("wpn_w_bone", "weapon", "해골 지팡이", "a bone staff", 14, None, "wizard"),
     ("wpn_w_orb", "weapon", "수정구 지팡이", "a crystal orb staff", 18, None, "wizard"),
@@ -94,7 +94,7 @@ ITEMS = [
     ("head_a_leaves", "head", "나뭇잎 관", "a leaf crown", 10, None, "archer"),
     ("head_a_circlet", "head", "황금 머리띠", "a golden circlet", 15, None, "archer"),
     ("head_r_antenna", "head", "빨간 안테나", "a red antenna", 8, None, "mech"),
-    ("head_r_halo", "head", "빛의 고리 두 개", "twin light rings", 12, None, "mech"),
+    ("head_r_halo", "head", "빙글빙글 빛 고리", "twin light rings", 12, None, "mech"),
     ("head_r_crown", "head", "로봇 왕관", "a robot crown", 15, None, "mech"),
 ]
 UNLOCK_KO = {"lv20": "레벨 20 달성 보상", "lv50": "레벨 50 달성 보상", "h100": "누적 100시간 공부 보상", "month": "한 달 목표 달성 보상"}
