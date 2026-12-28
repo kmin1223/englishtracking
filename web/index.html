@@ -1536,6 +1536,7 @@ class SupaStore {
   async leaveGroup(id) { const { error } = await this.db.rpc('leave_group', { p_group: id }); if (error) throw error; }
   async groupBoard(id) {
     const now = new Date();
+    const carryQ = this.db.rpc('group_carry', { p_group: id, p_month: ymKey(now) + '-01' }).then((x) => x.data || [], () => []); // 못 받아도 현황은 보여 줌
     const { data, error } = await this.db.rpc('group_board', {
       p_group: id, p_month: ymKey(now) + '-01',
       p_month_from: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
@@ -1543,7 +1544,8 @@ class SupaStore {
       p_today_from: dayStart(now).toISOString(),
     });
     if (error) throw error;
-    return data;
+    const carry = new Map((await carryQ).map((x) => [x.user_id, x.carry_sec]));
+    return data.map((x) => ({ ...x, carry_sec: carry.get(x.user_id) || 0 }));
   }
   async getGoals() {
     const { data, error } = await this.q(() => this.db.from('goals').select('effective_month, monthly_hours').order('effective_month'));
@@ -1738,6 +1740,22 @@ function sumBetween(fromMs, toMs) { let s = 0; for (const x of S.sessions) if (x
 function liveIn(fromMs, toMs) { const t = S.timer; return t && t.startedAt >= fromMs && t.startedAt < toMs ? liveSec() : 0; }
 function total(fromMs, toMs, withLive = true) { return sumBetween(fromMs, toMs) + (withLive ? liveIn(fromMs, toMs) : 0); }
 
+// 목표를 넘긴 시간은 다음 달 목표로 이어짐 (2026년 12월에 넘긴 시간부터). 공부 기록·별·배지는 그대로이고 목표 진행률에만 더함
+// 서버 month_carry 함수와 같은 규칙
+const GOAL_CARRY_FROM = '2026-12';
+function monthGoalSec(y, m) {
+  const D = daysInMonth(y, m); const key = `${y}-${pad(m + 1)}`;
+  const sd = S.startedOn && S.startedOn.slice(0, 7) === key ? Number(S.startedOn.slice(8, 10)) : 1; // 달 중간에 시작했다면 남은 날수만큼만
+  return goalFor(key) * 3600 / D * (D - sd + 1);
+}
+function carryInto(y, m) {
+  let c = 0; let [cy, cm] = GOAL_CARRY_FROM.split('-').map(Number); cm--;
+  for (; cy < y || (cy === y && cm < m); cm === 11 ? (cy++, cm = 0) : cm++) {
+    c = Math.max(0, Math.round(c + total(new Date(cy, cm, 1).getTime(), new Date(cy, cm + 1, 1).getTime()) - monthGoalSec(cy, cm)));
+  }
+  return c;
+}
+
 function monthInfo(now = new Date()) {
   const y = now.getFullYear(), m = now.getMonth();
   const D = daysInMonth(y, m), day = now.getDate();
@@ -1745,13 +1763,14 @@ function monthInfo(now = new Date()) {
   // 달 중간에 시작했다면 첫 달 목표를 남은 일수만큼 줄여서 계산
   const sd = S.startedOn && S.startedOn.slice(0, 7) === ymKey(now) ? Number(S.startedOn.slice(8, 10)) : 1;
   const dailySec = G * 3600 / D;
-  const goalSec = dailySec * (D - sd + 1);
+  const goalSec = monthGoalSec(y, m);
   const from = new Date(y, m, 1).getTime(), to = new Date(y, m + 1, 1).getTime();
-  const done = total(from, to);
+  const studied = total(from, to), carry = carryInto(y, m); // 이번 달에 공부한 시간, 지난달에서 넘어온 시간
+  const done = studied + carry;
   const expected = dailySec * (day - sd + 1);
   const daysLeft = D - day + 1; // 오늘 포함
   const pacePos = (day - sd + 1) / (D - sd + 1);
-  return { y, m, D, day, sd, prorated: sd > 1, G, goalSec, goalH: Math.round(goalSec / 360) / 10, done, dailySec, expected, daysLeft, pacePos, diff: done - expected };
+  return { y, m, D, day, sd, prorated: sd > 1, G, goalSec, goalH: Math.round(goalSec / 360) / 10, done, studied, carry, dailySec, expected, daysLeft, pacePos, diff: done - expected };
 }
 function todaySec() { const t0 = dayStart(new Date()).getTime(); return total(t0, t0 + 86400000); }
 
@@ -1787,7 +1806,7 @@ function cheer(mi, today) {
     ]);
   }
   if (mi.diff >= 0) {
-    const proj = (mi.done / Math.max(1, mi.day - mi.sd + 1)) * (mi.D - mi.sd + 1);
+    const proj = mi.carry + (mi.studied / Math.max(1, mi.day - mi.sd + 1)) * (mi.D - mi.sd + 1);
     return pickOfDay([
       `목표 페이스보다 <b>${fmtKo(mi.diff)}</b> 앞서 있어요. 남은 ${mi.daysLeft}일 동안 하루 ${fmtKo(perDay)}만 해도 충분해요.`,
       `지금 페이스면 월말에 약 <b>${Math.round(proj / 3600)}시간</b>이 돼요. 목표 ${G}시간을 넘어서요.`,
@@ -1864,7 +1883,7 @@ function timerCheer(today, dailySec) {
 const startKey = () => (S.store && S.store.uid ? 'startedOn_' + S.store.uid : 'startedOn');
 async function loadData() {
   const now = new Date();
-  const from = Math.min(new Date(now.getFullYear(), 0, 1).getTime(), addDays(dayStart(now), -40).getTime(), S.histFrom || Infinity);
+  const from = Math.min(new Date(now.getFullYear(), 0, 1).getTime(), addDays(dayStart(now), -40).getTime(), new Date(GOAL_CARRY_FROM + '-01T00:00:00').getTime(), S.histFrom || Infinity); // 이월 계산에 필요한 달부터
   const to = new Date(now.getFullYear() + 1, 0, 1).getTime();
   S.histFrom = from;
   const [profile, goals, sessions] = await Promise.all([S.store.getProfile(), S.store.getGoals(), S.store.listSessions(from, to)]);
@@ -5239,6 +5258,8 @@ function viewMonthCard() {
       <div class="pace-left ${mi.diff >= 0 ? 'ok' : ''}" role="status">${mi.diff >= 0
         ? `✓ 세로선을 넘었어요 · <b class="num">${fmtHM(mi.diff)}</b> 앞서 있어요`
         : `세로선까지 <b class="num">${fmtHM(-mi.diff)}</b> 남았어요`}</div>
+      ${mi.carry >= 60 ? `<div class="eyebrow h-carry">지난달에 넘긴 <b class="num">${fmtHM(mi.carry)}</b> 포함 · 이번 달 공부 <b class="num">${fmtHM(mi.studied)}</b></div>` : ''}
+      ${mi.done - mi.goalSec >= 60 ? `<div class="eyebrow h-carry">목표를 넘긴 <b class="num">${fmtHM(mi.done - mi.goalSec)}</b>은 다음 달 목표로 이어져요</div>` : ''}
       <div class="cheer">${ICON.flag}<div>${cheer(mi, today)}${extra ? `<div style="margin-top:4px">${extra}</div>` : ''}</div></div>
     </div>`;
 }
@@ -6249,7 +6270,7 @@ function statMonth(off) {
   const mi = off === 0 ? monthInfo(now) : null;
   return {
     kind: 'month', items, sum, prev, cur: off === 0, mi, y: first.getFullYear(), m: first.getMonth(), from: first.getTime(), to: new Date(first.getFullYear(), first.getMonth() + 1, 1).getTime(),
-    goal: mi ? mi.goalSec : goalFor(ymKey(first)) * 3600, daily: dayGoal(first),
+    goal: monthGoalSec(first.getFullYear(), first.getMonth()), carry: carryInto(first.getFullYear(), first.getMonth()), daily: dayGoal(first),
     title: `${first.getFullYear() !== now.getFullYear() ? first.getFullYear() + '년 ' : ''}${first.getMonth() + 1}월`,
     sub: off === 0 ? '이번 달' : off === -1 ? '지난달' : '',
     prevLabel: off === 0 ? '지난달 같은 날짜까지' : '그 전 달',
@@ -6322,11 +6343,11 @@ function factsCard(P) {
 function paceCard(P) {
   const mi = P.mi; const remain = mi.goalSec - mi.done;
   const perDay = remain / mi.daysLeft;
-  const proj = mi.done / Math.max(1, mi.day - mi.sd + 1) * (mi.D - mi.sd + 1); // 지금 속도로 가면 이번 달 예상
+  const proj = mi.carry + mi.studied / Math.max(1, mi.day - mi.sd + 1) * (mi.D - mi.sd + 1); // 지금 속도로 가면 이번 달 예상
   return `<div class="card">
     <div class="between"><span style="font-weight:600">이번 달 목표까지</span><span class="eyebrow">오늘 포함 ${mi.daysLeft}일 남음</span></div>
     ${remain <= 0
-      ? `<div style="font-size:15px">🎉 이번 달 목표를 이미 달성했어요! 지금까지 ${fmtHM(mi.done)}.</div>`
+      ? `<div style="font-size:15px">🎉 이번 달 목표를 이미 달성했어요! 지금까지 ${fmtHM(mi.done)}${mi.carry >= 60 ? ` (이월 ${fmtHM(mi.carry)} 포함)` : ''}.</div>`
       : `<div style="font-size:15px">남은 시간 <b class="num">${fmtHM(remain)}</b> · 하루 <b class="num">${fmtHM(perDay)}</b>씩 하면 달성해요.</div>`}
     <div class="eyebrow">지금 속도라면 이번 달 약 ${fmtHM(proj)} (${pct(proj, mi.goalSec)}%) · 계획보다 ${mi.diff >= 0 ? `${fmtHM(mi.diff)} 앞서 있어요` : `${fmtHM(-mi.diff)} 뒤처져 있어요`}</div>
   </div>`;
@@ -6392,10 +6413,10 @@ function viewStats() {
       ${periodNav('month', P.title, P.sub, S.statsOff.month < 0, P.from > statMinFrom())}
       <div class="between" style="align-items:flex-end">
         <div><div class="num" style="font-size:28px;font-weight:700">${fmtHM(P.sum)}</div>${cmpLine(P.sum, P.prev, P.prevLabel)}</div>
-        <span class="badge">목표의 ${pct(P.sum, P.goal)}%</span>
+        <span class="badge">목표의 ${pct(P.sum + P.carry, P.goal)}%</span>
       </div>
-      <div class="track thin"><div class="fill" style="width:${Math.min(100, P.sum / P.goal * 100)}%"></div></div>
-      <div class="eyebrow" style="font-size:12px">목표 ${fmtHM(P.goal)} · 하루 목표 ${fmtHM(P.daily)}</div>
+      <div class="track thin"><div class="fill" style="width:${Math.min(100, (P.sum + P.carry) / P.goal * 100)}%"></div></div>
+      <div class="eyebrow" style="font-size:12px">목표 ${fmtHM(P.goal)}${P.carry >= 60 ? ` · 전달 이월 ${fmtHM(P.carry)} 포함` : ''} · 하루 목표 ${fmtHM(P.daily)}</div>
       ${calHTML(P)}
       <div class="legend"><span><i style="background:var(--accent)"></i>하루 목표 달성</span><span><i style="background:var(--bar-soft)"></i>조금 했어요</span><span>날짜를 누르면 그날 기록</span></div>
     </div>
@@ -6429,7 +6450,7 @@ function viewStats() {
   let yearSec = 0;
   { const f = new Date(mi.y, 0, 1).getTime(), to = new Date(mi.y + 1, 0, 1).getTime(); yearSec = total(f, to); }
   const summary = S.statsRange === 'day' ? '' : `<div class="grid2">
-    <div class="card mini"><span class="eyebrow">${mi.m + 1}월 누적</span><span class="v num">${fmtHM(mi.done)}</span><div class="track thin"><div class="fill" style="width:${Math.min(100, mi.done / mi.goalSec * 100)}%"></div></div><span class="eyebrow" style="font-size:12px">목표 ${fmtHours(mi.goalH)}시간 · ${Math.floor(mi.done / mi.goalSec * 100)}%</span></div>
+    <div class="card mini"><span class="eyebrow">${mi.m + 1}월 누적</span><span class="v num">${fmtHM(mi.studied)}</span><div class="track thin"><div class="fill" style="width:${Math.min(100, mi.done / mi.goalSec * 100)}%"></div></div><span class="eyebrow" style="font-size:12px">목표 ${fmtHours(mi.goalH)}시간 · ${Math.floor(mi.done / mi.goalSec * 100)}%${mi.carry >= 60 ? `<br>이월 ${fmtHM(mi.carry)} 포함` : ''}</span></div>
     <div class="card mini"><span class="eyebrow">${mi.y}년 누적</span><span class="v num">${fmtBig(yearSec)}</span><div class="track thin"><div class="fill" style="width:${Math.min(100, yearSec / (mi.goalSec * 12) * 100)}%"></div></div><span class="eyebrow" style="font-size:12px">목표 ${fmtHours(mi.G * 12)}시간 · ${Math.floor(yearSec / (mi.goalSec * 12) * 100)}%</span></div>
   </div>`;
 
@@ -6591,7 +6612,8 @@ function boardRows() {
   const mi = monthInfo();
   return S.board.rows.map((r) => {
     const me = r.is_me;
-    const month = me ? mi.done : Number(r.month_sec);
+    const month = me ? mi.studied : Number(r.month_sec);
+    const carry = me ? mi.carry : Number(r.carry_sec) || 0;
     const today = me ? todaySec() : Number(r.today_sec);
     const goalSec = me ? mi.goalSec : Number(r.goal_sec);
     const since = me ? (S.timer && S.timer.segStart) || null : (r.studying_since ? Date.parse(r.studying_since) : null);
@@ -6603,7 +6625,7 @@ function boardRows() {
       const sd = Math.min(mi.D, Math.max(1, mi.D - days + 1));
       pace = mi.day >= sd ? (mi.day - sd + 1) / (mi.D - sd + 1) : 0;
     }
-    return { id: r.user_id, me, owner: r.role === 'owner', name: r.display_name || (me ? S.profile.name : '멤버'), status: me ? S.profile.status : (r.status_message || ''), month, today, goalSec, pct: goalSec > 0 ? month / goalSec : 0, since, pace: Math.min(1, Math.max(0, pace)) };
+    return { id: r.user_id, me, owner: r.role === 'owner', name: r.display_name || (me ? S.profile.name : '멤버'), status: me ? S.profile.status : (r.status_message || ''), month, carry, today, goalSec, pct: goalSec > 0 ? (month + carry) / goalSec : 0, since, pace: Math.min(1, Math.max(0, pace)) };
   }).sort((a, b) => (!!b.since - !!a.since) || (b.pct - a.pct));
 }
 
@@ -6630,7 +6652,7 @@ function viewMember(m, canEdit, first) {
     </div>
     <div class="between eyebrow" style="font-size:12px">
       <span class="row" style="gap:6px">${m.since ? `<span class="dot"></span><span class="studying-txt">공부 중 · ${mins < 1 ? '방금 시작' : fmtKo(mins * 60) + '째'}</span>` : (m.today > 0 ? `<span class="today-ok">✓ 오늘 ${fmtHM(m.today)}</span>` : '<span>오늘 아직</span>')}</span>
-      <span class="num">${fmtHM(m.month)} / ${fmtHM(m.goalSec)}</span>
+      <span class="num">${fmtHM(m.month)}${m.carry >= 60 ? ` + 이월 ${fmtHM(m.carry)}` : ''} / ${fmtHM(m.goalSec)}</span>
     </div>
     <div class="mact">
       ${S.cheersToday || got
