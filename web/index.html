@@ -1740,7 +1740,7 @@ function sumBetween(fromMs, toMs) { let s = 0; for (const x of S.sessions) if (x
 function liveIn(fromMs, toMs) { const t = S.timer; return t && t.startedAt >= fromMs && t.startedAt < toMs ? liveSec() : 0; }
 function total(fromMs, toMs, withLive = true) { return sumBetween(fromMs, toMs) + (withLive ? liveIn(fromMs, toMs) : 0); }
 
-// 목표를 넘긴 시간은 다음 달 목표로 이어짐 (2026년 12월에 넘긴 시간부터). 공부 기록·별·배지는 그대로이고 목표 진행률에만 더함
+// 목표를 넘긴 시간은 다음 달 목표로 이어짐 (2026년 12월에 넘긴 시간부터). 공부 기록·별은 그대로이고, 목표 진행률과 '한 달 목표 달성' 보상에 더함
 // 서버 month_carry 함수와 같은 규칙
 const GOAL_CARRY_FROM = '2026-12';
 function monthGoalSec(y, m) {
@@ -1846,7 +1846,9 @@ function achievedMilestones() {
   const mi = monthInfo(now);
   const out = [];
   const pct = mi.done / mi.goalSec * 100;
-  MONTH_PCTS.forEach((p) => { if (pct >= p) out.push({ key: `m:${ymKey(now)}:${p}`, rank: 100 + p, text: p === 100 ? `${mi.m + 1}월 목표 ${fmtHours(mi.goalH)}시간 달성!` : `${mi.m + 1}월 목표의 ${p}%를 넘었어요` }); });
+  // 이월만으로 넘은 25·50·75%는 축하하지 않음 (새 달 첫 공부 뒤에 한꺼번에 뜨지 않게)
+  const free = mi.carry / mi.goalSec * 100;
+  MONTH_PCTS.forEach((p) => { if (pct >= p && (p === 100 || free < p)) out.push({ key: `m:${ymKey(now)}:${p}`, rank: 100 + p, text: p === 100 ? `${mi.m + 1}월 목표 ${fmtHours(mi.goalH)}시간 달성!` : `${mi.m + 1}월 목표의 ${p}%를 넘었어요` }); });
   const yf = new Date(mi.y, 0, 1).getTime(), yt = new Date(mi.y + 1, 0, 1).getTime();
   const yh = total(yf, yt, false) / 3600;
   YEAR_HOURS.forEach((h) => { if (yh >= h) out.push({ key: `y:${mi.y}:${h}`, rank: h, text: `올해 누적 ${h.toLocaleString('ko-KR')}시간 돌파` }); });
@@ -2908,12 +2910,12 @@ function localAvatar(op, args = {}) {
   // 레벨 보상: 처음 계산한 레벨부터 오른 레벨마다 별 1개 (서버 avatar_level_stars와 같은 규칙)
   if (LS.get('avLvFrom', null) == null) LS.set('avLvFrom', lv);
   const earned = Object.keys(det).reduce((a, k) => a + piecesOf(k), 0) + Math.max(0, lv - LS.get('avLvFrom', lv));
-  const goalFor = (mk) => { let g = null; (S.goals || []).forEach((x) => { if (x.month <= mk) g = x; }); return (g || (S.goals || [])[0] || { hours: 100 }).hours; };
-  const monthMet = Object.keys(months).some((mk) => months[mk] >= goalFor(mk) * 3600);
+  // 목표를 채운 달: 화면의 달성률과 같은 기준 (이월 포함, 그달에 공부한 기록이 있어야 함. 서버 avatar_months_met와 같음)
+  const monthsMet = Object.keys(months).filter((mk) => { const [y, m] = mk.split('-').map(Number); return mk <= todayKey.slice(0, 7) && Math.round(months[mk] + carryInto(y, m - 1)) >= Math.round(monthGoalSec(y, m - 1)); }).length;
   const owned = LS.get('avItems', []);
   const got = [];
   items.filter((c) => c.unlock).forEach((c) => {
-    const ok = (c.unlock === 'lv20' && lv >= 20) || (c.unlock === 'lv50' && lv >= 50) || (c.unlock === 'h100' && total >= 360000) || (c.unlock === 'month' && monthMet);
+    const ok = (c.unlock === 'lv20' && lv >= 20) || (c.unlock === 'lv50' && lv >= 50) || (c.unlock === 'h100' && total >= 360000) || (c.unlock === 'month' && monthsMet > 0);
     if (ok && !owned.some((o) => o.item === c.id)) { owned.push({ item: c.id, source: 'reward' }); got.push(c.id); }
   });
   const spent = () => owned.filter((o) => o.source === 'shop').reduce((a, o) => a + ((items.find((c) => c.id === o.item) || {}).price || 0), 0);
@@ -2977,7 +2979,7 @@ function localAvatar(op, args = {}) {
     totalSec: total, streakMax, streakNow,
     perfectDays: Object.entries(det).filter(([k, d]) => d.s >= starCap(k)).length, piggy: Object.values(det).filter((d) => d.bonus > 0).length,
     early: Object.values(allDays).filter((d) => d.early).length,
-    monthsMet: Object.keys(months).filter((mk) => months[mk] >= goalFor(mk) * 3600).length,
+    monthsMet,
     wins: games.filter((x) => x.won).length, perfectGames: games.filter((x) => x.perfect).length, level: lv,
     hardWins: games.filter((x) => x.won && x.kind !== 'gugu' && (x.level === 'mid' || x.level === 'hard')).length,
     wordsKnown: Object.values(LS.get('avWords', {})).filter((v) => (v.r || 0) >= 3 && (v.r || 0) > (v.x || 0)).length,
