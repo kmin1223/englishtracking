@@ -504,6 +504,12 @@ div.cbubble { cursor: pointer; }
 .cphoto-ph { display: flex; align-items: center; justify-content: center; width: 220px; max-width: 100%; aspect-ratio: 3 / 4; max-height: 300px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px dashed var(--line); border-radius: 16px; }
 .cphoto-ph.expired { height: 64px; }
 .cvideo { position: relative; cursor: pointer; }
+.cv-exp { font-size: 12px; color: #b45309; font-weight: 600; }
+.cspace { display: flex; align-items: center; gap: 8px; justify-content: center; font-size: 12px; color: var(--muted); margin: 0; }
+.cspace-bar { flex: none; width: 56px; height: 6px; border-radius: 3px; background: var(--track, rgba(0,0,0,.1)); overflow: hidden; }
+.cspace-bar i { display: block; height: 100%; background: var(--accent); }
+.cspace.low { color: #b45309; font-weight: 600; }
+.cspace.low .cspace-bar i { background: #d97706; }
 .cv-play { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 22px; display: flex; align-items: center; justify-content: center; padding-left: 4px; }
 .cv-len { position: absolute; right: 8px; bottom: 8px; padding: 2px 8px; border-radius: 10px; background: rgba(0,0,0,.65); color: #fff; font-size: 12px; }
 .vid-send { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 14px; }
@@ -1547,6 +1553,7 @@ class SupaStore {
   }
   async removePhoto(path) { const { error } = await this.db.storage.from('chat-photos').remove([path]); if (error) throw error; }
   async setPhotosEnabled(gid, on) { const { error } = await this.db.rpc('set_photos_enabled', { p_group: gid, p_on: on }); if (error) throw error; }
+  async chatSpace() { const { data, error } = await this.db.rpc('chat_space'); if (error) throw error; return data; }
   async listMessages(gid, limit) { const { data, error } = await this.db.rpc('list_messages', { p_group: gid, p_limit: limit || 100 }); if (error) throw error; return data; }
   async sendMessage(gid, body) {
     const { data, error } = await this.db.rpc('send_message', { p_group: gid, p_body: body });
@@ -7068,6 +7075,29 @@ function chatRender(scroll) {
   else if (chatAnchor) { chatWatch(); chatAnchorApply(); }
 }
 let chatLoading = false;
+// 채팅에 남은 공간 (영상·파일을 모두 더해 700MB까지). 열 때와 보낸 뒤에 새로 받아요
+async function loadChatSpace(force) {
+  if (!S.store || !S.store.chatSpace) return;
+  const sp = S.chatSpace; if (!force && sp && Date.now() - sp.at < 60000) return;
+  try { const d = await S.store.chatSpace(); if (d && typeof d.used === 'number') { S.chatSpace = { used: d.used, cap: d.cap, at: Date.now() }; if (S.chat) chatRender(false); } } catch (e) {}
+}
+function chatSpaceLine() {
+  const sp = S.chatSpace; if (!sp || !sp.cap) return '';
+  const left = Math.max(0, sp.cap - sp.used); const MB = 1048576;
+  const pct = Math.min(100, Math.round(sp.used / sp.cap * 100));
+  const n = Math.floor(left / (40 * MB)); // 3분 영상이 40MB쯤
+  const tone = left < 100 * MB ? ' low' : '';
+  const txt = left < 5 * MB ? '채팅 공간이 가득 찼어요. 지난 영상을 지워야 새 영상을 보낼 수 있어요.'
+    : `채팅 공간 ${Math.round(left / MB)}MB 남음${n ? ` · 3분 영상 약 ${n}개` : ''}`;
+  return `<div class="cspace${tone}" role="status"><span class="cspace-bar" aria-hidden="true"><i style="width:${pct}%"></i></span><span>${txt}</span></div>`;
+}
+// 영상은 보낸 지 60일 뒤 지워져요. 7일 안으로 남으면 말풍선에 알려 줘요
+function videoLeftDays(m) { return Math.ceil((Date.parse(m.created_at) + 60 * 86400000 - Date.now()) / 86400000); }
+function videoExpireNote(m) {
+  if (!m.file_path) return '';
+  const d = videoLeftDays(m); if (d > 7) return '';
+  return `<span class="cv-exp">⏳ ${d <= 1 ? '오늘이나 내일 지워져요' : `${d}일 뒤 지워져요`} · 간직하려면 열어서 저장해 주세요</span>`;
+}
 async function loadChat(first) {
   const c = S.chat; if (!c) return;
   if (chatLoading) { if (first) setTimeout(() => { if (S.chat === c) loadChat(true); }, 400); return; }
@@ -7084,6 +7114,7 @@ async function loadChat(first) {
     // 처음 열 때: 마지막으로 읽은 뒤 다른 사람이 보낸 첫 메시지 위에 '여기부터 안 읽음' 줄
     if (initial) { const last = LS.get(chatReadKey(c.gid), 0); const u = last ? list.find((m) => !m.mine && Date.parse(m.created_at) > last) : null; c.unreadFrom = u ? u.id : null; c.unreadMore = !!(u && u === list[0] && list.length >= 100); }
     const gotUrls = await ensurePhotoUrls(list);
+    loadChatSpace(first || initial);
     markChatRead(c.gid, list);
     S.store.setChatOpen(c.gid);
     if (changed || first || gotUrls) chatRender(initial && c.unreadFrom ? 'unread' : stick);
@@ -7137,7 +7168,7 @@ async function deleteChat(id) {
     if (m && m.image_path) await S.store.removePhoto(m.image_path);
     if (m && m.file_path && S.store.removeFile) await S.store.removeFile(m.file_path);
     if (m && m.audio_path && S.store.removeAudio) { if (chatAudio.id === id) chatAudioStop(); await S.store.removeAudio(m.audio_path); }
-    await S.store.deleteMessage(id); c.selId = null; c.list = (c.list || []).filter((m) => m.id !== id); chatRender(false); loadChat(); }
+    await S.store.deleteMessage(id); c.selId = null; c.list = (c.list || []).filter((m) => m.id !== id); chatRender(false); loadChat(); loadChatSpace(true); }
   catch (err) { c.error = chatErrorText(err); chatRender(false); }
 }
 async function toggleChat(on) {
@@ -7469,6 +7500,7 @@ function viewChat() {
             ? `<div class="cphoto-wrap">${m.file_path
                 ? `<button type="button" class="cphoto cvideo" data-action="videoOpen" data-id="${m.id}" aria-label="${esc(m.name)}님이 보낸 영상 보기">${m.image_path && S.chatUrls[m.image_path] ? `<img src="${esc(S.chatUrls[m.image_path].url)}" alt="" loading="lazy">` : '<span class="cphoto-ph">🎬 영상</span>'}<span class="cv-play" aria-hidden="true">▶</span><span class="cv-len num">${m.video_sec ? fmtMS(m.video_sec) : '영상'}${m.file_size ? ` · ${fileSize(m.file_size)}` : ''}</span></button>`
                 : '<span class="cphoto-ph expired">🎬 기간이 지난 영상이에요</span>'}
+                ${videoExpireNote(m)}
                 ${m.body ? chatBubble(m) : ''}
                 ${m.can_delete && !m.body ? `<button class="btn small ghost" data-action="chatSel" data-id="${m.id}" style="align-self:${m.mine ? 'flex-end' : 'flex-start'};min-height:28px" aria-label="영상 메시지 지우기">⋯</button>` : ''}
               </div>`
@@ -7519,6 +7551,7 @@ function viewChat() {
     </div>
     ${amOwner || (c.list && c.list.some((m) => m.mine)) ? `<p class="eyebrow" style="text-align:center;margin:0;font-size:12px">${amOwner ? '방장은 메시지를 눌러 지울 수 있어요.' : '내 메시지를 누르면 지울 수 있어요.'}</p>` : ''}
     ${on && !photosOn ? `<p class="eyebrow" style="text-align:center;margin:0;font-size:12px">${amOwner ? '사진·영상 보내기가 꺼져 있어요.' : '방장이 사진·영상 보내기를 꺼 두었어요.'}</p>` : ''}
+    ${on ? chatSpaceLine() : ''}
     ${c.uploading === 'video' ? `<div class="vid-send"><span id="vidStep" role="status">${esc(c.vText || '')}</span><button type="button" class="btn small" data-action="videoCancel">취소</button></div><p class="eyebrow" style="text-align:center;margin:0;font-size:12px">다 보낼 때까지 이 화면을 켜 두세요.</p>` : ''}
     ${c.uploading && c.uploading !== 'video' ? `<p class="eyebrow" style="text-align:center;margin:0">${c.uploading === 'audio' ? '🎵 음원 보내는 중… (파일이 크면 조금 걸려요)' : c.uploading === 'file' ? '📎 파일 보내는 중… (파일이 크면 조금 걸려요)' : '📷 사진 보내는 중…'}</p>` : ''}
     ${c.error ? `<p class="err" role="alert" style="margin:0;text-align:center">${esc(c.error)}</p>` : ''}

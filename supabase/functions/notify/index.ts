@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
     targets = [c.to_user];
     payload = { title: `${myName}님이 ${emoji} 응원을 보냈어요`, body: c.message ? `“${c.message}”` : text, url: './', tag: 'cheer' };
   } else if (body.type === 'chat') {
-    const { data: m } = await db.from('group_messages').select('group_id, user_id, body, created_at, has_image, has_audio, audio_name, has_file, file_name').eq('id', body.message_id).maybeSingle();
+    const { data: m } = await db.from('group_messages').select('group_id, user_id, body, created_at, has_image, has_audio, audio_name, has_file, file_name, video_sec').eq('id', body.message_id).maybeSingle();
     if (!m || m.user_id !== user.id || Date.now() - Date.parse(m.created_at) > 2 * 60 * 1000) return json({ error: 'bad_message' }, 400);
     const { data: picked, error } = await db.rpc('chat_notify_targets', { p_group: m.group_id, p_sender: user.id });
     if (error) return json({ error: error.message }, 500);
@@ -119,7 +119,7 @@ Deno.serve(async (req) => {
     targets = rows.filter((r) => r.loud !== false).map((r) => r.user_id);
     quietTargets = rows.filter((r) => r.loud === false).map((r) => r.user_id);
     const { data: g } = await db.from('groups').select('name').eq('id', m.group_id).maybeSingle();
-    payload = { title: `💬 ${g?.name ?? '그룹 채팅'}`, body: `${myName}: ${m.has_file ? (m.body ? `📎 ${m.body}` : `📎 ${m.file_name || '파일'}`) : m.has_audio ? (m.body ? `🎵 ${m.body}` : `🎵 ${m.audio_name || '음원'}`) : m.has_image ? (m.body ? `📷 ${m.body}` : '📷 사진을 보냈어요') : m.body}`, url: './?tab=group&chat=1', tag: `chat-${m.group_id}` };
+    payload = { title: `💬 ${g?.name ?? '그룹 채팅'}`, body: `${myName}: ${m.has_file && m.video_sec != null ? (m.body ? `🎬 ${m.body}` : '🎬 영상을 보냈어요') : m.has_file ? (m.body ? `📎 ${m.body}` : `📎 ${m.file_name || '파일'}`) : m.has_audio ? (m.body ? `🎵 ${m.body}` : `🎵 ${m.audio_name || '음원'}`) : m.has_image ? (m.body ? `📷 ${m.body}` : '📷 사진을 보냈어요') : m.body}`, url: './?tab=group&chat=1', tag: `chat-${m.group_id}` };
   } else {
     return json({ error: 'bad_type' }, 400);
   }
@@ -135,7 +135,8 @@ Deno.serve(async (req) => {
 async function cleanupPhotos(db: any) {
   try {
     const cutoff = new Date(Date.now() - 30 * 86400 * 1000).toISOString();
-    const { data: old } = await db.from('group_messages').select('id, image_path').not('image_path', 'is', null).lt('created_at', cutoff).limit(500);
+    // 영상의 미리보기 사진은 여기서 지우지 않고, 영상이 지워질 때(60일) 함께 지워요
+    const { data: old } = await db.from('group_messages').select('id, image_path').not('image_path', 'is', null).is('video_sec', null).lt('created_at', cutoff).limit(500);
     if (old && old.length) {
     await db.storage.from('chat-photos').remove(old.map((o: { image_path: string }) => o.image_path));
     await db.from('group_messages').update({ image_path: null }).in('id', old.map((o: { id: string }) => o.id));
@@ -153,10 +154,29 @@ async function cleanupPhotos(db: any) {
   // 60일 지난 채팅 파일(문서·PDF)도 같은 방식으로 정리
   try {
     const cutoff = new Date(Date.now() - 60 * 86400 * 1000).toISOString();
-    const { data: old } = await db.from('group_messages').select('id, file_path').not('file_path', 'is', null).lt('created_at', cutoff).limit(500);
-    if (!old || !old.length) return;
+    const { data: old } = await db.from('group_messages').select('id, file_path, image_path, video_sec').not('file_path', 'is', null).lt('created_at', cutoff).limit(500);
+    if (old && old.length) {
     await db.storage.from('chat-files').remove(old.map((o: { file_path: string }) => o.file_path));
+    // 영상이면 미리보기 사진도 함께 지워요
+    const posters = old.filter((o: { video_sec: number | null; image_path: string | null }) => o.video_sec != null && o.image_path).map((o: { image_path: string }) => o.image_path);
+    if (posters.length) await db.storage.from('chat-photos').remove(posters);
     await db.from('group_messages').update({ file_path: null }).in('id', old.map((o: { id: string }) => o.id));
+    if (posters.length) await db.from('group_messages').update({ image_path: null }).in('id', old.filter((o: { video_sec: number | null }) => o.video_sec != null).map((o: { id: string }) => o.id));
+    }
+  } catch (_e) { /* 다음 시간에 다시 시도 */ }
+  // 지워지기 7일 전 영상은 가족에게 한 번 알려요 (낮 9시~밤 9시, 영상마다 한 번)
+  try {
+    const hour = new Date(Date.now() + 9 * 3600 * 1000).getUTCHours();
+    if (hour < 9 || hour >= 21) return;
+    const from = new Date(Date.now() - 55 * 86400 * 1000).toISOString(), to = new Date(Date.now() - 53 * 86400 * 1000).toISOString();
+    const { data: soon } = await db.from('group_messages').select('id, group_id').not('video_sec', 'is', null).not('file_path', 'is', null).gt('created_at', from).lt('created_at', to).limit(200);
+    const byGroup = new Map<string, number>();
+    for (const v of (soon ?? []) as { id: string; group_id: string }[]) { if (await claim(db, `video-exp-${v.id}`)) byGroup.set(v.group_id, (byGroup.get(v.group_id) || 0) + 1); }
+    for (const [gid, n] of byGroup) {
+      const { data: mem } = await db.from('group_members').select('user_id').eq('group_id', gid);
+      const ids = (mem ?? []).map((x: { user_id: string }) => x.user_id);
+      if (ids.length) await pushTo(db, ids, { title: `🎬 채팅 영상 ${n}개가 일주일 뒤 지워져요`, body: '간직하고 싶은 영상은 채팅에서 열어 저장해 두세요.', url: './?tab=group&chat=1', tag: `videoexp-${gid}` }, true);
+    }
   } catch (_e) { /* 다음 시간에 다시 시도 */ }
 }
 
